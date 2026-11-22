@@ -10,11 +10,11 @@
 
 | Thành viên                     | Vị trí               | Phân công tuần này                    |
 | ------------------------------ | -------------------- | ------------------------------------- |
-| Bùi Anh Dũng `2A202603033`     | Annotator · Reviewer | Annotate Job #??; review Job #??      |
-| Nguyễn Minh Hiếu `2A202603169` | Lead · Annotator     | Điều phối nhóm; annotate Job #??      |
-| Võ Duy Thành `2A202603211`     | Annotator · Reviewer | Annotate Job #1394; review Job #??    |
-| Lê Vĩnh Khải `2A202603322`     | Annotator · Reviewer | Annotate Job #??; review Job #??, #?? |
-| Trần Quang Nam `2A202603118`   | Annotator · Reviewer | Annotate Job #??; review Job #??      |
+| Bùi Anh Dũng `2A202603033`     | Annotator · Reviewer | Annotate Job #1391; review Job #1392      |
+| Nguyễn Minh Hiếu `2A202603169` | Lead · Annotator     | Điều phối nhóm; annotate Job #1393      |
+| Võ Duy Thành `2A202603211`     | Annotator · Reviewer | Annotate Job #1394; review Job #1395    |
+| Lê Vĩnh Khải `2A202603322`     | Annotator · Reviewer | Annotate Job #1395; review Job #1391 |
+| Trần Quang Nam `2A202603118`   | Annotator · Reviewer | Annotate Job #1392; review Job #1394,#1393      |
 
 ### Human-face
 
