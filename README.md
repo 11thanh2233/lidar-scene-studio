@@ -260,16 +260,18 @@ Số dưới đây: cả 404 frame bản mini, 3 seed (42, 7, 123), mỗi seed k
 - **Đáp án không phủ hết**: chỉ 35% (geom) và 48% (seg) scene P1 có mọi vật được đáp án kết luận; phần còn lại có vật chờm mép bản đồ hoặc không có điểm mặt đất thật trong 1,5 m. Vì vậy tỉ lệ theo đáp án là cận trên.
 - **Khoảng tin cậy hơi lạc quan**: 3 seed dùng chung 404 frame, nên 1212 scene không hoàn toàn độc lập. Dải "từng seed" cho thấy độ dao động thật giữa các lần chạy.
 
-**Nhánh `feature/curb-barrier`: chặn vùng đường loang qua bờ vỉa hè** (`core.Ground`, chỉ chế độ không bản đồ, không lidarseg). Lưới mặt đất 2 m bám theo cả vỉa hè nên độ cao so với mặt đất không tách được đường với vỉa hè (đã thử siết ngưỡng 15 cm xuống 6 cm và lọc intensity: đổi không quá 4 điểm %). Thay vào đó tìm **bậc**: ô 0,5 m lấy phân vị 30 của z điểm sát đất, hai ô liền nhau chênh > 8 cm (`CURB_M`) là bờ vỉa hè, và vùng đường loang từ xe không đi qua ô đó. Đo lại bằng `verify.py`, cùng 101 frame và seed:
+**Nhánh `feature/curb-barrier`: chặn vùng đường loang qua bờ vỉa hè** (`core.Ground`, chỉ chế độ không bản đồ, không lidarseg). Lưới mặt đất 2 m bám theo cả vỉa hè nên độ cao so với mặt đất không tách được đường với vỉa hè (đã thử siết ngưỡng 15 cm xuống 6 cm và lọc intensity: đổi không quá 4 điểm %). Thay vào đó tìm **bậc**: ô 0,5 m lấy phân vị 30 của z điểm sát đất, hai ô liền nhau chênh > 8 cm (`CURB_M`) là bờ vỉa hè, và vùng đường loang từ xe không đi qua ô đó. Đo lại bằng `verify.py`, cùng 404 frame × 3 seed như bảng trên (Wilson 95% trong ngoặc):
 
-| Chế độ geom | Trước | Sau |
+| Chế độ geom | Trước (`main`) | Sau |
 |---|---|---|
-| Bẫy vỉa hè/bãi/cỏ checker bắt được | 19/34 = 56% | 24/35 = 69% |
-| Chỗ trống trên đường thật được cho qua, trong 20 m | 82% | 81% |
-| Chỗ trống ngoài đường bị chặn, trong 20 m | 91% | 92% |
-| P1: xe ngoài vùng lái được của bản đồ | 8/303 | 8/303 |
+| Bẫy vỉa hè/bãi/cỏ checker bắt được | 284/437 = 65% (60–69%) | 343/434 = 79% (75–83%) |
+| Chỗ trống trên đường thật được cho qua, trong 20 m | 80,2% (79–82%) | 78,3% (77–80%) |
+| Chỗ trống ngoài đường bị chặn, trong 20 m | 93,9% (93–95%) | 94,9% (94–96%) |
+| P1: scene hợp lệ theo đáp án (cận trên) | 94,6% | 94,2% |
+| P1: xe ngoài vùng lái được của bản đồ | 60/3627 | 64/3628 |
+| P1: xe chờm mép bản đồ (±0,5 m) | 643/3627 | 501/3628 |
 
-Checker bắt thêm, nhưng 8 xe P1 đặt sai vẫn lọt: chỗ không có bậc để thấy (cỏ ngang mặt đường, lối xe vào, bờ không được quét tới). Cỏ sáng hơn mặt đường rõ (intensity trung vị khoảng 30–50 so với 1–9) nên là hướng tiếp theo. Chưa chạy lại trên VF: số VF ở mục 4 có thể đổi. Chậm thêm khoảng 30 ms mỗi frame; `nd.py` cho kết quả giống scipy.
+Checker bắt thêm bẫy rõ rệt (hai khoảng tin cậy không chồng nhau), đổi lại chặn oan thêm khoảng 2 điểm % chỗ trống trên đường thật. P1 không tốt lên: xe đặt sai vẫn lọt, vì chỗ đó không có bậc để thấy (cỏ ngang mặt đường, lối xe vào, bờ không được quét tới). Chế độ seg và có bản đồ không đổi. Cỏ sáng hơn mặt đường rõ (intensity trung vị khoảng 30–50 so với 1–9) nên là hướng tiếp theo. Chưa chạy lại trên VF: số VF ở mục 4 có thể đổi. Chậm thêm khoảng 30 ms mỗi frame; `nd.py` cho kết quả giống scipy.
 
 ### Bản đồ mở khoá khoảng cách xa
 
