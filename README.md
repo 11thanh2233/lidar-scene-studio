@@ -237,26 +237,28 @@ Vì vậy một scene thật gần như không bao giờ "hợp lệ" theo đún
 python3 -I verify.py --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --out out_verify   # 1/4 số frame, khoảng 5 phút
 ```
 
-Số dưới đây: 101 frame (1/4 bản mini), seed 42, `out_verify/report.md`.
+Số dưới đây: cả 404 frame bản mini, 3 seed (42, 7, 123), mỗi seed khoảng 23 phút với `--every 1`. Mỗi ô là tổng 3 seed.
 
 | | geom | seg |
 |---|---|---|
-| Chỗ trống trên đường thật được cho qua, trong 20 m | 82% (229/279) | 79% (220/279) |
-| … ở 20–40 m | 12% (67/567) | 8% (45/567) |
-| Chỗ trống ngoài đường bị chặn, trong 20 m | 91% (149/164) | 99% (163/164) |
-| Sai số độ cao mặt đất, trong 20 m: trung vị / P95 | 3 cm / 15 cm | 1 cm / 9 cm |
-| … ở 20–40 m | 2 cm / 47 cm | 1 cm / 8 cm |
-| Vật đặt đúng mặt đất mà vẫn bị E3, ở 20–40 m | 6% (5/84) | 0/84 |
-| P1: scene hợp lệ theo checker | 101/101 | 101/101 |
-| P1: scene hợp lệ theo đáp án (cận trên) | 92/101 = 91% (Wilson 95%: 84–95%) | 100/101 |
-| P1: xe nằm ngoài vùng lái được của bản đồ | 8/303 | 0/302 |
-| Bẫy mới: xe đã chèn bị dời lên vỉa hè, bãi, cỏ (theo lidarseg); checker bắt được | 19/34 = 56% (Wilson 95%: 40–71%) | 27/28 = 96% |
+| Chỗ trống trên đường thật được cho qua, trong 20 m | 80% (2812/3507) | 76% (2677/3507) |
+| … ở 20–40 m | 9% (664/7148) | 6% (448/7148) |
+| Chỗ trống ngoài đường bị chặn, trong 20 m | 94% (2007/2138) | 99% (2122/2138) |
+| Sai số độ cao mặt đất, trong 20 m: trung vị / P95 | 3 cm / 16 cm | 1 cm / 7 cm |
+| … ở 20–40 m | 3 cm / 1,1–1,3 m | 1 cm / 20–23 cm |
+| Vật đặt đúng mặt đất mà vẫn bị E3, trong 20 m | 1% (48/4260) | 0,2% (9/4260) |
+| … ở 20–40 m | 11% (109/950) | 4% (34/950) |
+| P1: scene hợp lệ theo checker | 1205/1212 = 99% | 1212/1212 |
+| P1: scene hợp lệ theo đáp án (cận trên) | 1146/1212 = 95% (Wilson 95%: 93–96%) | 1204/1212 = 99% |
+| P1: xe nằm ngoài vùng lái được của bản đồ | 60/3627 | 7/3619 |
+| Bẫy: xe đã chèn bị dời lên vỉa hè, bãi, cỏ (theo lidarseg); checker bắt được | 284/437 = 65% (Wilson 95%: 60–69%; từng seed 60–70%) | 438/442 = 99% |
 
-- **Không có bản đồ thì 100% của P1 là tự chấm.** Ở chế độ geom, đáp án bác 9 scene: 8 xe nằm ngoài đường, lidarseg xác nhận 6 xe trên vỉa hè hoặc cỏ (2 xe còn lại dưới đáy gần như không có điểm). Checker bỏ sót 44% bẫy "mặt phẳng không phải đường", đúng như giới hạn đã ghi: ước lượng hình học không phân biệt lòng đường với vỉa hè thông với đường.
-- **Có lidarseg là đủ ở gần.** Chế độ seg cho 99% scene hợp lệ theo đáp án và bắt 96% bẫy. Bộ VF không có lidarseg nên rơi vào chế độ geom.
-- **Tool thận trọng ở xa.** Ngoài 20 m, chỉ 8–12% chỗ trống trên đường thật được cho qua (khớp bảng "Bản đồ mở khoá khoảng cách xa" dưới đây). Lỗi ở đây là bỏ lỡ chỗ đặt, không phải đặt sai.
-- **Độ cao mặt đất ước lượng tốt ở gần.** Trong 20 m, gần như không vật đặt đúng nào bị E3 oan (1/346). Ở 20–40 m, chế độ geom có P95 sai 47 cm.
-- **Đáp án không phủ hết**: chỉ 36% (geom) và 46% (seg) scene P1 có mọi vật được đáp án kết luận; phần còn lại có vật chờm mép bản đồ hoặc không có điểm mặt đất thật trong 1,5 m. Vì vậy tỉ lệ theo đáp án là cận trên. Mỗi số mới đo trên 101 frame, một seed.
+- **Không có bản đồ thì "hợp lệ" của P1 phần lớn là tự chấm.** Ở chế độ geom, checker báo 99%, đáp án chỉ cho tối đa 95%: 60/3627 xe nằm ngoài vùng lái được. Checker bỏ sót 35% bẫy "mặt phẳng không phải đường", đúng như giới hạn đã ghi: ước lượng hình học không phân biệt lòng đường với vỉa hè thông với đường.
+- **Có lidarseg là đủ ở gần.** Chế độ seg cho 99% scene hợp lệ theo đáp án và bắt 99% bẫy. Bộ VF không có lidarseg nên rơi vào chế độ geom.
+- **Tool thận trọng ở xa.** Ngoài 20 m, chỉ 6–9% chỗ trống trên đường thật được cho qua (khớp bảng "Bản đồ mở khoá khoảng cách xa" dưới đây). Lỗi ở đây là bỏ lỡ chỗ đặt, không phải đặt sai.
+- **Độ cao mặt đất tốt ở gần, kém ở xa khi không có lidarseg.** Trong 20 m, 1% vật đặt đúng bị E3 oan. Ở 20–40 m, chế độ geom có P95 sai hơn 1 m và 11% vật đặt đúng bị E3 oan.
+- **Đáp án không phủ hết**: chỉ 35% (geom) và 48% (seg) scene P1 có mọi vật được đáp án kết luận; phần còn lại có vật chờm mép bản đồ hoặc không có điểm mặt đất thật trong 1,5 m. Vì vậy tỉ lệ theo đáp án là cận trên.
+- **Khoảng tin cậy hơi lạc quan**: 3 seed dùng chung 404 frame, nên 1212 scene không hoàn toàn độc lập. Dải "từng seed" cho thấy độ dao động thật giữa các lần chạy.
 
 **Nhánh `feature/curb-barrier`: chặn vùng đường loang qua bờ vỉa hè** (`core.Ground`, chỉ chế độ không bản đồ, không lidarseg). Lưới mặt đất 2 m bám theo cả vỉa hè nên độ cao so với mặt đất không tách được đường với vỉa hè (đã thử siết ngưỡng 15 cm xuống 6 cm và lọc intensity: đổi không quá 4 điểm %). Thay vào đó tìm **bậc**: ô 0,5 m lấy phân vị 30 của z điểm sát đất, hai ô liền nhau chênh > 8 cm (`CURB_M`) là bờ vỉa hè, và vùng đường loang từ xe không đi qua ô đó. Đo lại bằng `verify.py`, cùng 101 frame và seed:
 
@@ -357,7 +359,7 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 - **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Vật chèn vẫn dồn về gần** (95% trong 30 m) dù bản đồ đã cho phép đặt xa.
 - **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.
-- **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Đo trên nuScenes ở cùng điều kiện (`verify.py`, chế độ geom): checker bắt 56% xe bị dời lên vỉa hè/bãi/cỏ, và P1 hợp lệ thật tối đa 91% dù checker báo 100%. Bộ VF cũng chỉ có 24 scene và 11 bẫy.
+- **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Đo trên nuScenes ở cùng điều kiện (`verify.py`, chế độ geom): checker bắt 65% xe bị dời lên vỉa hè/bãi/cỏ, và P1 hợp lệ thật tối đa 95% dù checker báo 99% (404 frame × 3 seed). Bộ VF cũng chỉ có 24 scene và 11 bẫy.
 - Dữ liệu nuScenes và mọi thứ dẫn xuất từ nó theo giấy phép CC BY-NC-SA 4.0 (phi thương mại, ghi công, chia sẻ tương tự).
 
 ## 6. Việc tiếp theo
