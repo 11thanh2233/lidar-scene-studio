@@ -183,7 +183,25 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | W5, W6, W7 | Ít điểm, mật độ lệch dải của vật thật, thiếu bóng che | Cảnh báo |
 | W8_wrong_way | Xe nằm trong làn nhưng lệch hướng làn quá 126° (chỉ khi có bản đồ) | Cảnh báo |
 
-Báo riêng hai tỉ lệ: chính thức (E1–E3) và mở rộng (E1–E5).
+### Định nghĩa "scene hợp lệ" (chốt nội bộ 02/12/2026)
+
+Một scene tổng hợp (một lần quét thật cộng các vật chèn) **hợp lệ** khi có ít nhất một vật chèn và **mọi** vật chèn qua đủ 5 luật dưới đây. Nhãn thật sẵn có trong scan không bị chấm; chúng là mốc so sánh (xem "Tiêu chí của đề chặt hơn dữ liệu thật").
+
+| Luật | Mã | Ngưỡng | Lý do |
+|---|---|---|---|
+| Không chồng | E1 | Đáy hộp nhìn từ trên không giao hộp nào khác, kể cả xe thu dữ liệu. Không nới | Câu chữ của đề. Vật chèn không được miễn như rơ-moóc, rào chắn của dữ liệu thật, vì tool tự chọn chỗ đặt |
+| Đúng mặt đường | E2 | Cả 9 điểm đáy hộp (4 góc, 4 trung điểm cạnh, tâm) trong vùng lái được; người đi bộ được tính cả vỉa hè. Không nới mép | Câu chữ của đề. Nới 0,5 m chỉ cần cho nhãn thật (xe đỗ sát lề); P1 vẫn đạt khi không nới |
+| Chạm mặt đất | E3 | Đáy cao hơn mặt đất ≤ 0,45 m, thấp hơn ≤ 0,25 m | Sai số mặt đất (bản đồ hoặc lidarseg) có P95 7 cm trong 20 m và khoảng 20 cm ở 20–40 m; ngưỡng phải lớn hơn mức này để không báo oan. Chưa đủ bằng chứng để siết |
+| Không xuyên vật cản | E4 | ≤ 3 điểm vật cản của scan gốc trong hộp nới 0,2 m | Tường, cột, xe chưa gán nhãn cũng là vật thể. Hộp xuyên cột là nhãn sai với detector |
+| Có điểm | E5 | ≥ 1 điểm nhìn thấy sau z-buffer | Hộp rỗng là nhãn ma: dạy detector đoán vật ở chỗ không có điểm |
+
+- **Số chính là E1–E5.** E1–E3 (đúng câu chữ đề) báo kèm. Trên nuScenes và VF, hai số của B0 và P1 trùng nhau, nên các bảng kết quả không đổi. Trong code giữ tên khoá: `valid_extended` là số chính, `valid_official` là E1–E3.
+- **Chỉ cảnh báo, không làm mất hợp lệ:** W5 (dưới 5 điểm), W6 (mật độ lệch), W7 (thiếu bóng che), W8 (ngược chiều làn).
+- **Vật đặt tự do** (cảnh tai nạn, cờ `free`) được miễn E1, E2, E4 và mang mã `I_free`. Báo riêng, không gộp vào tỉ lệ chính.
+- **Sau thời tiết:** nhãn còn 0 điểm bị bỏ khỏi nhãn (đã có, ghi trong `manifest.jsonl`). Scene sau thời tiết hợp lệ khi scene gốc hợp lệ và còn ít nhất một vật chèn.
+- **Mỗi tỉ lệ ghi kèm nguồn "mặt đường":** bản đồ (số chính), lidarseg, hay ước lượng hình học. Số theo hình học là tự chấm, nên luôn đi kèm cận trên của `verify.py` (hiện 95% cho P1).
+- **Số scene/giờ:** số chính là scene hợp lệ/giờ máy = scene/giờ máy × tỉ lệ E1–E5 (`tools.py report`). Scene hợp lệ/giờ công người chỉ có khi người thật duyệt và bấm giờ.
+- **Checker được làm trọng tài** khi bắt ≥ 95% bẫy, báo nhầm ≤ 1% vật sạch, và khớp ≥ 90% với lượt duyệt mù. Có bản đồ: đạt (bắt 234/236 bẫy, báo nhầm 0/973, khớp 27/30 với lượt duyệt ở mục 3). Lượt duyệt đó do Claude làm, nên còn cần một người thật xác nhận. Không bản đồ (bản web, VF): chưa đạt (bắt 65% bẫy vỉa hè/cỏ), nên tỉ lệ ở chế độ này chỉ được báo là cận trên.
 
 ## 3. Kết quả trên nuScenes v1.0-mini
 
@@ -219,7 +237,23 @@ B0 đặt phương tiện ra ngoài đường nhiều gấp hơn 4 lần dữ li
 
 **Hướng làn**: trong số xe thật nằm trong một làn, checker chỉ gắn cờ ngược chiều 3 xe. B0 có 38 xe ngược chiều; P1 loại 168 lần thử như vậy trong lúc đặt.
 
-**Chưa có người duyệt.** 30 scene (có bẫy) đã sẵn ở `out_nusc/review/`.
+Lượt duyệt mù 30 scene: xem mục "Duyệt mù 30 scene" ngay dưới.
+
+### Duyệt mù 30 scene (lượt của Claude, chưa phải người)
+
+Bộ `out_nusc/review/` (`tools.py review` trên bộ bẫy, có bản đồ): 30 scene, 20 scene có bẫy. Claude xem đúng ảnh mà trang duyệt hiện (BEV toàn cảnh, BEV cận cảnh, mặt cắt từng vật) và chỉ mở đáp án bẫy cùng mã lỗi của checker sau khi chấm xong. Kết quả ở `review_claude/review_claude.csv`; chấm bằng `tools.py score`.
+
+| | |
+|---|---|
+| Scene kết luận hợp lệ | 13/30 |
+| Khớp với checker | 27/30 = 90% (Wilson 95%: 74–97%) |
+| Bẫy bắt được | 17/20 = 85% (Wilson 95%: 64–95%) |
+| Scene sạch bị gọi là lỗi | 0/10 |
+
+- **Cả 3 ca lệch đều do người duyệt sót, checker đúng:** hai bẫy chồng lên vật nhỏ (cọc tiêu nằm dưới xe máy, người đứng trên xe máy) gần như không thấy ở khung 16 m; một xe buýt lơ lửng 0,8 m bị đọc nhầm mặt cắt.
+- Đã sửa: hộp nhãn thật giờ vẽ nổi trên hộp đang duyệt. Vật rất nhỏ vẫn khó thấy.
+- **Không đo được giờ công:** thời gian của Claude không phải thời gian người, nên cột `seconds` để 0.
+- **Phạm vi hẹp:** bộ này có bản đồ (chỗ checker mạnh nhất) và bẫy là lỗi rõ (lệch 0,5–0,8 m). Nó chưa thử chế độ không bản đồ, chỗ checker yếu.
 
 ### Detector pretrained làm người chấm độc lập (`detcheck.py`)
 
@@ -394,8 +428,8 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 
 ## 5. Giới hạn
 
-- **Định nghĩa "hợp lệ" chưa được chốt.** Hai tiêu chí của đề, hiểu theo câu chữ, loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
-- **Chưa có người duyệt.** Scene/giờ ở trên là giờ máy; chỉ số có nghĩa cho đề là scene hợp lệ trên giờ công người, có được sau khi duyệt và chạy `tools.py score`.
+- **Định nghĩa "hợp lệ" mới chốt nội bộ** (mục 2), chưa hỏi mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
+- **Chưa có người thật duyệt.** Mới có một lượt duyệt mù của Claude (mục 3). Scene/giờ ở trên là giờ máy; scene hợp lệ trên giờ công người chỉ có sau khi người thật duyệt và chạy `tools.py score`.
 - **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
 - **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
@@ -407,8 +441,8 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 
 ## 6. Việc tiếp theo
 
-1. Hai người duyệt `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score`.
-2. Chốt với mentor: có miễn "không chồng" cho rơ-moóc, rào chắn, nhóm người không; "đúng mặt đường" tính theo tâm vật, theo cả đáy hộp, hay cho nới mép bao nhiêu.
+1. Ít nhất một người thật duyệt `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score`, rồi so với `review_claude/review_claude.csv`.
+2. Đưa định nghĩa ở mục 2 cho mentor xác nhận: không miễn "không chồng" cho vật chèn, "đúng mặt đường" tính cả đáy hộp không nới, số chính là E1–E5.
 3. Kiểm chứng mô hình mưa trên dữ liệu chưa dùng để khớp: 16 scene mưa ở Singapore (gói `v1.0-trainval10_keyframes.tgz`, 6,2 GB trên kho AWS `motional-nuscenes`).
 4. Tìm nguyên nhân ô tô chèn ở 20–50 m bị detector bỏ sót nhiều hơn vật nguồn (`detcheck.py`: 60% so với 85%).
 5. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
