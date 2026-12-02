@@ -6,3 +6,8 @@ data/
 runs/
 out*/
 web/dev-samples/
+# file nén nuScenes tải về và đồ thị graphify cá nhân: không đưa lên repo
+*.tgz
+*.tar.bz2
+nuScenes-*.zip
+graphify-out/

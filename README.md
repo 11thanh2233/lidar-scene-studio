@@ -156,6 +156,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | `calib_rain.py` | So mưa mô phỏng với scene mưa thật của nuScenes, theo từng scene | `python3 calib_rain.py --ds data/nusc_tv06.json --out out_rain` |
 | `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
 | `test_selfcheck.py` | Tự kiểm hình học, z-buffer, thời tiết, bụi nước, quỹ đạo, vật lật, phép chiếu lên ảnh | `python3 test_selfcheck.py` |
+| `verify.py` | Độ chính xác khi **không có bản đồ** (bản web, bộ VF): chạy tool như thế trên nuScenes, chấm bằng bản đồ và lidarseg | xem mục "Khi không có bản đồ" |
 
 ### Pilot P1 đặt vật thế nào
 
@@ -227,6 +228,35 @@ Chạy checker trên chính nhãn thật của nuScenes:
 - **Lơ lửng, chìm**: 8% và 6%, tập trung ở xa; trong 30 m còn 1% và 3%.
 
 Vì vậy một scene thật gần như không bao giờ "hợp lệ" theo đúng câu chữ của đề. So sánh có nghĩa là theo từng vật và so với mốc dữ liệu thật, như bảng tâm vật ở trên.
+
+### Khi không có bản đồ (bản web, bộ VF)
+
+Ở trên, bộ sinh và checker cùng tra một bản đồ. Bản web và bộ VF không có bản đồ, nên "vùng lái được" và "độ cao mặt đất" là ước lượng từ chính point cloud, và checker chấm bằng chính ước lượng đó. `verify.py` chạy tool đúng như vậy trên nuScenes, rồi chấm bằng thứ tool không dùng: đa giác `drivable_area` cho 9 điểm đáy hộp (mép ±0,5 m bỏ qua) và độ cao điểm lidarseg `flat.*`. Hai chế độ: **geom** (không bản đồ, không lidarseg: đúng như bản web và VF) và **seg** (không bản đồ, có lidarseg).
+
+```sh
+python3 -I verify.py --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --out out_verify   # 1/4 số frame, khoảng 5 phút
+```
+
+Số dưới đây: 101 frame (1/4 bản mini), seed 42, `out_verify/report.md`.
+
+| | geom | seg |
+|---|---|---|
+| Chỗ trống trên đường thật được cho qua, trong 20 m | 82% (229/279) | 79% (220/279) |
+| … ở 20–40 m | 12% (67/567) | 8% (45/567) |
+| Chỗ trống ngoài đường bị chặn, trong 20 m | 91% (149/164) | 99% (163/164) |
+| Sai số độ cao mặt đất, trong 20 m: trung vị / P95 | 3 cm / 15 cm | 1 cm / 9 cm |
+| … ở 20–40 m | 2 cm / 47 cm | 1 cm / 8 cm |
+| Vật đặt đúng mặt đất mà vẫn bị E3, ở 20–40 m | 6% (5/84) | 0/84 |
+| P1: scene hợp lệ theo checker | 101/101 | 101/101 |
+| P1: scene hợp lệ theo đáp án (cận trên) | 92/101 = 91% (Wilson 95%: 84–95%) | 100/101 |
+| P1: xe nằm ngoài vùng lái được của bản đồ | 8/303 | 0/302 |
+| Bẫy mới: xe đã chèn bị dời lên vỉa hè, bãi, cỏ (theo lidarseg); checker bắt được | 19/34 = 56% (Wilson 95%: 40–71%) | 27/28 = 96% |
+
+- **Không có bản đồ thì 100% của P1 là tự chấm.** Ở chế độ geom, đáp án bác 9 scene: 8 xe nằm ngoài đường, lidarseg xác nhận 6 xe trên vỉa hè hoặc cỏ (2 xe còn lại dưới đáy gần như không có điểm). Checker bỏ sót 44% bẫy "mặt phẳng không phải đường", đúng như giới hạn đã ghi: ước lượng hình học không phân biệt lòng đường với vỉa hè thông với đường.
+- **Có lidarseg là đủ ở gần.** Chế độ seg cho 99% scene hợp lệ theo đáp án và bắt 96% bẫy. Bộ VF không có lidarseg nên rơi vào chế độ geom.
+- **Tool thận trọng ở xa.** Ngoài 20 m, chỉ 8–12% chỗ trống trên đường thật được cho qua (khớp bảng "Bản đồ mở khoá khoảng cách xa" dưới đây). Lỗi ở đây là bỏ lỡ chỗ đặt, không phải đặt sai.
+- **Độ cao mặt đất ước lượng tốt ở gần.** Trong 20 m, gần như không vật đặt đúng nào bị E3 oan (1/346). Ở 20–40 m, chế độ geom có P95 sai 47 cm.
+- **Đáp án không phủ hết**: chỉ 36% (geom) và 46% (seg) scene P1 có mọi vật được đáp án kết luận; phần còn lại có vật chờm mép bản đồ hoặc không có điểm mặt đất thật trong 1,5 m. Vì vậy tỉ lệ theo đáp án là cận trên. Mỗi số mới đo trên 101 frame, một seed.
 
 ### Bản đồ mở khoá khoảng cách xa
 
@@ -316,7 +346,7 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 - **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Vật chèn vẫn dồn về gần** (95% trong 30 m) dù bản đồ đã cho phép đặt xa.
 - **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.
-- **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Bộ VF cũng chỉ có 24 scene và 11 bẫy.
+- **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Đo trên nuScenes ở cùng điều kiện (`verify.py`, chế độ geom): checker bắt 56% xe bị dời lên vỉa hè/bãi/cỏ, và P1 hợp lệ thật tối đa 91% dù checker báo 100%. Bộ VF cũng chỉ có 24 scene và 11 bẫy.
 - Dữ liệu nuScenes và mọi thứ dẫn xuất từ nó theo giấy phép CC BY-NC-SA 4.0 (phi thương mại, ghi công, chia sẻ tương tự).
 
 ## 6. Việc tiếp theo
