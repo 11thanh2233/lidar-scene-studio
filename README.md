@@ -258,6 +258,17 @@ Số dưới đây: 101 frame (1/4 bản mini), seed 42, `out_verify/report.md`.
 - **Độ cao mặt đất ước lượng tốt ở gần.** Trong 20 m, gần như không vật đặt đúng nào bị E3 oan (1/346). Ở 20–40 m, chế độ geom có P95 sai 47 cm.
 - **Đáp án không phủ hết**: chỉ 36% (geom) và 46% (seg) scene P1 có mọi vật được đáp án kết luận; phần còn lại có vật chờm mép bản đồ hoặc không có điểm mặt đất thật trong 1,5 m. Vì vậy tỉ lệ theo đáp án là cận trên. Mỗi số mới đo trên 101 frame, một seed.
 
+**Nhánh `feature/curb-barrier`: chặn vùng đường loang qua bờ vỉa hè** (`core.Ground`, chỉ chế độ không bản đồ, không lidarseg). Lưới mặt đất 2 m bám theo cả vỉa hè nên độ cao so với mặt đất không tách được đường với vỉa hè (đã thử siết ngưỡng 15 cm xuống 6 cm và lọc intensity: đổi không quá 4 điểm %). Thay vào đó tìm **bậc**: ô 0,5 m lấy phân vị 30 của z điểm sát đất, hai ô liền nhau chênh > 8 cm (`CURB_M`) là bờ vỉa hè, và vùng đường loang từ xe không đi qua ô đó. Đo lại bằng `verify.py`, cùng 101 frame và seed:
+
+| Chế độ geom | Trước | Sau |
+|---|---|---|
+| Bẫy vỉa hè/bãi/cỏ checker bắt được | 19/34 = 56% | 24/35 = 69% |
+| Chỗ trống trên đường thật được cho qua, trong 20 m | 82% | 81% |
+| Chỗ trống ngoài đường bị chặn, trong 20 m | 91% | 92% |
+| P1: xe ngoài vùng lái được của bản đồ | 8/303 | 8/303 |
+
+Checker bắt thêm, nhưng 8 xe P1 đặt sai vẫn lọt: chỗ không có bậc để thấy (cỏ ngang mặt đường, lối xe vào, bờ không được quét tới). Cỏ sáng hơn mặt đường rõ (intensity trung vị khoảng 30–50 so với 1–9) nên là hướng tiếp theo. Chưa chạy lại trên VF: số VF ở mục 4 có thể đổi. Chậm thêm khoảng 30 ms mỗi frame; `nd.py` cho kết quả giống scipy.
+
 ### Bản đồ mở khoá khoảng cách xa
 
 Tỉ lệ vị trí trên làn xe thu dữ liệu đang chạy được checker nhận là mặt đường:
