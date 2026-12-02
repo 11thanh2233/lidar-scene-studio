@@ -1,3 +1,8 @@
-dev-samples/
-.vercel/
+__pycache__/
 .DS_Store
+.vercel/
+# dữ liệu và kết quả chạy: không đưa lên repo
+data/
+runs/
+out*/
+web/dev-samples/

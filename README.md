@@ -1,34 +1,327 @@
-# LiDAR Scene Studio
+# N3-08C: chèn vật thể và mô phỏng thời tiết trong point cloud
 
-Trang tĩnh chạy trọn trong trình duyệt: mở dữ liệu LiDAR của bạn, đặt thêm xe, người, động vật vào từng frame, mô phỏng mưa và sương mù, rồi tải về gói nhập được vào CVAT. Không có máy chủ xử lý; dữ liệu không rời máy người dùng.
+Bộ công cụ cho đề tài bài tập lớn N3-08C: lấy điểm LiDAR của vật thể đã gán nhãn chèn vào scene khác kèm cuboid, mô phỏng mưa/sương, và đo hai chỉ số của đề: **tỉ lệ scene hợp lệ** và **số scene/giờ**.
 
-![Giao diện](docs/studio-ui.jpg)
+## Một nhân, hai bản
 
-## Chạy
+| Phần | File | Chạy |
+|---|---|---|
+| **Nhân** (thuật toán, dùng chung) | `core.py`, `insert.py`, `mesh.py`, `weather.py`, `validate.py`, `adapters.py`, `nd.py`, `cvatio.py` | không chạy riêng |
+| **Bản local** "N3-08C Studio": chạy lô, chấm, duyệt, đẩy sang CVAT trên máy | `app.py`, `app.html`, `tools.py`, `maps.py` | `python3 app.py` |
+| **Bản web** "LiDAR Scene Studio": trang tĩnh, Python chạy trong trình duyệt | `web/`, `webapi.py` | máy chủ tĩnh bất kỳ trỏ vào `web/` |
+
+Hai bản không gọi nhau và không cần nhau để chạy: bản local nhập thẳng các module của nhân; bản web mang theo một bản chép của nhân trong `web/py/` nên thư mục `web/` tự đứng được (triển khai Vercel: đặt Root Directory là `web`, không có bước build). Thuật toán chỉ sửa ở một chỗ, là các file nhân ở gốc; sau đó chạy `sh web/sync.sh` để chép sang `web/py/`. `python3 test_selfcheck.py` báo lỗi nếu `web/py/` lệch với nhân.
+
+Không nằm trong repo: dữ liệu (`data/`), kết quả chạy (`runs/`, `out*/`) và dữ liệu thử của bản web (`web/dev-samples/`).
+
+Chạy lại toàn bộ (cần `numpy`, `scipy`, `matplotlib`), seed 42:
 
 ```sh
-python3 -m http.server 8940 --bind 127.0.0.1
+sh run_all.sh                                                # 24 frame VinFast đã gán nhãn ở Day 13–14 -> out/
+python3 -I adapters.py nusc --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --out data/nusc.json
+OUT=out_nusc PY="python3 -I" sh run_all.sh data/nusc.json    # 404 keyframe nuScenes v1.0-mini -> out_nusc/, khoảng 10 phút
+# hiệu chỉnh mưa trên gói trainval06 (56 scene mưa thật + 29 scene khô ở Boston)
+python3 -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
+python3 -I calib_rain.py --ds data/nusc_tv06.json --out out_rain
 ```
 
-Mở `http://localhost:8940` (thêm `?sample` để mở cảnh mẫu). Đưa lên máy chủ tĩnh bất kỳ (Vercel, GitHub Pages…): triển khai nguyên thư mục này, không cần bước build.
+Mọi con số dưới đây do các lệnh đó sinh ra.
 
-## Dữ liệu đưa vào
+## Dùng bằng giao diện
 
-| Định dạng | Nhận biết bằng |
-|---|---|
-| Zip CVAT 3D | `pointcloud/*.pcd`, kèm nhãn Datumaro 3D (`annotations/*.json`) |
-| KITTI | thư mục `velodyne/`, `label_2/`, `calib/` |
-| nuScenes gốc | `v1.0-*/sample_data.json` cạnh `samples/` |
-| File rời | các file `.pcd` / `.bin` (không có nhãn, chỉ đặt được vật từ mô hình 3D) |
+```sh
+python3 app.py     # rồi mở http://localhost:8932
+```
 
-Xuất ra: `lidar-scene-studio.zip` gồm `task.zip` (point cloud, ảnh, thông số camera), `annotations.zip` (Datumaro 3D 1.0, vật chèn mang thuộc tính `origin = synthetic`), `labels.json`, `recipe.json` và hướng dẫn nhập vào CVAT.
+Không cần gõ lệnh pipeline. Năm màn hình theo đúng thứ tự làm việc:
 
-## Cấu trúc
+1. **Dữ liệu**: chọn bộ dữ liệu trong `data/`, xem số khung hình, số nhãn theo lớp, có bản đồ hay không.
+2. **Tạo lô**: chọn B0 hoặc P1, số vật, số scene, **lớp được chèn**, thời tiết, ưu tiên lớp hiếm, trộn scene bẫy; bấm "Tạo lô" và theo dõi thanh tiến độ. Mỗi lô lưu ở `runs/<mã lô>/`.
+3. **Kết quả**: tỉ lệ scene hợp lệ, mã lỗi, cân bằng lớp, kết quả người duyệt; so hai lô cạnh nhau; xuất file CVAT 3D và báo cáo. Nút **"Đẩy sang CVAT trên máy"** tạo thẳng một task 3D ở `http://localhost:8080` (point cloud + mọi cuboid, định dạng Datumaro 3D 1.0) qua REST, dùng phiên đăng nhập CVAT sẵn có của trình duyệt: không nhập mật khẩu, không lưu gì về tài khoản. Cần mở ứng dụng bằng `localhost` (không phải `127.0.0.1`) và đã đăng nhập CVAT trong cùng trình duyệt. CVAT ở địa chỉ khác trên máy: `python3 app.py --cvat http://localhost:<cổng>`. Mỗi cuboid mang thuộc tính `origin` = `real` hoặc `synthetic`: trong CVAT dùng Filters với `origin == synthetic` để chỉ xem vật chèn. Bộ dữ liệu có ảnh camera (nuScenes: 6 camera mỗi khung hình) thì task kèm ảnh làm ảnh bối cảnh; ảnh là ảnh thật nên không có vật chèn. Mỗi ảnh kèm file thông số camera `<ảnh>.json` (kiểu Supervisely: `meta.sensorsData.intrinsicMatrix` 3×3 và `extrinsicMatrix` 3×4 LiDAR → camera, lấy từ nuScenes qua `data/nusc.json`). CVAT từ 2.84 đọc file này và tự chiếu mọi cuboid lên ảnh, cập nhật ngay khi sửa cuboid; không cần vá CVAT. Với CVAT cũ hơn: `python3 tools.py cvat --bake` vẽ sẵn hình chiếu tĩnh lên ảnh (`tools.project_boxes`: vật thật nét xanh mảnh, vật chèn nét cam đậm kèm tên lớp).
+4. **Duyệt**: người duyệt xem từng scene, kết luận, chọn lý do; kết quả ghi thẳng vào `runs/<mã lô>/reviews.csv` kèm thời gian. Mặc định duyệt mù (ẩn kết quả của máy). Có cùng ô "Kiểu xem" như màn Thử nhanh: 2D, hoặc 3D kèm khối low poly; vật lơ lửng hiện khe hở dưới đáy khối.
+5. **Thử nhanh**: đổi tham số trên một scene và xem ngay. Khung **"Xuất sang CVAT"** ngay tại đây đẩy thẳng thứ đang xem thành một task trong CVAT trên máy, hoặc xuất `task.zip` + `annotations.zip`, không cần tạo lô: xuất scene đang xem với đúng tham số đang chọn; ở chế độ Đặt tay là mọi scene có vị trí đặt tay, nên một quỹ đạo qua nhiều frame ra thành một track. File của lần xuất gần nhất nằm ở `runs/quick/`. Chế độ **Đặt tay**: chọn lớp, bấm vào bản đồ (hoặc nhập x, y) để đặt vật đúng điểm đó; kéo chuột, nhập góc hoặc bấm "Xoay" để chọn hướng đầu vật; "Kiểu xem" đổi giữa 2D từ trên xuống và 3D phối cảnh (kéo chuột hoặc thanh trượt để xoay góc nhìn; 3D vẽ độ cao so với mặt đất tại chỗ nên điểm bấm trên nền cho đúng toạ độ x, y); phóng to, thu nhỏ bằng hai nút, Ctrl/⌘ + lăn chuột hoặc chụm hai ngón, ở cả 2D và 3D; trong 3D, ô "Dựng khối low poly" dựng những thứ có nhãn hoặc có trong bản đồ, không dựng nhà và cây: mỗi vật có nhãn là các ô vuông nhỏ gom từ chính điểm LiDAR trong hộp, kèm hình mờ theo lớp làm khung; vạch chia làn, dải phân cách, vạch qua đường lấy từ bản đồ; gờ thấp không nhãn (con lươn, bó vỉa, rào dưới 1,5 m) là khối thấp: vật chèn đạt màu xanh, có lỗi màu cam, vị trí không đặt được là cột cam có dấu ✗; nền tô màu cho biết vùng đặt được; vị trí không đạt ghi rõ lý do. Nút "Lưu … thành lô" đưa các scene đã đặt tay sang bước 3 và 4.
 
-- `index.html`, `style.css`, `app.js`: giao diện và khung 3D (three.js r0.160).
-- `worker.js`: chạy Python bằng Pyodide 0.26.4 trong một luồng nền.
-- `py/`: các module tính toán (chèn vật, che khuất, thời tiết, kiểm tra hợp lệ, đọc và xuất dữ liệu). Đây là bản chép từ bộ công cụ N3-08C; `sync.sh` chép lại từ thư mục cha và chỉ chạy được khi repo này nằm trong bộ công cụ đó.
+Ứng dụng gọi đúng các hàm của pipeline nên kết quả giống khi chạy script. Server chỉ nghe trên 127.0.0.1 và từ chối yêu cầu đến từ trang web khác. Lô 30 scene chiếm khoảng 60 MB; xoá lô bằng nút "Xoá" trong bảng.
 
-## Giới hạn
+Các script dưới đây vẫn dùng được để chạy lại toàn bộ thí nghiệm và sinh số liệu trong README này.
 
-Không có bản đồ nên "trên vùng lái được" là ước lượng hình học; kho vật nguồn quét tối đa 60 frame; chưa đọc PCD nén; chưa thử thao tác chạm trên điện thoại thật.
+## Bản web: LiDAR Scene Studio
+
+Thư mục [`web/`](web/) là một trang tĩnh chạy trọn trong trình duyệt: người dùng mở dữ liệu LiDAR của họ, đặt thêm vật trong khung 3D, rồi tải về file nhập được vào CVAT. Không có máy chủ xử lý; dữ liệu không rời máy người dùng.
+
+```sh
+sh web/sync.sh                                             # chép các module Python dùng chung vào web/py/
+python3 -m http.server 8940 --bind 127.0.0.1 --directory web   # rồi mở http://localhost:8940 (thêm ?sample để mở cảnh mẫu)
+```
+
+Đưa lên máy chủ tĩnh bất kỳ (Vercel, GitHub Pages…): triển khai nguyên thư mục `web/` sau khi chạy `sync.sh`; `.vercelignore` đã loại `dev-samples/`.
+
+**Dùng chung với bản máy bàn.** Phần tính toán là cùng một bộ file: `core.py`, `insert.py`, `mesh.py`, `validate.py`, `weather.py`, `adapters.py`. Bản web chạy chúng bằng Pyodide (Python biên dịch sang WebAssembly) trong một luồng nền. Sửa thuật toán ở các file đó rồi chạy lại `sh web/sync.sh` là cả hai bản cùng đổi. Riêng của bản web: `webapi.py` (mở dữ liệu người dùng, xuất), `web/worker.js` (chạy Python), `web/app.js` + `index.html` + `style.css` (giao diện, khung 3D bằng three.js). Trình duyệt không tải scipy (nặng thêm khoảng 14 MB): `core.py` khi đó dùng `nd.py`, bản numpy của 5 hàm `scipy.ndimage`; `test_selfcheck.py` so hai bên cho cùng kết quả.
+
+| Định dạng đưa vào | Nhận biết bằng | Ghi chú |
+|---|---|---|
+| Zip CVAT 3D | `pointcloud/*.pcd`, kèm nhãn Datumaro 3D (`annotations/*.json`) trong cùng zip hoặc zip khác | Ảnh bối cảnh và file thông số camera trong `related_images/` đi theo nguyên vẹn. PCD ascii hoặc binary; chưa đọc PCD nén |
+| KITTI | thư mục `velodyne/`, `label_2/`, `calib/` | Nhãn đổi từ hệ camera về hệ LiDAR bằng `Tr_velo_to_cam` và `R0_rect`. Xuất ra vẫn là zip CVAT 3D, chưa xuất ngược về KITTI |
+| nuScenes gốc | `v1.0-*/sample_data.json` cạnh `samples/` | Dùng chung bộ đọc với bản máy bàn; có pose (làm được quỹ đạo) và ảnh 6 camera kèm thông số. Bảng của trainval rất lớn, chưa thử trong trình duyệt |
+| File rời | các file `.pcd` / `.bin` | Không có nhãn nên chỉ đặt được vật từ mô hình 3D |
+
+Xuất ra: `task.zip` (point cloud dạng PCD `x y z intensity`, ảnh, thông số camera), `annotations.zip` (Datumaro 3D 1.0, mỗi cuboid có thuộc tính `origin`, quỹ đạo có `track_id`), và khai báo nhãn để dán vào tab Raw của CVAT.
+
+Giao diện theo kiểu studio của các công cụ chuyên dụng (tham khảo cách chia vùng của Rerun và Foxglove): thanh trên (bộ dữ liệu, ngôn ngữ, trợ giúp, xuất) · bảng trái (thư viện lớp vật có ô lọc, danh sách vật đã chèn kèm trạng thái hợp lệ) · giữa (thanh công cụ, khung 3D có bản đồ nhỏ nhìn từ trên, dòng thời gian) · bảng phải có 3 tab (Thuộc tính, Môi trường, Hiển thị) · thanh trạng thái (bộ máy Python, thông báo kèm nút Hoàn tác, toạ độ con trỏ, số điểm). Nền xám trung tính, một màu nhấn xanh, biểu tượng nét, không emoji; theo chế độ sáng/tối của hệ thống và đổi được ở tab Hiển thị; khung 3D luôn nền tối. Dưới 62rem các bảng xếp dưới khung 3D.
+
+Thao tác: phím 1–9 hoặc bấm một lớp trong thư viện để cầm vật; bóng mờ báo trước chỗ đặt được kèm lý do; bấm để đặt, giữ và kéo để đặt kèm hướng; kéo vật để dời (thả vào chỗ không hợp lệ thì vật ở nguyên và có thông báo lý do). Chọn một vật thì tab Thuộc tính hiện trạng thái, X/Y/góc nhập bằng số, tư thế, chế độ tai nạn, khoảng cách tới xe, kích thước, số điểm, cùng các nút Tới vật / Nhân bản / Xoá. Tab Môi trường: mưa, sương mù, mô hình đơn giản, bụi nước sau xe; đổi là thấy ngay và hoàn tác được. Tab Hiển thị: tô màu theo độ cao / cường độ / một màu, cỡ điểm, hộp nhãn thật, vòng khoảng cách, bản đồ nhỏ, giao diện sáng/tối. Thanh công cụ: Chọn (V), Đặt vật (P), Quỹ đạo (L), nhìn phối cảnh / từ trên (T), về góc mặc định (H), tới vật (F), so sánh trước/sau (C), hoàn tác / làm lại. Dòng thời gian: về đầu, lùi, phát, tới, về cuối (phím `,` `.` Space), thanh kéo có vạch đánh dấu frame đã sửa, ô nhập số frame. Phím khác: Q/E xoay 15°, R xoay tự động, D nhân bản, Delete xoá, Esc thôi, Ctrl+Z / Ctrl+Shift+Z. Bảng trái còn có: tự đặt 3 vật, tự đặt cho mọi frame, chép sang frame sau, xoá hết trong frame. Lưu và mở "công thức" (file nhỏ ghi mọi vật đã đặt, thời tiết, seed), tự lưu phiên trong trình duyệt, tiếng Việt và tiếng Anh. Hộp thoại xuất có bảng rà soát từng vật rồi cho tải gói `lidar-scene-studio.zip` (gồm `task.zip`, `annotations.zip`, `labels.json`, `recipe.json` và hướng dẫn nhập), hoặc tải riêng `task.zip` và `annotations.zip`.
+
+Đã thử: khởi động 1 giây khi đã có bộ đệm (lần đầu phải tải Python và numpy, khoảng 20 MB); đặt một vật 150–270 ms; mở zip CVAT thật 6 frame có 94 nhãn và 36 ảnh, đặt 3 vật, xuất, nhập lại vào CVAT 2.84: đủ 6 frame, thông số camera còn nguyên, 2 track cũ còn đủ, 3 vật mới mang `origin = synthetic`. Bộ đọc nuScenes thử trên nuScenes mini (404 frame); bộ đọc KITTI mới thử trên dữ liệu tự dựng theo đặc tả, chưa thử với KITTI thật.
+
+Giới hạn của bản web: không có bản đồ nên "trên vùng lái được" là ước lượng hình học và mặc định không chặn; kho vật nguồn quét tối đa 60 frame; thông báo từ phần Python (lỗi, ghi chú dữ liệu) mới có tiếng Việt; bố cục màn hình hẹp mới thử bằng giả lập 375 px (không tràn ngang), chưa thử thao tác chạm trên điện thoại thật.
+
+## Tình huống hiếm
+
+Bốn tính năng cho ca hiếm, đều nằm ở màn **Thử nhanh**, chế độ **Đặt tay**, và lưu được thành lô:
+
+| Tính năng | Cách dùng | Cách làm | Giới hạn |
+|---|---|---|---|
+| **Quỹ đạo qua nhiều frame** | Nhập điểm đầu, điểm cuối, số frame; hoặc đánh dấu "Kéo trên bản đồ để vẽ quỹ đạo" rồi kéo | `insert.trajectory`: vật đi thẳng đều trong hệ toàn cục, đổi về hệ cảm biến của từng frame theo pose và thời điểm, nên chuyển động của xe đã được bù. Cả quỹ đạo dùng chung một mã `track` và một kích thước hộp; đẩy sang CVAT thành một track | Chỉ đi thẳng, tốc độ đều. Mỗi frame có thể lấy một vật nguồn khác nhau (trừ lớp mô hình 3D). Cần pose từng frame (bộ VF không có) |
+| **Vật từ mô hình 3D** | Chọn lớp `cow` hoặc `buffalo` ở ô "Lớp vật chèn" | `mesh.py`: bắn lại chùm tia của chính scene đích (góc ngẩng từng vòng quét, bước góc phương vị) vào lưới tam giác. Che khuất và bóng xử lý như vật khác. Đặt file `meshes/<tên lớp>.obj` (mét, trục x = đầu, z = lên) để thêm lớp hoặc thay mô hình dựng sẵn | Mô hình dựng sẵn là hình học thô (ellipsoid + hộp), đủ cho LiDAR 32 tia. Vật đứng yên tư thế, không cử động chân. Độ phản xạ là ước lượng |
+| **Cảnh tai nạn** | Đánh dấu "Cảnh tai nạn: bỏ luật vị trí", chọn "Tư thế của vật" | `free`: bỏ kiểm tra trên đường, chồng vật, vật cản, chiều làn, chênh mặt đất; hướng nào cũng nhận. Vẫn giữ bám mặt đất, che khuất, không đè xe mang cảm biến. Tư thế nằm nghiêng / lật ngửa: xoay điểm quanh trục dọc thân (`insert.tip`), hộp đổi chỗ rộng ↔ cao | Điểm của vật lật là mặt cảm biến từng thấy khi vật đứng thẳng, chỉ xoay đi. Không có xe móp. Máy chấm gắn mã `I_free` và miễn E1, E2, E4, W8 cho các vật này |
+| **Mưa to và bụi nước** | Thanh "Cường độ mưa" (5–150 mm/giờ) và "Bụi nước sau xe đang chạy" | Bụi nước (`weather.spray_points`): tia nào của scene xuyên qua khối bụi sau đuôi xe đang chạy thì có xác suất dội lại sớm từ trong khối đó. Xe đang chạy lấy từ thuộc tính `vehicle.moving` của nuScenes | Mưa mới khớp một ngày mưa ở Boston; trên 30 mm/giờ là ngoại suy. Khối bụi là hình hộp với tham số ước lượng, chưa khớp dữ liệu thật |
+
+Thêm lớp hiếm có sẵn trong nuScenes (trẻ em, mảnh vỡ, xe đẩy, động vật, xe ưu tiên) bằng một bộ dữ liệu riêng, để `nusc.json` giữ 10 lớp và số liệu ở mục 3 không đổi:
+
+```sh
+python3 -I adapters.py nusc --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --extra --out data/nusc_plus.json
+```
+
+Trên nuScenes mini, `nusc_plus.json` thêm 45 `pedestrian_child`, 13 `debris`, 75 `pushable`; không có động vật nào.
+
+Khi đặt tay, nếu kho không có vật nguồn ở khoảng cách tương tự thì tool lấy vật nguồn ở gần hơn (tới 3 lần) rồi bỏ bớt điểm theo bình phương tỉ lệ khoảng cách. Vật nguồn được ưu tiên theo độ khớp mặt đất; ngưỡng chênh mặt đất nới theo khoảng cách (0,04·r, tối thiểu 0,5 m). Lớp người đi bộ nhận mọi hướng.
+
+Đã thử (nuScenes mini, scene-0757, 6 frame liên tiếp, xe đứng yên): người chạy ngang đường 12 m và bò đi ngang 10 m, mưa 80 mm/giờ có bụi nước. Cả 12 vật đặt được, 6/6 scene hợp lệ, hộp của mỗi quỹ đạo giống nhau ở cả 6 frame; đẩy sang CVAT ra 2 track, frame đúng thứ tự thời gian.
+
+### Nguồn dữ liệu có thể mở rộng (tra cứu ngày 2026-12-02, chưa tải bộ nào)
+
+Không bộ LiDAR lái xe công khai nào đã kiểm tra có lớp riêng cho bò hay trâu; gần nhất là lớp `animal` chung, không công bố số lượng theo loài. Vì vậy trâu bò đi theo hướng mô hình 3D.
+
+| Mục đích | Nguồn | Ghi chú |
+|---|---|---|
+| Động vật | [Zenseact Open Dataset](https://zod.zenseact.com/annotations/) | Có lớp `Animal`; CC BY-SA 4.0, dùng thương mại được; xin qua email |
+| Động vật, cao tốc | [MAN TruckScenes](https://registry.opendata.aws/man-truckscenes/) | Lớp `animal`, có mưa, sương, tuyết; cùng định dạng nuScenes; CC BY-NC-SA 4.0 |
+| Động vật | [Argoverse 2 Sensor](https://argoverse.github.io/user-guide/datasets/sensor.html) | Lớp `ANIMAL` (vật lớn) và `DOG`; phi thương mại |
+| Động vật trong nuScenes đủ bộ | lớp `animal` | 787 hộp trên toàn bộ trainval (0,07%), theo [bảng thống kê](https://tillbeemelmanns.github.io/trustworthy_ai/data/data_card_nuScenes.pdf); mini không có |
+| Mô hình bò | [Quaternius Cow](https://poly.pizza/m/5XSc2Fka3F) | CC0 |
+| Mô hình trâu | [Water Buffalo, kenchoo](https://sketchfab.com/3d-models/water-buffalo-124c4dec50a144489158eda878017f8c) | CC Attribution, 30,2 nghìn tam giác |
+| Khớp bụi nước | [SemanticSpray](https://semantic-spray-dataset.github.io) | Bộ duy nhất gán nhãn bụi nước, VLP-32C, CC BY 4.0, vài GB |
+| Khớp mưa theo mm/giờ | [DENSE Point Cloud De-Noising](https://github.com/rheinzler/PointCloudDeNoising) | Buồng mưa 15/33/55 mm/giờ, sương 10–100 m; cần đăng ký |
+| Khớp mưa to | [LIBRE](https://ar5iv.labs.arxiv.org/html/2003.06129) | Buồng mưa 30 và 80 mm/giờ, có cả HDL-32E (cảm biến của nuScenes) |
+| Tai nạn | [DeepAccident](https://deepaccident.github.io/data.html) | Mô phỏng CARLA, LiDAR 32 kênh; khoảng 313 GB, giấy phép chưa rõ |
+| Tai nạn thật | [TUMTraf-A](https://arxiv.org/abs/2508.14567) | 10 vụ va chạm trên cao tốc, LiDAR đặt ven đường; CC BY-NC-SA 4.0 |
+
+Chưa tìm thấy bộ LiDAR mưa nhiệt đới nào, và chưa có bộ tai nạn thật quay từ xe.
+
+## 1. Thị trường đã có gì
+
+Chưa có một công cụ dùng ngay cho đúng bài toán của đề (chèn lên scan thật + chấm "scene hợp lệ" + thời tiết + provenance). Có các mảnh rời, và bộ này ghép ý tưởng của chúng lại:
+
+| Nhóm | Ví dụ | Hoạt động thế nào | Tận dụng được gì |
+|---|---|---|---|
+| GT-sampling trong framework detector | OpenPCDet, MMDetection3D | Dán vật ở đúng toạ độ cũ, chỉ loại khi chồng hộp trên BEV | Làm **baseline B0** (`insert.py --mode b0`) |
+| Copy-paste có ngữ cảnh | [Real3D-Aug](https://ar5iv.labs.arxiv.org/html/2206.07634), [D-Aug](https://arxiv.org/html/2404.11127v1), [LiDAR-EDIT](https://arxiv.org/html/2412.00592v2) | Xoay vật quanh cảm biến, tìm vùng đường để đặt, xử lý che khuất; LiDAR-EDIT dùng mô hình sinh để vá nền | Quy tắc đặt vật của **pilot P1**. Code nghiên cứu gắn với KITTI/SemanticKITTI hoặc cần GPU |
+| Benchmark thời tiết | [3D_Corruptions_AD](https://github.com/thu-ml/3D_Corruptions_AD), [Robo3D](https://ar5iv.labs.arxiv.org/html/2303.17597), [mô hình sương Hahner](https://ar5iv.labs.arxiv.org/html/2108.05249) | Suy giảm theo khoảng cách + tán xạ ngược, 3–5 mức nghiêm trọng | Công thức và dải tham số của `weather.py`. Chúng không đếm lại điểm cho nhãn và không chèn vật |
+| Simulator | CARLA, [Isaac Sim RTX Lidar](https://docs.isaacsim.omniverse.nvidia.com/4.5.0/sensors/omni_sensors_docs/lidar_extension.html) | Dựng cảnh ảo hoàn toàn. Isaac Sim mới có mô hình mưa; theo [một báo cáo trên diễn đàn NVIDIA](https://forums.developer.nvidia.com/t/fog-and-volumetrics-do-not-affect-lidar-sensor-rtx-lidar-in-isaac-sim-rviz2/328503), sương thể tích không tác động lên point cloud | Không sửa được scan thật, là hướng của đề N3-09A |
+| Dataset tổng hợp lớp hiếm | [RareBoost3D](https://arxiv.org/html/2510.10876v1) | Sinh sẵn dữ liệu ảo giàu lớp hiếm | Chỉ để tham khảo |
+
+Chưa kiểm tra giấy phép và tình trạng bảo trì của từng repo. Nghiên cứu nền đầy đủ hơn: [../reports/Chèn vật thể và thời tiết LiDAR.md](../reports/Chèn%20vật%20thể%20và%20thời%20tiết%20LiDAR.md).
+
+## 2. Các phần mềm trong thư mục này
+
+Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường dẫn `.bin` + danh sách cuboid), nên đầu ra của tool này là đầu vào của tool kia.
+
+| File | Việc | Lệnh |
+|---|---|---|
+| `adapters.py` | Đưa dữ liệu VF hoặc nuScenes về `dataset.json` | `python3 adapters.py vf ...` / `nusc ...` |
+| **`insert.py`** | **Tool chính**: chèn vật, hai chế độ `b0` và `p1`, ghi `manifest.jsonl` có provenance | `python3 insert.py --ds data/vf.json --out out/p1 --mode p1 --k 3` |
+| `validate.py check` | Checker "scene hợp lệ" với mã E (chặn) và W (cảnh báo) | `python3 validate.py check --ds out/p1/dataset.json` |
+| `validate.py real` | Tỉ lệ cờ trên nhãn thật, tức mức báo nhầm nền của checker | `python3 validate.py real --ds data/vf.json` |
+| `validate.py traps` | Sinh scene bẫy có lỗi chèn sẵn + đáp án `MANIFEST.csv` | `python3 validate.py traps --ds out/p1/dataset.json --out out/traps` |
+| `weather.py apply` | Mưa, sương, hoặc bỏ điểm đều; đếm lại điểm và bỏ nhãn 0 điểm | `python3 weather.py apply --ds ... --model fog --v 50` |
+| `weather.py stress` | Bảng "nhãn sống sót" theo khoảng cách cho 13 mức thời tiết | `python3 weather.py stress --ds data/vf.json --out out/stress` |
+| `tools.py balance` | Phân bố lớp × khoảng cách trước và sau khi chèn | xem `run_all.sh` |
+| `tools.py cvat` | Xuất task CVAT 3D (`task.zip`) + nhãn Datumaro 3D (`annotations.zip`) | `python3 tools.py cvat --ds out/p1/dataset.json --out out/cvat_p1` |
+| `tools.py review` | Trang duyệt mù cho người: ảnh, kết luận, lý do, bấm giờ, xuất CSV | mở `out/review/index.html` qua một web server |
+| `tools.py score` | Ghép CSV người duyệt với checker và đáp án bẫy | `python3 tools.py score --csv review.csv --checks out/traps/checks.csv --answer out/traps/MANIFEST.csv` |
+| `tools.py report` | Bảng baseline → pilot | xem `run_all.sh` |
+| `maps.py` | Đọc nuScenes map expansion: vùng lái được, vỉa hè, hướng làn (không cần devkit) | được `core.ground()` gọi khi dataset có bản đồ |
+| `tools.py offroad` | Tỉ lệ vật có tâm nằm ngoài vùng lái được của bản đồ | `python3 tools.py offroad --ds out_nusc/b0/dataset.json --synthetic-only` |
+| **`app.py` + `app.html`** | **Ứng dụng web cho trọn quy trình** (xem mục "Dùng bằng giao diện") | `python3 app.py` rồi mở http://localhost:8932 |
+| `calib_rain.py` | So mưa mô phỏng với scene mưa thật của nuScenes, theo từng scene | `python3 calib_rain.py --ds data/nusc_tv06.json --out out_rain` |
+| `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
+| `test_selfcheck.py` | Tự kiểm hình học, z-buffer, thời tiết, bụi nước, quỹ đạo, vật lật, phép chiếu lên ảnh | `python3 test_selfcheck.py` |
+
+### Pilot P1 đặt vật thế nào
+
+1. Xoay cả điểm lẫn hộp quanh trục z của cảm biến một góc ngẫu nhiên. Khoảng cách, góc nhìn và mật độ điểm giữ nguyên, nên không phải lấy mẫu lại.
+2. Dịch theo z bằng chênh lệch mặt đất giữa chỗ mới và chỗ cũ; bỏ nếu lệch quá 0,5 m.
+3. Đáy hộp phải nằm trọn trên vùng lái được, cách hộp khác tối thiểu 0,3 m, và chỗ đặt không có vật cản trong scene gốc.
+4. Z-buffer hai chiều: điểm của vật nằm sau vật cản bị xoá, điểm scene nằm trong bóng của vật bị xoá. Bỏ nếu vật còn dưới 5 điểm hoặc mất hơn 75% số điểm.
+5. Có bản đồ thì bỏ thêm góc làm xe quay ngược chiều làn.
+6. Thử tối đa 20 góc cho mỗi vật. Nhãn thật bị bóng che xoá hết điểm thì bỏ và ghi lại.
+
+Đặt tay (`place_at`) thay bước 1: lấy vật nguồn cùng lớp có khoảng cách tới cảm biến gần điểm chọn nhất (lệch tối đa 10%, ít nhất 1 m), xoay tới đúng tia đi qua điểm chọn rồi dịch dọc tia cho tâm hộp trùng điểm đó. Bước 2–5 giữ nguyên; thử tối đa 20 vật nguồn. Không chọn hướng thì hướng do vật nguồn quyết định. Có chọn hướng thì chỉ lấy vật nguồn mà cảm biến nhìn từ gần đúng góc đó (lệch tối đa 15°), rồi xoay vật quanh tâm hộp phần lệch còn lại cho đúng hướng yêu cầu.
+
+### Mã của checker
+
+| Mã | Nghĩa | Tiêu chí của đề? |
+|---|---|---|
+| E1_overlap | Giao hộp khác hoặc xe thu dữ liệu trên BEV | Có |
+| E2_off_road | Đáy hộp không nằm trọn trên vùng lái được | Có |
+| E3_float / E3_sink | Đáy cao hơn mặt đất > 0,45 m / thấp hơn > 0,25 m | Có |
+| E4_occupied | Chỗ đặt vốn có vật cản (xuyên tường, đè xe chưa gán nhãn) | Thêm |
+| E5_empty | Sau z-buffer không còn điểm nào nhìn thấy | Thêm |
+| W5, W6, W7 | Ít điểm, mật độ lệch dải của vật thật, thiếu bóng che | Cảnh báo |
+| W8_wrong_way | Xe nằm trong làn nhưng lệch hướng làn quá 126° (chỉ khi có bản đồ) | Cảnh báo |
+
+Báo riêng hai tỉ lệ: chính thức (E1–E3) và mở rộng (E1–E5).
+
+## 3. Kết quả trên nuScenes v1.0-mini
+
+404 keyframe của 10 scene, 14.129 hộp, 3 vật chèn mỗi scene. Vật nguồn luôn lấy từ scene khác scene đích. Vùng lái được lấy từ lớp `drivable_area` của map expansion v1.3, tra đa giác chính xác cho 9 điểm đáy hộp; độ cao mặt đường lấy từ điểm LiDAR mang nhãn lidarseg `flat.*`.
+
+Hai phép kiểm chéo dữ liệu đầu vào: số điểm trong hộp khớp `num_lidar_pts` của nuScenes (tương quan 0,9998 trên 699 hộp), và 96% điểm LiDAR mang nhãn `flat.driveable_surface` rơi vào vùng lái được của bản đồ.
+
+| Nhánh | Scene hợp lệ (E1–E3) | Scene hợp lệ (E1–E5) | Vật chèn | Scene/giờ máy | Scene hợp lệ/giờ máy |
+|---|---|---|---|---|---|
+| B0 GT-sampling | 9/404 = 2% (Wilson 95%: 1–4%) | 9/404 = 2% | 1.212 | 74.225 | 1.654 |
+| P1 pilot | 404/404 = 100% (Wilson 95%: 99–100%) | 404/404 = 100% | 1.209 | 34.659 | 34.659 |
+| P1 ưu tiên lớp hiếm | 403/404 = 100% (Wilson 95%: 99–100%) | 403/404 = 100% | 1.207 | 33.168 | 33.086 |
+
+Giờ máy đo trên MacBook, một luồng, tính cả đọc và ghi file. Chưa tính 14 s dựng kho 6.920 vật và 0,27 s mỗi frame cho lần tra bản đồ đầu tiên (kết quả được lưu ở `data/mapcache/`). Con số dao động theo tải máy (lần chạy trước cho 92.078 và 41.031).
+
+Lỗi của B0 trên 1.212 vật: 758 không nằm trọn trên vùng lái được, 555 lơ lửng hoặc chìm, 176 đè vật cản, 78 không còn điểm nhìn thấy, 553 thiếu bóng che, 28 xe ngược chiều làn. Scene lỗi duy nhất của nhánh ưu tiên lớp hiếm là một vật chìm.
+
+### Bằng chứng không phụ thuộc vào thiết kế của P1
+
+P1 được thiết kế để qua đúng các tiêu chí checker kiểm, nên 100% chưa đủ. Ba phép đo dưới đây không dùng ngưỡng nào của checker hoặc dùng dữ liệu checker chưa từng thấy:
+
+**Tâm vật nằm ngoài vùng lái được của bản đồ** (`tools.py offroad`; người đi bộ được tính cả vỉa hè và vạch qua đường):
+
+| | Phương tiện | Người đi bộ | Rào chắn, cọc tiêu | Tất cả |
+|---|---|---|---|---|
+| Nhãn thật của nuScenes | 754/7.246 = 10% | 810/4.310 = 19% | 1.327/2.573 = 52% | 20% |
+| B0 | 338/644 = 52% | 135/361 = 37% | 101/207 = 49% | 47% |
+| P1 | 0/515 | 0/440 | 0/254 | 0% |
+
+B0 đặt phương tiện ra ngoài đường nhiều gấp 5 lần dữ liệu thật. P1 thì chặt hơn cả dữ liệu thật.
+
+**Bẫy**: checker bắt 234/236 lỗi chèn sẵn (Wilson 95%: 97–100%); lọt 2 lỗi chìm. Báo nhầm trên vật sạch: 0/973.
+
+**Hướng làn**: trong số xe thật nằm trong một làn, checker chỉ gắn cờ ngược chiều 3 xe. B0 có 28 xe ngược chiều; P1 loại 192 lần thử như vậy trong lúc đặt.
+
+**Chưa có người duyệt.** 30 scene (có bẫy) đã sẵn ở `out_nusc/review/`.
+
+### Tiêu chí của đề chặt hơn dữ liệu thật
+
+Chạy checker trên chính nhãn thật của nuScenes:
+
+- **Không chồng**: 11% nhãn giao nhau. Trailer 71%, construction_vehicle 49%, bicycle 34%, barrier 33%, pedestrian 14%, car 0% (rơ-moóc nối đầu kéo, rào chắn xếp liền, người đi theo nhóm).
+- **Đúng mặt đường, hiểu là cả đáy hộp nằm trong vùng lái được**: 47% nhãn không đạt (car 40%, pedestrian 42%, barrier 79%). Riêng ô tô: 94% có tâm trên đường nhưng chỉ 63% có cả 9 điểm đáy hộp trên đường, vì xe đỗ sát lề chờm qua mép vùng lái được. Nới mép 0,5 m thì 84% ô tô đạt. (Ba con số này đo trên 1/5 số frame, 1.103 ô tô.)
+- **Lơ lửng, chìm**: 8% và 6%, tập trung ở xa; trong 30 m còn 1% và 3%.
+
+Vì vậy một scene thật gần như không bao giờ "hợp lệ" theo đúng câu chữ của đề. So sánh có nghĩa là theo từng vật và so với mốc dữ liệu thật, như bảng tâm vật ở trên.
+
+### Bản đồ mở khoá khoảng cách xa
+
+Tỉ lệ vị trí trên làn xe thu dữ liệu đang chạy được checker nhận là mặt đường:
+
+| Khoảng cách | 8 m | 16 m | 20 m | 25 m | 30 m | 40 m | 50 m |
+|---|---|---|---|---|---|---|---|
+| Chỉ dùng tia LiDAR (lidarseg) | 100% | 86% | 64% | 22% | 3% | 0% | 0% |
+| Dùng bản đồ | 99% | 96% | 92% | 80% | 77% | 59% | 55% |
+
+Ở xa tỉ lệ giảm vì đường cong hoặc rẽ, nên điểm thẳng phía trước xe không còn là đường. Vật do P1 chèn giờ nằm ở trung vị 14 m, 5% ngoài 30 m, xa nhất 60 m (trước khi có bản đồ: trung vị 12 m, xa nhất 29 m). Phần lớn vật vẫn ở gần vì vật nguồn giữ nguyên khoảng cách gốc, và ở xa mô hình độ cao mặt đất kém tin cậy nên nhiều lần thử bị loại.
+
+**Cân bằng lớp** (`--balance`): chênh lệch lớp nhiều nhất ÷ ít nhất giảm từ 95× (car 5.516, trailer 58) xuống 43×. Trailer 58 → 129, construction_vehicle 164 → 261, bicycle 189 → 331, motorcycle 407 → 557.
+
+### Thời tiết
+
+**Mưa thật trong nuScenes trông thế nào** (`calib_rain.py` trên gói trainval06: 56 scene mưa và 29 scene khô, cùng ở Boston, 3.444 keyframe; số trong ngoặc là sai số chuẩn giữa các scene):
+
+| | Khô | Mưa thật | Mưa mô phỏng (đã hiệu chỉnh) | Bỏ đều 30% |
+|---|---|---|---|---|
+| Tia có phản hồi mỗi lần quét | 24.285 (±269) | 21.512 (±233) | 22.419 | 17.001 |
+| Intensity trung vị của mặt đường ở 5–15 m | 9,52 | 1,23 | 1,46 | 9,54 |
+| Điểm lạ gần cảm biến, 2,5–6 m | 481 (±122) | 636 (±104) | 524 | 361 |
+| Điểm mặt đất còn lại ở 15–20 m, so với khô | 100% | 45% | 41% | 70% |
+| Điểm mặt đất còn lại ở 25–30 m | 100% | 31% | 33% | 70% |
+| Điểm trên vật thể còn lại ở 15–20 m | 100% | 98% | 100% | 70% |
+| Sai lệch đường cong số điểm mặt đất so với mưa thật | 0,634 | 0 | 0,079 | 0,409 |
+
+- Trong mưa thật, LiDAR mất 11% số tia phản hồi. Phần mất dồn vào **mặt đường**: tối đi 87% và mất 39–69% số điểm ở 10–35 m. Điểm trên vật thể gần như không đổi.
+- Bỏ điểm đều, cách đề mô tả, sai dạng: bỏ mặt đường và vật thể như nhau, không làm đường tối đi.
+- Hệ số tắt dần kiểu Goodin quá mạnh (ở 10 mm/h làm sai lệch đường cong mọi điểm tăng gấp đôi so với không làm gì). Hệ số kiểu LISA đúng bậc độ lớn, và ảnh hưởng của nó nhỏ: đổi cường độ từ 2 lên 50 mm/h gần như không đổi kết quả.
+- Mô hình đường ướt mới có ba tham số (`WET_LMAX`, `WET_R0`, `WET_S` trong `weather.py`) và một hệ số làm tối. Nó giải thích khoảng 2/3 mức giảm số tia phản hồi.
+- **Hạn chế của phép hiệu chỉnh**: bốn tham số được khớp trên chính 85 scene này, tất cả scene mưa thu cùng một ngày (18/09/2018), và cường độ mưa thật không được ghi lại. Mức tăng điểm lạ gần cảm biến (+32%) chưa vượt sai số giữa các scene. nuScenes ghi tia không phản hồi thành điểm sát gốc toạ độ, còn mô phỏng thì xoá hẳn điểm.
+
+Bản trainval có 165 scene mưa trên 850: 149 scene ở Boston, tất cả thu ngày 18/09/2018, và 16 scene ở Singapore Holland Village ngày 21/11/2018 (gói 10). 16 scene Singapore là dữ liệu để kiểm chứng độc lập.
+
+**Nhãn còn từ 5 điểm trở lên** trên 8.418 nhãn thật của bản mini (`out_nusc/stress/label_survival.csv`):
+
+| Điều kiện | Điểm còn lại | 0–10 m | 20–30 m | 30–40 m | 40–60 m |
+|---|---|---|---|---|---|
+| Bỏ đều 30% | 70% | 97% | 80% | 66% | 62% |
+| Bỏ đều 50% | 50% | 94% | 64% | 46% | 38% |
+| Sương, tầm nhìn 100 m | 98% | 100% | 100% | 96% | 77% |
+| Sương, tầm nhìn 50 m | 93% | 100% | 90% | 32% | 0% |
+| Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 97% | 95% | 97% |
+| Mưa 25 mm/h, hệ số Goodin | 86% | 100% | 77% | 12% | 0% |
+
+Sương 50 m chỉ bỏ 7% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 38% nhãn ở đó và lại làm mất 6% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.152 nhãn còn 0 điểm, mưa làm 145 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương không có dữ liệu thật để đối chiếu vì nuScenes không có scene sương.
+
+## 4. Kết quả trên dữ liệu VF
+
+24 scene đích, 3 vật mỗi scene, cùng vật nguồn và seed cho mọi nhánh. Máy: MacBook, một luồng, tính cả đọc và ghi file, chưa tính khoảng 1 s dựng kho vật; con số dao động mạnh theo tải máy (lần chạy riêng lẻ cho 125.086 và 43.561).
+
+| Nhánh | Scene hợp lệ (E1–E3) | Scene hợp lệ (E1–E5) | Scene/giờ máy | Scene hợp lệ/giờ máy |
+|---|---|---|---|---|
+| B0 GT-sampling | 5/24 = 21% (Wilson 95%: 9–40%) | 5/24 = 21% | 88.805 | 18.501 |
+| P1 pilot | 24/24 = 100% (Wilson 95%: 86–100%) | 24/24 = 100% | 39.484 | 39.484 |
+| P1 ưu tiên lớp hiếm | 24/24 = 100% (Wilson 95%: 86–100%) | 24/24 = 100% | 37.186 | 37.186 |
+
+Lỗi của B0 trên 72 vật: 47 ngoài vùng lái được, 15 lơ lửng hoặc chìm, 15 đè vật cản, 10 không còn điểm nhìn thấy, 41 thiếu bóng che.
+
+**Con số 100% của P1 phải đọc cùng ba phép kiểm định dưới đây**, vì P1 được thiết kế để qua đúng các tiêu chí mà checker kiểm:
+
+- Bẫy: checker bắt 11/11 lỗi chèn sẵn (Wilson 95%: 74–100%), mỗi loại chỉ 2–3 bẫy. Báo nhầm trên vật sạch: 0/60.
+- Nhãn thật: checker gắn cờ lơ lửng 4%, chìm 2%, chồng hộp 1% trên 276 nhãn người gán. Đây là mức báo nhầm nền.
+- Phép kiểm vùng lái được nhận đúng 161/181 = 89% vị trí chắc chắn là đường (làn xe thu dữ liệu đang chạy).
+- Chưa có người duyệt. Trang duyệt và 24 scene (11 bẫy) đã sẵn ở `out/review/`.
+
+**Cân bằng lớp** (`--balance`): chênh lệch lớp nhiều nhất ÷ ít nhất giảm từ 31× xuống 16×. Chọn vật nguồn ngẫu nhiên đều thì không cải thiện (31× thành 34×). Biểu đồ: `out/balance/balance.png`.
+
+**Thời tiết** trên 274 nhãn thật có từ 5 điểm trở lên (`out/stress/label_survival.csv`, biểu đồ cùng thư mục):
+
+| Điều kiện | Điểm còn lại | Nhãn còn ≥ 5 điểm ở 30–40 m | Ở 40–60 m |
+|---|---|---|---|
+| Bỏ đều 50% | 50% | 100% | 100% |
+| Sương, tầm nhìn 100 m | 95% | 100% | 100% |
+| Sương, tầm nhìn 50 m | 88% | 90% | 36% |
+| Mưa đã hiệu chỉnh, 25 mm/h | 92% | 100% | 100% |
+| Mưa 25 mm/h, hệ số Goodin | 77% | 82% | 3% |
+
+Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà gần như không làm mất nhãn nào; sương phụ thuộc khoảng cách thì xoá nhãn ở xa. Mô hình mưa được hiệu chỉnh trên LiDAR 32 tia của nuScenes; áp sang cảm biến 40 tia của VF là ngoại suy. Áp sương 50 m lên 24 scene P1 làm 20 nhãn còn 0 điểm; chúng bị bỏ và ghi trong `manifest.jsonl`.
+
+## 5. Giới hạn
+
+- **Định nghĩa "hợp lệ" chưa được chốt.** Hai tiêu chí của đề, hiểu theo câu chữ, loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
+- **Chưa có người duyệt.** Scene/giờ ở trên là giờ máy; chỉ số có nghĩa cho đề là scene hợp lệ trên giờ công người, có được sau khi duyệt và chạy `tools.py score`.
+- **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
+- **Vật chèn vẫn dồn về gần** (95% trong 30 m) dù bản đồ đã cho phép đặt xa.
+- **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.
+- **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Bộ VF cũng chỉ có 24 scene và 11 bẫy.
+- Dữ liệu nuScenes và mọi thứ dẫn xuất từ nó theo giấy phép CC BY-NC-SA 4.0 (phi thương mại, ghi công, chia sẻ tương tự).
+
+## 6. Việc tiếp theo
+
+1. Hai người duyệt `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score`.
+2. Chốt với mentor: có miễn "không chồng" cho rơ-moóc, rào chắn, nhóm người không; "đúng mặt đường" tính theo tâm vật, theo cả đáy hộp, hay cho nới mép bao nhiêu.
+3. Kiểm chứng mô hình mưa trên dữ liệu chưa dùng để khớp: 16 scene mưa ở Singapore (gói `v1.0-trainval10_keyframes.tgz`, 6,2 GB trên kho AWS `motional-nuscenes`).
+4. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
