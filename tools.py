@@ -415,7 +415,7 @@ def report(runs: dict[str, Path], out: Path):
         codes = ", ".join(f"{k} {v}" for k, v in sm["codes"].items()) or "không có"
         lines.append(f"| {name} | {sm['valid_official_txt']} | {sm['valid_extended_txt']} | {sm['objects']} | {sph:,} | "
                      f"{round(sph * sm['valid_extended'] / max(sm['scenes'], 1)):,} | {codes} |")
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return "\n".join(lines)
 
 
