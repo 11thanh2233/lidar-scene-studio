@@ -2,6 +2,10 @@
    khung nhìn 3D (three.js), đặt vật bằng chuột, bảng thuộc tính, công thức (recipe), hoàn tác và xuất file. */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { raysThrough } from "./rays.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -35,6 +39,7 @@ const VI = {
   cantPlace: "Không đặt được ở đây: {w}", aim: "Hướng {d}°", looksGood: "Đặt được",
   hudPlace: "Đang đặt: {name} · Bấm để đặt · Giữ và kéo để chọn hướng · Esc để thôi", hudTrajA: "Quỹ đạo của {name}: bấm điểm xuất phát", hudTrajB: "Quỹ đạo của {name}: bấm điểm đến",
   hudCompare: "Đang xem bản gốc: chưa chèn vật, chưa có thời tiết",
+  raySpeedV: "{v} m/giây", rayTitle: "Tia quét", rayAfter: "Tia qua hộp {name}: sau khi chèn", rayBefore: "Tia qua hộp {name}: bản gốc",
   trajNoPose: "Bộ dữ liệu này không có vị trí xe theo từng frame nên chưa tạo được quỹ đạo.", trajText: "{name} đi thẳng {d} m, bắt đầu từ frame này.",
   trajDone: "Đã tạo quỹ đạo của {name} qua {n} frame.", suggested: "Đã tự đặt {n} vật.", suggestNone: "Không tìm được vị trí hợp lệ trong frame này.",
   suggestAllRun: "Đang tự đặt: frame {i}/{n}", suggestAllDone: "Đã tự đặt {n} vật trên {f} frame.", copied: "Đã chép {n} vật sang frame sau.", lastFrame: "Đây là frame cuối.",
@@ -96,6 +101,10 @@ const EN = {
   cantPlace: "Cannot place here: {w}", aim: "Heading {d}°", looksGood: "Can place",
   hudPlace: "Placing: {name} · Click to place · Hold and drag to set heading · Esc to stop", hudTrajA: "Path of {name}: click the start point", hudTrajB: "Path of {name}: click the end point",
   hudCompare: "Showing the original: no inserted objects, no weather",
+  rays: "Scan rays through the selected object (X)", raysS: "Rays", kX: "Toggle scan rays through the selected object",
+  rayTitle: "Scan rays", rayAfter: "Rays through the {name} box: after insertion", rayBefore: "Rays through the {name} box: original",
+  rayHint: "Select an inserted object to see the rays that cross its box.", rayHit: "Stops on the inserted object", rayStop: "Stops before reaching the box",
+  rayPass: "Passes through to the background", rayStyle: "Ray style", rayStill: "Still", rayMove: "Moving", raySpeed: "Ray speed", raySpeedV: "{v} m/s",
   trajNoPose: "This dataset has no per-frame vehicle pose, so paths cannot be created.", trajText: "{name} travels {d} m in a straight line, starting at this frame.",
   trajDone: "Created the path of {name} across {n} frames.", suggested: "Auto-placed {n} objects.", suggestNone: "No valid position found in this frame.",
   suggestAllRun: "Auto-placing: frame {i}/{n}", suggestAllDone: "Auto-placed {n} objects on {f} frames.", copied: "Copied {n} objects to the next frame.", lastFrame: "This is the last frame.",
@@ -150,7 +159,7 @@ function icon(label) {
 /* ---------------------------------------------------------------- trạng thái */
 let savedDisplay = {};
 try { savedDisplay = JSON.parse(store.get("lss.display", "{}")) || {}; } catch { /* thiết lập cũ hỏng thì bỏ */ }
-const S = { info: null, order: [], fid: null, palette: [], tool: null, last: null, sel: -1, view: null, before: null, traj: null, top: false, fx: null, compare: false, playing: false,
+const S = { info: null, order: [], fid: null, palette: [], tool: null, last: null, sel: -1, view: null, before: null, traj: null, top: false, fx: null, compare: false, playing: false, rays: { on: false, move: false, speed: 14, count: null, before: false },
   recipe: { frames: {}, weather: { model: "none" }, seed: 42 }, hist: [], redo: [], defaults: { pose: "", free: false }, engine: "loading",
   display: { color: "height", size: 2, real: true, rings: true, mini: true, ...savedDisplay } };
 const picks = (fid = S.fid) => S.recipe.frames[fid] || [];
@@ -347,9 +356,10 @@ const Scene = (() => {
   const real = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: C.real }));
   const rings = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: C.ring }));
   const objects = new THREE.Group(), ghost = new THREE.Group(), marks = new THREE.Group();
-  scene.add(rings, points, real, objects, marks, ghost);
+  const rays = new THREE.Group();
+  scene.add(rings, points, real, objects, marks, ghost, rays);
   ghost.visible = false;
-  let pickables = [], queued = false;
+  let pickables = [], queued = false, dashes = null;
 
   function render() { queued = false; renderer.render(scene, camera); drawMini(); }
   function invalidate() {   // vẽ khi có thay đổi; setTimeout là đường dự phòng khi tab đang ẩn (requestAnimationFrame không chạy)
@@ -374,6 +384,7 @@ const Scene = (() => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    if (dashes) dashes.material.resolution.set(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     invalidate();
@@ -465,7 +476,51 @@ const Scene = (() => {
       objects.add(m); pickables.push(m);
     });
     if (S.traj && S.traj.a) { const a = S.traj.a, z = groundZ(a.x, a.y) + 0.05; marks.add(lines(new Float32Array([a.x - 1, a.y, z, a.x + 1, a.y, z, a.x, a.y - 1, z, a.x, a.y + 1, z]), C.accent)); }
-    invalidate();
+    drawRays();
+  }
+
+  /* tia quét qua hộp của vật đang chọn: từ cảm biến tới từng điểm của cảnh đang vẽ (bản gốc hoặc sau khi chèn) */
+  const RAY = [[1, 0.7, 0.16], [0.97, 0.38, 0.35], [0.36, 0.61, 1]];   // theo HIT, STOP, PASS của rays.js
+  const MAX_RAYS = 2500, DASH = 1.2, GAP = 2.3;   // đoạn sáng và khoảng tối (m); tốc độ chạy lấy từ S.rays.speed (m/giây)
+  let phase = 0, last = 0;
+  function drawRays() {
+    clear(rays); dashes = null;
+    const v = shown(), r = S.rays, b = r.on && v && S.sel >= 0 ? boxOfPick(S.sel) : null;
+    r.count = null; r.before = !!v && v !== S.view;
+    if (b) {
+      const P = v.pts, hit = raysThrough(P, v.count, b, r.before ? -1 : synBoxes().indexOf(b) + 1);
+      const n = hit.length / 2, step = Math.ceil(n / MAX_RAYS), pos = [], col = [];   // quá nhiều tia thì vẽ cách đều; số đếm vẫn tính đủ
+      r.count = [0, 0, 0];
+      for (let j = 0; j < n; j++) {
+        const i = hit[2 * j] * 5, k = hit[2 * j + 1];
+        r.count[k] += 1;
+        if (j % step === 0) { pos.push(0, 0, 0, P[i], P[i + 1], P[i + 2]); col.push(...RAY[k], ...RAY[k]); }
+      }
+      if (r.before) rays.add(lines(wire(b, true), C.sel));   // bản gốc không vẽ vật chèn: vẫn cho thấy hộp nằm ở đâu
+      if (pos.length) {
+        const still = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)).setAttribute("color", new THREE.Float32BufferAttribute(col, 3)),
+          new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: r.move ? 0.16 : 0.5, depthWrite: false }));
+        rays.add(still);
+        if (r.move) {   // đoạn sáng dày chạy từ cảm biến ra tới chỗ tia dừng
+          dashes = new LineSegments2(new LineSegmentsGeometry().setPositions(pos).setColors(col),
+            new LineMaterial({ vertexColors: true, linewidth: 2.5, dashed: true, dashSize: DASH, gapSize: GAP, transparent: true, depthWrite: false }));
+          dashes.computeLineDistances();
+          dashes.material.resolution.set(canvas.clientWidth, canvas.clientHeight);
+          rays.add(dashes);
+          requestAnimationFrame(flow);   // chỉ chạy khi tab đang hiện; tab ẩn thì trình duyệt tự dừng
+        }
+      }
+    }
+    paintRays(); invalidate();
+  }
+  function flow(now) {
+    const mat = dashes && dashes.material;
+    if (!mat || mat.userData.at === now) return;   // vẽ lại tia giữa chừng thì vòng cũ tự dừng, không chạy hai vòng cùng lúc
+    mat.userData.at = now;
+    phase = (phase + Math.min(now - last, 100) / 1000 * S.rays.speed) % (DASH + GAP);   // cộng dồn theo từng khung hình: đổi tốc độ giữa chừng không làm tia giật
+    last = now; mat.dashOffset = -phase;
+    render();
+    requestAnimationFrame(flow);
   }
 
   /* hộp mờ của vật sắp đặt hoặc đang kéo */
@@ -524,7 +579,7 @@ const Scene = (() => {
     return Math.hypot(x, y) > 200 ? null : { x, y };
   }
   function hitPick(e) { setRay(e); const h = caster.intersectObjects(pickables, false)[0]; return h ? h.object.userData.pick : -1; }
-  return { canvas, controls, camera, draw, home, focus, resize, setGhost, groundHit, hitPick, invalidate, setHolding };
+  return { canvas, controls, camera, draw, drawRays, home, focus, resize, setGhost, groundHit, hitPick, invalidate, setHolding };
 })();
 
 /* ---------------------------------------------------------------- kiểm nhanh vị trí sắp đặt (hộp mờ xanh / đỏ) */
@@ -638,6 +693,7 @@ function paintTools() {   // đồng bộ nút công cụ, thư viện và dòng
   $("b-traj").setAttribute("aria-pressed", String(!!S.traj));
   $("b-v3d").setAttribute("aria-pressed", String(!S.top)); $("b-vtop").setAttribute("aria-pressed", String(S.top));
   $("b-compare").setAttribute("aria-pressed", String(S.compare));
+  $("b-rays").setAttribute("aria-pressed", String(S.rays.on));
   for (const b of $("lib").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.label === S.tool));
   Scene.canvas.classList.toggle("placing", !!S.tool && !S.compare);
   hud();
@@ -848,6 +904,18 @@ function toggleCompare() {
   S.compare ? refresh() : Scene.draw();
 }
 live("b-compare", toggleCompare);
+function paintRays() {   // bảng chú giải tia quét: mỗi loại bao nhiêu tia
+  const r = S.rays, p = picks()[S.sel];
+  $("rays").hidden = !r.on;
+  $("rays-hint").hidden = !!r.count; $("rays-n").hidden = !r.count;
+  $("r-speed-box").hidden = !r.move; $("r-speed").value = r.speed; $("r-o-speed").textContent = t("raySpeedV", { v: num(r.speed) });
+  $("rays-t").textContent = r.count && p ? t(r.before ? "rayBefore" : "rayAfter", { name: p.label }) : t("rayTitle");
+  if (r.count) [...$("rays-n").querySelectorAll("b")].forEach((n, k) => { n.textContent = num(r.count[k]); });
+}
+function toggleRays() { S.rays.on = !S.rays.on; paintTools(); Scene.drawRays(); }
+live("b-rays", toggleRays);
+$("r-seg").addEventListener("change", (e) => { S.rays.move = e.target.value === "move"; Scene.drawRays(); });
+$("r-speed").addEventListener("input", (e) => { S.rays.speed = Number(e.target.value); paintRays(); });   // vòng vẽ đọc S.rays.speed ở mỗi khung hình
 live("b-undo", () => undo()); live("b-redo", () => undo(true));
 $("msg-undo").addEventListener("click", () => undo());
 live("b-first", () => gotoFrame(0)); live("b-prev", () => gotoFrame(idx() - 1));
@@ -947,6 +1015,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === " " && !(e.target instanceof Element && e.target.closest("button, a, summary"))) { e.preventDefault(); return play(); }
   if (k === "c") return toggleCompare();
+  if (k === "x") return toggleRays();
   if (k === "t") return setTop(!S.top);
   if (k === "h") return Scene.home();
   if (k === ",") return gotoFrame(idx() - 1);
@@ -1034,7 +1103,7 @@ function applyLang() {
   $("lang").setAttribute("aria-label", lang === "vi" ? "Switch to English" : "Chuyển sang tiếng Việt");
   engineChip(); paintTheme(); paintDisplay(); weatherFields();
   if (!S.info) { $("ds-name").textContent = t("noData"); return; }
-  renderDataset(); renderLibrary(); renderTimeline(); renderObjects(); renderInspector(); hud();
+  renderDataset(); renderLibrary(); renderTimeline(); renderObjects(); renderInspector(); hud(); paintRays();
   $("npts").textContent = S.view ? t("npts", { n: num(S.view.count) }) : "";
 }
 $("lang").addEventListener("click", () => { lang = lang === "vi" ? "en" : "vi"; store.set("lss.lang", lang); applyLang(); });

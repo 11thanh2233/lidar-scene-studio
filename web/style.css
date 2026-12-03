@@ -119,6 +119,10 @@ main { min-block-size: 0; }
 .viewport { position: relative; background: var(--stage); min-block-size: 0; overflow: hidden; color-scheme: dark; }
 #gl { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; display: block; touch-action: none; } #gl.placing { cursor: crosshair; }
 .hud { position: absolute; inset: .5rem auto auto .5rem; max-inline-size: calc(100% - 1rem); padding: .25rem .5rem; border: 1px solid #2a2e38; border-radius: var(--r); background: rgb(20 22 27 / .88); color: #e3e6eb; font-size: .75rem; pointer-events: none; }
+.rays { position: absolute; inset: auto auto .5rem .5rem; inline-size: min(17rem, calc(100% - 1rem)); padding: .4rem .5rem; border: 1px solid #2a2e38; border-radius: var(--r); background: rgb(20 22 27 / .92); color: #e3e6eb; font-size: .75rem; }
+.rays p { margin-block: .3rem; } .rays ul { list-style: none; margin: .3rem 0; padding: 0; display: grid; gap: .15rem; }
+.rays li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .4rem; } .rays li i { inline-size: .9rem; block-size: 3px; border-radius: 2px; background: var(--c); }
+.rays li b { font-variant-numeric: tabular-nums; } .rays .seg { margin-block: .3rem 0; } .rays .slider { margin-block: .4rem 0; }
 .tip { position: absolute; translate: 14px 14px; padding: .15rem .4rem; border: 1px solid #2a2e38; border-radius: var(--r); background: rgb(20 22 27 / .92); color: #e3e6eb; font-size: .75rem; white-space: nowrap; pointer-events: none; }
 .tip.ok { border-color: #3fb950; } .tip.bad { border-color: #f8625a; }
 #mini { position: absolute; inset: auto .5rem .5rem auto; inline-size: 10.5rem; block-size: 10.5rem; border: 1px solid #2a2e38; border-radius: var(--r); background: rgb(12 14 18 / .9); cursor: pointer; }

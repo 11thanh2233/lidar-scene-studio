@@ -23,6 +23,7 @@
   <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5L8 2.5l5.5 5M4 6.5v7h8v-7"/></symbol>
   <symbol id="i-focus" viewBox="0 0 16 16"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/><circle cx="8" cy="8" r="1.5"/></symbol>
   <symbol id="i-compare" viewBox="0 0 16 16"><path d="M8 1.5v13M6 3.5H2.5v9H6M10 3.5h3.5v9H10"/></symbol>
+  <symbol id="i-rays" viewBox="0 0 16 16"><path d="M2.5 13.5L13.5 3M2.5 13.5l11.5-4M2.5 13.5l5-11.5"/><circle cx="2.5" cy="13.5" r="1"/></symbol>
   <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3L2.5 6l3 3M2.5 6h7a3.5 3.5 0 010 7H7"/></symbol>
   <symbol id="i-redo" viewBox="0 0 16 16"><path d="M10.5 3l3 3-3 3M13.5 6h-7a3.5 3.5 0 000 7H9"/></symbol>
   <symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 3l8 5-8 5z"/></symbol>
@@ -130,6 +131,7 @@
       <span role="separator" aria-orientation="vertical"></span>
       <div role="group" aria-label="So sánh" data-i-aria="gCompare">
         <button type="button" id="b-compare" aria-pressed="false" aria-label="Xem bản gốc chưa chèn (C)" data-i-tip="compare"><svg class="ic" aria-hidden="true"><use href="#i-compare"/></svg><span data-i="compareS">Bản gốc</span></button>
+        <button type="button" id="b-rays" aria-pressed="false" aria-label="Tia quét qua vật đang chọn (X)" data-i-tip="rays"><svg class="ic" aria-hidden="true"><use href="#i-rays"/></svg><span data-i="raysS">Tia quét</span></button>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
       <div role="group" aria-label="Lịch sử" data-i-aria="gHist">
@@ -141,6 +143,20 @@
     <div class="viewport">
       <canvas id="gl" role="img" aria-label="Khung nhìn 3D của point cloud. Mọi vật đã chèn đều có trong danh sách Vật đã chèn." data-i-aria="canvas"></canvas>
       <p class="hud" id="hud" hidden></p>
+      <div class="rays" id="rays" hidden>
+        <strong id="rays-t"></strong>
+        <p class="muted" id="rays-hint" data-i="rayHint">Chọn một vật đã chèn để xem các tia đi qua hộp của nó.</p>
+        <ul id="rays-n">
+          <li style="--c: #ffb329"><i></i><span data-i="rayHit">Dừng ở vật chèn</span><b></b></li>
+          <li style="--c: #f8625a"><i></i><span data-i="rayStop">Dừng trước khi tới hộp</span><b></b></li>
+          <li style="--c: #5b9bff"><i></i><span data-i="rayPass">Đi qua, tới nền phía sau</span><b></b></li>
+        </ul>
+        <div class="seg" role="radiogroup" aria-label="Kiểu vẽ tia" data-i-aria="rayStyle" id="r-seg">
+          <label><input type="radio" name="r-style" value="still" checked><span data-i="rayStill">Đứng im</span></label>
+          <label><input type="radio" name="r-style" value="move"><span data-i="rayMove">Chuyển động</span></label>
+        </div>
+        <div class="slider" id="r-speed-box" hidden><label for="r-speed"><span data-i="raySpeed">Tốc độ tia</span><output id="r-o-speed"></output></label><input type="range" id="r-speed" min="2" max="60" step="2" value="14"></div>
+      </div>
       <div class="tip" id="tip" hidden></div>
       <canvas id="mini" aria-hidden="true"></canvas>
     </div>
@@ -310,6 +326,7 @@
       <dt><kbd>Esc</kbd></dt><dd data-i="kEsc">Thôi đặt, bỏ chọn</dd>
       <dt><kbd>T</kbd> · <kbd>H</kbd> · <kbd>F</kbd></dt><dd data-i="kT">Đổi 3D / nhìn từ trên · về góc nhìn mặc định · tới vật đang chọn</dd>
       <dt><kbd>C</kbd></dt><dd data-i="kC">Bật / tắt xem bản gốc chưa chèn</dd>
+      <dt><kbd>X</kbd></dt><dd data-i="kX">Bật / tắt tia quét qua vật đang chọn</dd>
       <dt><kbd>,</kbd> <kbd>.</kbd> · <kbd>Space</kbd></dt><dd data-i="kFrame">Frame trước / sau · phát lần lượt</dd>
     </dl>
     <details><summary data-i="log">Nhật ký</summary><ol id="logs"></ol></details>
