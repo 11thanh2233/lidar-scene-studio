@@ -76,11 +76,12 @@ def place_b0(d, scene, boxes, g, rng, why):
     return scene[~in_box(scene, d["box"])], d["pts"], dict(d["box"]), {"dth": 0.0, "dz": 0.0}
 
 
-def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ):
+def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, contra=False):
     """Hạ vật (đã xoay) theo mặt đất scene đích rồi qua các phép kiểm của P1. Trượt phép nào thì trả None.
 
     free=True (cảnh tai nạn): bỏ luật về vị trí (trên đường, không chồng vật khác, đúng chiều làn, chỗ trống, chênh mặt
     đất). Vẫn giữ phần vật lý của cảm biến: bám mặt đất, che khuất hai chiều, và không đè lên xe mang cảm biến.
+    contra=True (xe đi ngược chiều có chủ ý): chỉ bỏ luật chiều làn, mọi luật khác giữ nguyên.
     """
     dz = g.z(b["x"], b["y"]) - d["gz"]  # giữ nguyên khoảng hở đáy–mặt đất của vật nguồn
     if abs(dz) > max_dz and not free:
@@ -94,7 +95,7 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ):
     if any(bev_overlap(b, o, GAP) for o in ([EGO] if free else boxes + [EGO])):
         why["overlap"] += 1
         return None
-    if not free and wrong_way(g, b):
+    if not free and not contra and wrong_way(g, b):
         why["wrong_way"] += 1
         return None
     if not free and in_box(obst, b, 0.2).sum() > FREE_K:
@@ -105,7 +106,7 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ):
     if keep_o.sum() < (MIN_PTS if free else max(MIN_PTS, KEEP_FRAC * len(p))):
         why["occluded"] += 1
         return None
-    return rest[keep_s], p[keep_o], b, {**info, "dz": round(float(dz), 3), **({"free": True} if free else {})}
+    return rest[keep_s], p[keep_o], b, {**info, "dz": round(float(dz), 3), **({"free": True} if free else {}), **({"contra": True} if contra else {})}
 
 
 def tip(p, b, pose):
@@ -153,7 +154,7 @@ def aspect(b: dict) -> float:
     return wrap(b["yaw"] - math.atan2(b["y"], b["x"]))
 
 
-def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=None, size=None, thin=None, max_dz=MAX_DZ):
+def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=None, size=None, thin=None, max_dz=MAX_DZ, contra=False):
     """Đặt tay: xoay vật tới tia đi qua (x, y), rồi dịch dọc tia cho tâm hộp trùng đúng điểm chọn.
 
     Có yaw thì xoay thêm quanh tâm hộp cho đúng hướng đó; bên gọi phải chọn vật nguồn có aspect lệch ≤ MAX_SPIN.
@@ -176,7 +177,7 @@ def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=Non
         b["z"] += (size[2] - b["height"]) / 2
         b["length"], b["width"], b["height"] = size
     tip(p, b, pose)
-    return fit(d, p, b, scene, boxes, g, obst, why, {"dth": round(dth, 4), "dr": round(dr, 2), "spin": round(spin, 3)}, free, max_dz)
+    return fit(d, p, b, scene, boxes, g, obst, why, {"dth": round(dth, 4), "dr": round(dr, 2), "spin": round(spin, 3)}, free, max_dz, contra)
 
 
 def place_mesh(pk, scene, boxes, g, obst, why, rng):
@@ -188,7 +189,7 @@ def place_mesh(pk, scene, boxes, g, obst, why, rng):
         return None
     p, b = d["pts"].copy(), dict(d["box"])
     tip(p, b, pk.get("pose"))
-    res = fit(d, p, b, scene, boxes, g, obst, why, {"dth": 0.0, "dr": 0.0, "spin": 0.0}, bool(pk.get("free")))
+    res = fit(d, p, b, scene, boxes, g, obst, why, {"dth": 0.0, "dr": 0.0, "spin": 0.0}, bool(pk.get("free")), contra=bool(pk.get("contra")))
     return res and (d, res)
 
 
@@ -221,9 +222,9 @@ def trajectory(ds, fid: str, a, b, n: int) -> dict:
 def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labels=None, picks=None, log=None):
     """Chèn k vật vào một scene, hoàn toàn trong bộ nhớ. Trả (points, boxes, dropped).
 
-    labels: chỉ lấy vật nguồn thuộc các lớp này. picks: [{x, y, label, yaw, free, pose, size, track}] thì đặt tay
+    labels: chỉ lấy vật nguồn thuộc các lớp này. picks: [{x, y, label, yaw, free, pose, size, track, contra}] thì đặt tay
     đúng các điểm đó theo luật P1 (free = bỏ luật vị trí cho cảnh tai nạn; pose = side | roof cho vật lật; size ép kích
-    thước hộp; track = mã quỹ đạo), thay cho chèn ngẫu nhiên; kết quả từng điểm ghi vào log.
+    thước hộp; track = mã quỹ đạo; contra = cố ý đi ngược chiều làn), thay cho chèn ngẫu nhiên; kết quả từng điểm ghi vào log.
     """
     why = Counter() if why is None else why
     place = place_p1 if mode == "p1" else place_b0
@@ -281,7 +282,7 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
             thin = rng if ok else None
         obst = obstacles(scene, g)
         hit = next(((j, res) for j in ok
-                    if (res := place_at(cand[j], scene, boxes, g, obst, pk["x"], pk["y"], w, yaw, free, pk.get("pose"), size, thin, dz_max))), None)
+                    if (res := place_at(cand[j], scene, boxes, g, obst, pk["x"], pk["y"], w, yaw, free, pk.get("pose"), size, thin, dz_max, bool(pk.get("contra"))))), None)
         if not ok:
             w["dz" if in_r and not any(map(level, in_r)) else "no_yaw" if in_r else "no_donor"] += 1
         if hit:
@@ -317,7 +318,7 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
         labels=None, picks=None, bank=None) -> dict:
     """targets: N scene đầu, hoặc danh sách id scene. picks: {id scene: [{x, y, label}]} cho đặt tay."""
     t0 = time.perf_counter()
-    bank = bank or build_bank(ds)
+    bank = build_bank(ds) if bank is None else bank   # [] là kho rỗng có chủ ý (chỉ dùng mô hình 3D), không dựng lại
     t_bank = time.perf_counter() - t0
     freq = Counter(d["box"]["label"] for d in bank)
     (out / "points").mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,27 @@
+{
+ "name": "Xe đi ngược chiều trên làn mình",
+ "prompt": "Tạo cảnh một ô tô đi ngược chiều lao về phía xe mình trên cùng làn",
+ "frames": {
+  "where": {},
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "car",
+   "count": 1,
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     15,
+     40
+    ]
+   },
+   "heading": "against"
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

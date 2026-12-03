@@ -86,6 +86,11 @@ kbd { border: 1px solid var(--line); border-radius: .25rem; padding: 0 .3rem; fo
 dialog { border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); color: var(--fg); padding: 1.25rem; max-inline-size: min(28rem, 92vw); }
 dialog h1 { font-size: 1.1rem; margin-block-end: .5rem; }
 dialog:modal { overscroll-behavior: contain; }
+textarea.code, pre.code { font: .85rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre.code { margin: 0; padding: .6rem .7rem; background: var(--bg); border: 1px solid var(--line); border-radius: .4rem; overflow: auto; max-block-size: 22rem; }
+details > summary { cursor: pointer; font-weight: 600; }
+details[open] > summary { margin-block-end: .5rem; }
+blockquote.prompt { margin: 0; padding: .4rem .8rem; border-inline-start: 3px solid var(--ok); background: var(--bg); }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(0 0 0 / .45); }
 :focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
 [hidden] { display: none !important; }
@@ -119,6 +124,21 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
 <section class="view" id="v-tao-lo" aria-labelledby="t-tao-lo" hidden>
   <h2 id="t-tao-lo">Tạo lô dữ liệu tổng hợp</h2>
   <p class="muted">Một lô = chèn vật vào nhiều scene, tuỳ chọn thêm thời tiết, rồi máy tự chấm scene hợp lệ. Lô lưu trên máy để xem lại và duyệt.</p>
+  <form class="card" id="f-spec">
+    <h3>Tạo từ bản mô tả cảnh</h3>
+    <p class="muted">Bản mô tả cảnh nói cảnh cần gì (vật gì, bao nhiêu, ở vùng nào so với xe, đứng yên hay di chuyển, thời tiết gì); máy tự chọn frame và tìm chỗ đặt. Chọn một mẫu, sửa nếu cần, rồi tạo lô. Claude hoặc Codex nối qua MCP cũng viết đúng loại bản mô tả này.</p>
+    <div class="grid">
+      <div><label class="top-l" for="s-pick">Mẫu cảnh</label><select id="s-pick"></select></div>
+      <div><label class="top-l" for="s-name">Tên lô</label><input type="text" id="s-name" maxlength="60" autocomplete="off"></div>
+    </div>
+    <details id="s-more"><summary>Sửa bản mô tả (JSON)</summary>
+      <label class="top-l" for="s-json">Bản mô tả cảnh</label>
+      <textarea id="s-json" class="code" rows="16" spellcheck="false" aria-describedby="s-help"></textarea>
+      <p class="muted" id="s-help">Từ vựng đầy đủ ở mục "Bản mô tả cảnh" trong README.md. Lỗi (lớp không có, vùng sai tên…) hiện ở dưới khi thử.</p>
+    </details>
+    <div class="row"><button type="button" id="s-try">Thử 2 cảnh</button><button type="submit" class="primary" id="s-go">Tạo lô từ bản mô tả</button>
+      <p class="muted" id="s-msg" role="status"></p></div>
+  </form>
   <form class="card" id="f-run">
     <div class="grid">
       <div><label class="top-l" for="r-name">Tên lô</label><input type="text" id="r-name" name="name" maxlength="60" placeholder="ví dụ: P1 thử lần 1" autocomplete="off"></div>
@@ -323,7 +343,9 @@ const CODE = { E1_overlap: "chồng lên vật khác", E2_off_road: "không nằ
 const REASONS = [["chong", "Chồng / đè lên vật khác"], ["ngoai_duong", "Không nằm trên mặt đường"], ["lo_lung", "Lơ lửng hoặc chìm"],
   ["xuyen", "Xuyên tường, cây, xe khác"], ["khong_diem", "Hộp không có điểm"], ["khac", "Lý do khác"]];
 const WHY = { no_donor: "kho không có vật nguồn lớp này ở khoảng cách tương tự", no_yaw: "kho không có vật nguồn lớp này nhìn từ góc đó ở khoảng cách tương tự", off_road: "nằm ngoài vùng đặt được của lớp này (xem nền tô màu)", overlap: "chồng lên vật khác hoặc xe",
-  occupied: "chỗ đó có vật cản", occluded: "bị che khuất gần hết", dz: "mặt đất chênh quá 0,5 m", wrong_way: "ngược chiều làn" };
+  occupied: "chỗ đó có vật cản", occluded: "bị che khuất gần hết", dz: "mặt đất chênh quá 0,5 m", wrong_way: "ngược chiều làn",
+  no_cell: "vùng yêu cầu không còn ô trống", path_off_road: "đường đi của vật ra khỏi mặt đường",
+  ego_path: "xe mang cảm biến sẽ chạy qua chỗ vật", too_many: "frame đã đủ 12 vật", out_of_view: "ra ngoài tầm ±60 m" };
 const LETTER = (i) => String.fromCharCode(65 + i);
 const WX = { none: "Trời quang", fog: "Sương", rain: "Mưa", naive: "Bỏ điểm đều" };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
@@ -642,7 +664,7 @@ function pickDataset(name) { current = name; store.set("n3.dataset", name); rend
 $("dataset").addEventListener("change", (e) => pickDataset(e.target.value));
 
 /* ---------- 2. Tạo lô ---------- */
-const how = (p) => p.mode.toUpperCase() + (p.manual ? ", đặt tay" : "") + (p.balance ? ", lớp hiếm" : "") + (p.labels && p.labels.length ? ", chỉ " + p.labels.join(" + ") : "");
+const how = (p, r) => r && r.spec ? "theo bản mô tả cảnh" : p.mode.toUpperCase() + (p.manual ? ", đặt tay" : "") + (p.balance ? ", lớp hiếm" : "") + (p.labels && p.labels.length ? ", chỉ " + p.labels.join(" + ") : "");
 function renderRuns() {
   $("runs-empty").hidden = runs.length > 0; $("runs-wrap").hidden = runs.length === 0;
   $("runs-rows").replaceChildren(...runs.map((r) => {
@@ -654,7 +676,7 @@ function renderRuns() {
         el("a", { className: "btn", href: "#duyet", textContent: "Duyệt", onclick: () => { $("rv-run").value = r.id; } }));
     }
     if (r.status !== "running") acts.append(el("button", { type: "button", className: "danger", textContent: "Xoá", onclick: () => askDelete(r) }));
-    return el("tr", {}, el("td", { textContent: r.name }), el("td", { textContent: r.dataset }), el("td", { textContent: how(p) }),
+    return el("tr", {}, el("td", { textContent: r.name }), el("td", { textContent: r.dataset }), el("td", { textContent: how(p, r) }),
       el("td", { textContent: WX[p.weather.model] }), el("td", { className: "n", textContent: p.targets }),
       el("td", { textContent: s ? s.valid_official_txt : "" }), el("td", { textContent: status }), el("td", {}, acts));
   }));
@@ -675,6 +697,39 @@ $("f-run").addEventListener("submit", async (e) => {
   $("r-go").disabled = true; $("r-msg").textContent = "";
   try { await api("runs", body); await loadRuns(); pollJob(); } catch (err) { $("r-msg").textContent = "Không tạo được lô: " + err.message; $("r-go").disabled = false; }
 });
+/* bản mô tả cảnh: chọn mẫu, sửa, thử, tạo lô */
+let scenarios = [];
+const specOf = () => { try { return JSON.parse($("s-json").value); } catch (e) { throw new Error("JSON không đọc được: " + e.message); } };
+function pickScenario() {
+  const sc = scenarios[$("s-pick").selectedIndex];
+  if (!sc) return;
+  $("s-json").value = JSON.stringify(sc.spec, null, 1); $("s-name").value = sc.spec.name || ""; $("s-msg").textContent = sc.spec.prompt ? `Yêu cầu gốc: ${sc.spec.prompt}` : "";
+}
+async function loadScenarios() {
+  try { scenarios = (await api("spec/reference")).scenarios; } catch { scenarios = []; }
+  $("s-pick").replaceChildren(...scenarios.map((x) => new Option(x.spec.name || x.file, x.file)));
+  $("f-spec").hidden = !scenarios.length; pickScenario();
+}
+$("s-pick").addEventListener("change", pickScenario);
+const lines = (r) => [`Được ${r.scenes}/${r.scenes_requested} cảnh, ${r.frames} frame.`,
+  Object.keys(r.per_scene).length ? "Mỗi cảnh: " + Object.entries(r.per_scene).map(([k, v]) => `${k} ${v}`).join(", ") + "." : "Không chèn vật (chỉ thời tiết).",
+  ...r.notes].join(" ");
+$("s-try").addEventListener("click", async () => {
+  $("s-try").disabled = true; $("s-msg").textContent = "Đang thử trên 2 cảnh đầu…";
+  try {
+    const out = await api("spec/preview", { dataset: current, spec: specOf(), scenes: 2 });
+    $("s-msg").textContent = out.errors.length ? "Bản mô tả có lỗi: " + out.errors.join(" ") : lines(out.report)
+      + (Object.keys(out.report.rejects).length ? " Lý do loại khi tìm chỗ: " + Object.entries(out.report.rejects).map(([k, v]) => `${WHY[k] || k} (${v})`).join(", ") + "." : "");
+    if (out.errors.length) $("s-more").open = true;
+  } catch (err) { $("s-msg").textContent = err.message; }
+  $("s-try").disabled = false;
+});
+$("f-spec").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("s-msg").textContent = "";
+  try { await api("runs", { dataset: current, spec: specOf(), name: $("s-name").value.trim() || undefined }); await loadRuns(); pollJob(); $("s-msg").textContent = "Đã bắt đầu lô. Tiến độ hiện ở thẻ bên dưới."; }
+  catch (err) { $("s-msg").textContent = "Không tạo được lô: " + err.message; $("s-more").open = /lỗi|JSON/.test(err.message); }
+});
+
 let polling = false;
 async function pollJob() {
   if (polling) return; polling = true;
@@ -682,7 +737,7 @@ async function pollJob() {
   for (;;) {
     let j; try { j = await api("job"); } catch { break; }
     const on = !!j.id;
-    $("r-prog").hidden = !on; $("r-go").disabled = on;
+    $("r-prog").hidden = !on; $("r-go").disabled = on; $("s-go").disabled = on;
     $("job").textContent = on ? "Đang tạo lô: " + j.stage : "";
     if (!on) break;
     sawJob = true;
@@ -707,13 +762,30 @@ async function renderResults() {
 function resultCard(r) {
   const s = r.summary, p = r.params, ins = r.insert, card = el("div", { className: "card" });
   const kv = (label, big, small) => el("div", {}, el("p", { className: "muted", textContent: label }), el("p", { className: "big", textContent: big }), small ? el("p", { className: "muted", textContent: small }) : null);
-  const pct = (k) => Math.round(100 * k / Math.max(s.scenes, 1)) + "%";
+  const pct = (k) => s.scenes ? Math.round(100 * k / s.scenes) + "%" : "không áp dụng";
   card.append(el("h3", { textContent: r.name }),
-    el("p", { className: "muted", textContent: `${r.dataset} · ${how(p)} · ${p.manual ? "" : p.k + " vật/scene · "}${WX[p.weather.model]} · tạo lúc ${r.created}` }),
+    el("p", { className: "muted", textContent: `${r.dataset} · ${how(p, r)} · ${p.manual || r.spec ? "" : p.k + " vật/scene · "}${WX[p.weather.model]} · tạo lúc ${r.created}` }));
+  if (r.spec) {
+    const rep = r.spec_report || {}, req = (o) => Array.isArray(o.count) ? o.count.join("–") : (o.count ?? 1);
+    if (r.prompt) card.append(el("blockquote", { className: "prompt", textContent: r.prompt }));
+    card.append(el("h3", { textContent: "Yêu cầu so với thực tế" }), el("div", { className: "tablewrap" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...["Mục", "Yêu cầu", "Thực tế"].map((t) => el("th", { scope: "col", textContent: t })))),
+      el("tbody", {},
+        el("tr", {}, el("td", { textContent: "Cảnh" }), el("td", { textContent: `${rep.scenes_requested} cảnh × ${r.spec.frames?.length || 1} frame` }),
+          el("td", { textContent: `${rep.scenes} cảnh, ${rep.frames} frame` + (rep.short ? ` (hụt ${rep.short})` : "") })),
+        ...(r.spec.objects || []).map((o) => el("tr", {}, el("td", { textContent: o.label }),
+          el("td", { textContent: `${req(o)} mỗi cảnh · ${o.where?.zone || "road"}${o.where?.range ? ` ${o.where.range[0]}–${o.where.range[1]} m` : ""}${o.motion && o.motion.type !== "static" ? ` · ${o.motion.type} ${o.motion.speed} m/giây` : ""}` }),
+          el("td", { textContent: `trung bình ${rep.per_scene?.[o.label] ?? 0} mỗi cảnh` })))))));
+    const rj = Object.entries(rep.rejects || {});
+    if (rj.length) card.append(el("p", { className: "muted", textContent: "Lý do loại khi tìm chỗ đặt: " + rj.map(([k, v]) => `${WHY[k] || k} (${v})`).join(", ") + "." }));
+    for (const n of rep.notes || []) card.append(el("p", { className: "muted", textContent: n }));
+    card.append(el("details", {}, el("summary", { textContent: "Bản mô tả cảnh" }), el("pre", { className: "code", textContent: JSON.stringify(r.spec, null, 1) })));
+  }
+  card.append(
     el("div", { className: "kv" },
       kv("Scene hợp lệ (tiêu chí của đề)", pct(s.valid_official), s.valid_official_txt),
       kv("Scene hợp lệ (mở rộng)", pct(s.valid_extended), s.valid_extended_txt),
-      kv("Vật đã chèn", fmt(s.objects), `trên ${s.scenes} scene`),
+      kv("Vật đã chèn", fmt(s.objects), `trên ${s.scenes} scene` + (s.empty ? `, ${s.empty} frame không có vật` : "")),
       kv("Tốc độ chèn", fmt(ins.scenes_per_hour_machine), "scene mỗi giờ máy")));
   if (!r.has_map) card.append(el("p", { className: "muted", textContent: "Bộ dữ liệu này không có bản đồ đường: \"nằm trên mặt đường\" là ước lượng hình học." }));
   const codes = Object.entries(s.codes);
@@ -984,7 +1056,7 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 (async () => {
-  try { datasets = await api("datasets"); renderDatasets(); await loadRuns(); weatherFields("r-"); playFields(); route(); pollJob(); }
+  try { datasets = await api("datasets"); renderDatasets(); await loadRuns(); loadScenarios(); weatherFields("r-"); playFields(); route(); pollJob(); }
   catch (e) { document.querySelector("main").prepend(el("p", { className: "err", textContent: "Không kết nối được server: " + e.message })); }
 })();
 </script>

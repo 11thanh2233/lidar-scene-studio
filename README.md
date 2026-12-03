@@ -131,8 +131,41 @@ Giới hạn:
 - Không có bản đồ (VF) thì làn xe là dải thẳng 3,5 m trước xe và vùng lái được là ước lượng hình học; báo cáo ghi rõ điều này.
 - Bộ không có vị trí xe theo frame (VF) chỉ làm được cảnh một frame; `frames.length > 1` hoặc `motion` bị từ chối kèm lý do.
 - Một vật đi qua nhiều frame bị bỏ nếu có frame trượt vì lý do khác che khuất. Ở bản mẫu gia súc, 15 trên 27 đoạn ứng viên đã thử bị bỏ vì vậy (vật khác đi cắt qua đường của con trâu, hoặc mép đường).
-- Xe ngược chiều (`heading: against` trên làn có bản đồ) hiện bị luật chiều làn loại; chỉ đặt được ở `zone: anywhere`.
+- `heading: against` bỏ luật chiều làn cho riêng vật đó (trường `contra` của vị trí đặt tay); mọi luật khác vẫn giữ.
 - Hướng trục tiến của bộ VF (`-y`) nhận theo tên bộ dữ liệu; bộ khác ghi trường `forward` vào `dataset.json`.
+
+### Dùng từ Claude Code hoặc Codex (MCP)
+
+`mcp_server.py` cho Claude Code hoặc Codex gọi Studio: người dùng gõ một câu như "Tạo cho tôi 1 bộ dataset với cảnh trâu bò đi qua đường", AI xem bộ dữ liệu, viết bản mô tả cảnh, thử, sửa, chạy lô, báo tiến độ và trả đường dẫn gói CVAT. Mọi thứ chạy trên máy; AI chỉ nhận số liệu tóm tắt (và ảnh nhìn từ trên xuống nếu tự xin), không nhận point cloud.
+
+Cần `uv` (nó tự cài thư viện `mcp` vào môi trường riêng của file, không đụng python của dự án):
+
+```sh
+claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py
+```
+
+Codex, thêm vào `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.lidar-scene-studio]
+command = "uv"
+args = ["run", "/đường/dẫn/n3-08c/mcp_server.py"]
+```
+
+Studio (`app.py`) chưa chạy thì MCP tự bật nó lên thành tiến trình riêng, nên lô vẫn chạy tiếp khi đóng phiên AI và hiện trong màn Kết quả. Python để chạy `app.py` phải có numpy và scipy; MCP tự tìm, hoặc đặt `STUDIO_PYTHON=/đường/dẫn/python3`. Nhật ký của lần tự bật ở `runs/app.log`.
+
+| Tool | Việc |
+|---|---|
+| `list_datasets`, `describe_dataset` | Các bộ dữ liệu; số vật nguồn mỗi lớp, mô hình 3D, có bản đồ, có vị trí xe, các từ trong mô tả scene |
+| `spec_reference` | Từ vựng của bản mô tả cảnh và các bản mẫu trong `scenarios/` |
+| `find_frames`, `describe_frame` | Frame khớp điều kiện; một frame bằng số (vật có sẵn, đường và chỗ trống phía trước, số ô mỗi vùng), tuỳ chọn kèm ảnh |
+| `preview_spec` | Biên dịch thử vài cảnh, trả lỗi hoặc vị trí đặt và lý do loại |
+| `start_dataset`, `get_status`, `list_runs` | Chạy lô; giai đoạn, phần trăm, chờ tối đa 50 giây mỗi lần hỏi; kết quả khi xong |
+| `export_dataset` | Gói CVAT 3D, báo cáo, `dataset_card.md`; trả đường dẫn trên máy |
+
+Trong Studio, màn **Tạo lô** có thẻ **Tạo từ bản mô tả cảnh**: chọn một bản mẫu, sửa JSON nếu cần, bấm "Thử 2 cảnh" rồi "Tạo lô từ bản mô tả". Trang kết quả của lô hiện câu yêu cầu gốc, bảng yêu cầu so với thực tế và bản mô tả đã dùng. Mỗi lô kèm `dataset_card.md`.
+
+Năm bản mẫu (`scenarios/`), thử 3 cảnh đầu trên `nusc_plus.json` đều đặt đủ: gia súc qua đường (trâu đi nhóm, cảnh 8 frame), mưa trong phố (chỉ thời tiết), xe tải lật chắn làn trong sương, đám đông qua ngã tư trong sương, ô tô đi ngược chiều trên làn mình. Trên VF: bản gia súc bị từ chối vì VF không có vị trí xe theo frame; bản xe tải lật không đặt được vì kho VF chỉ có 7 xe tải; điều kiện lọc theo mô tả scene bị bỏ qua kèm ghi chú.
 
 ### Nguồn dữ liệu có thể mở rộng (tra cứu ngày 2026-12-02, chưa tải bộ nào)
 
@@ -176,6 +209,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 |---|---|---|
 | `adapters.py` | Đưa dữ liệu VF hoặc nuScenes về `dataset.json` | `python3 adapters.py vf ...` / `nusc ...` |
 | **`insert.py`** | **Tool chính**: chèn vật, hai chế độ `b0` và `p1`, ghi `manifest.jsonl` có provenance | `python3 insert.py --ds data/vf.json --out out/p1 --mode p1 --k 3` |
+| `mcp_server.py` | Cho Claude Code / Codex gọi Studio qua MCP | `claude mcp add lidar-scene-studio -- uv run $PWD/mcp_server.py` |
 | `scenespec.py` | Bản mô tả cảnh -> vị trí đặt tay: chọn frame, đặt theo vùng, theo nhóm, theo quỹ đạo | `python3 scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --preview 3` |
 | `validate.py check` | Checker "scene hợp lệ" với mã E (chặn) và W (cảnh báo) | `python3 validate.py check --ds out/p1/dataset.json` |
 | `validate.py real` | Tỉ lệ cờ trên nhãn thật, tức mức báo nhầm nền của checker | `python3 validate.py real --ds data/vf.json` |

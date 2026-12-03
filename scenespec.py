@@ -43,6 +43,7 @@ MAX_PICKS = 12    # số vật tối đa mỗi frame, như app.py
 MAX_FRAMES = 500  # số frame tối đa của một lô đặt tay
 TRIES = 8         # số ô thử cho mỗi vật
 LANE_HALF = 1.75  # nửa bề rộng một làn (m)
+MAX_FAILS = 20    # bỏ cuộc sau chừng này cảnh liên tiếp không đặt được: bản mô tả có lẽ đòi điều dữ liệu không có
 EGO_GAP = 5.0     # đoạn nhiều frame: vật phải cách xe mang cảm biến ít nhất chừng này ở mọi frame (m)
 
 REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool finds coordinates and enforces physics.
@@ -60,7 +61,7 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
     "label": a class of the dataset or a 3D model name,
     "count": int | [min, max]   (per scene; a scene that cannot reach min is dropped and reported),
     "where": {"zone": ZONE, "range": [min_m, max_m] from the ego vehicle, "side": "left" | "right" | "any"},
-    "heading": "along" | "against" | "across" | "random" | radians in the sensor frame,
+    "heading": "along" | "against" (wrong-way on purpose: the lane-direction rule is lifted for it) | "across" | "random" | radians,
     "pose": "side" | "roof"   (overturned object),
     "group": {"spacing": [min_m, max_m]}   (members stay this far from their nearest neighbour, never overlapping),
     "motion": {"type": "static" | "cross" | "along", "speed": m/s}   (moves straight along its heading)
@@ -92,9 +93,17 @@ def labels_of(ds) -> set:
     return {b["label"] for f in ds["frames"].values() for b in f["boxes"]} | set(mesh.names())
 
 
+def normalize(spec, ds) -> dict:
+    """Bản sao của spec với tên lớp viết đúng như trong bộ dữ liệu ("car" -> "Car" ở VF). Lớp không có thì giữ nguyên."""
+    have = {l.lower(): l for l in labels_of(ds)}
+    objs = [dict(o, label=have.get(str(o.get("label", "")).lower(), o.get("label"))) if isinstance(o, dict) else o
+            for o in spec.get("objects") or []] if isinstance(spec, dict) and isinstance(spec.get("objects"), list) else None
+    return dict(spec, objects=objs) if objs is not None else spec
+
+
 def validate_spec(spec, ds) -> list[str]:
     """Danh sách lỗi của bản mô tả, viết cho người (và AI) đọc để sửa. Rỗng = dùng được."""
-    err = []
+    err, spec = [], normalize(spec, ds)
 
     def obj(d, allowed, where):
         if not isinstance(d, dict):
@@ -114,9 +123,6 @@ def validate_spec(spec, ds) -> list[str]:
     w = obj(fr.get("where", {}), ("desc_any", "desc_all", "location", "max_objects", "has_labels", "min_road_m2"), "frames.where")
     for k in ("desc_any", "desc_all", "location", "has_labels"):
         strs(w, k, "frames.where")
-    for k, field in (("desc_any", "desc"), ("desc_all", "desc"), ("location", "location")):
-        if w.get(k) and not any(f.get(field) for f in ds["frames"].values()):
-            err.append(f"frames.where.{k}: bộ dữ liệu này không có trường '{field}' cho frame nào nên không lọc theo nó được. Bỏ điều kiện này.")
     scenes, length = _span(fr.get("scenes", 30), 1, MAX_FRAMES), _span(fr.get("length", 1), 1, 40)
     if not scenes or not length or scenes[0] != scenes[1] or length[0] != length[1]:
         err.append(f"frames.scenes phải là số nguyên từ 1 tới {MAX_FRAMES}, frames.length từ 1 tới 40.")
@@ -182,6 +188,13 @@ def weather_of(spec) -> dict:
 
 
 # ---------------------------------------------------------------- chọn frame
+def unusable(spec, ds) -> list[str]:
+    """Điều kiện lọc frame mà bộ dữ liệu không có trường tương ứng (VF không có desc, location): bỏ qua, ghi chú lại."""
+    w = spec.get("frames", {}).get("where", {})
+    return [k for k, field in (("desc_any", "desc"), ("desc_all", "desc"), ("location", "location"))
+            if w.get(k) and not any(f.get(field) for f in ds["frames"].values())]
+
+
 def _passes(fr, w) -> bool:
     desc, loc = str(fr.get("desc", "")).lower(), str(fr.get("location", "")).lower()
     return ((not w.get("desc_any") or any(s.lower() in desc for s in w["desc_any"]))
@@ -197,7 +210,8 @@ def candidates(spec, ds) -> list[list[str]]:
     Thứ tự: xoay vòng qua các scene nguồn, trong mỗi scene thì xáo theo seed, để lô trải đều chứ không dồn vào scene đầu.
     Cùng cách xếp frame với insert.trajectory (theo ts rồi tên file), nên đoạn ở đây khớp quỹ đạo ở đó.
     """
-    fs, w, L = spec.get("frames", {}), spec.get("frames", {}).get("where", {}), int(spec.get("frames", {}).get("length", 1))
+    L, skip = int(spec.get("frames", {}).get("length", 1)), unusable(spec, ds)
+    w = {k: v for k, v in spec.get("frames", {}).get("where", {}).items() if k not in skip}
     groups: dict = {}
     for fid, fr in ds["frames"].items():
         if fr.get("source", "real") == "real":
@@ -374,6 +388,8 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             t["free"] = True
         if o.get("pose"):
             t["pose"] = o["pose"]
+        if o.get("heading") == "against" and zone != "anywhere":
+            t["contra"] = True   # người viết cố ý đòi đi ngược chiều: bỏ luật chiều làn cho riêng vật này
         if reach:
             t["yaw"] = float(rng.uniform(0, 2 * math.pi)) if t["yaw"] is None else t["yaw"]
             steps = np.arange(0.0, reach + 1.0, 1.0)[:, None] * [math.cos(t["yaw"]), math.sin(t["yaw"])] + [x, y]
@@ -403,7 +419,9 @@ def place_all(ctx, fid, o, existing, rng, why, drive="right", reach=0.0, ego=Non
         return []
     if not sp:
         out = []
-        for _ in range(n):
+        for k in range(n):
+            if len(out) + n - k < lo:   # không còn đủ lượt để đạt số tối thiểu
+                break
             t = place(ctx, fid, o, existing + out, rng, why, drive, reach=reach, ego=ego)
             if t:
                 out.append(t)
@@ -449,7 +467,7 @@ def track(ctx, seq, pick, o, tid) -> dict:
     """
     ds, n, a = ctx.ds, len(seq), (pick["x"], pick["y"])
     mo, yaw = o.get("motion", {}), pick.get("yaw")
-    base = {k: pick[k] for k in ("label", "free", "pose") if k in pick}
+    base = {k: pick[k] for k in ("label", "free", "pose", "contra") if k in pick}
     base["track"] = tid
     size = None if pick["label"] in mesh.names() else donor_size(ctx.bank, pick["label"], math.hypot(*a))
     if size:
@@ -517,13 +535,14 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
     errors = validate_spec(spec, ds)
     if errors:
         raise ValueError("Bản mô tả cảnh có lỗi: " + " ".join(errors))
+    spec = normalize(spec, ds)
     fs = spec.get("frames", {})
     want, need = int(fs.get("scenes", 30)), fs.get("where", {}).get("min_road_m2")
     objects = spec.get("objects", [])
     need_bank = any(o["label"] not in mesh.names() for o in objects)   # vật từ mô hình 3D không cần kho vật nguồn
     ctx = Ctx(spec, ds, insert.build_bank(ds) if bank is None and need_bank else bank or [])
     cand = candidates(spec, ds)
-    manual, dropped, why, scenes, small = {}, [], Counter(), 0, 0
+    manual, dropped, why, scenes, small, fails = {}, [], Counter(), 0, 0, 0
     with _memo_ground(ctx):
         for seq in cand:
             if scenes == want:
@@ -536,9 +555,12 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
                 tick()
             if got is None:
                 dropped.append({"frame": seq[0], "why": reason})
+                fails += 1
+                if fails >= MAX_FAILS:
+                    break
                 continue
             manual.update(got)
-            scenes += 1
+            scenes, fails = scenes + 1, 0
     placed = Counter(p["label"] for v in manual.values() for p in v)
     tracks = len({p["track"] for v in manual.values() for p in v if "track" in p})
     # số vật khác nhau: một vật đi qua nhiều frame (cùng track) chỉ tính một lần
@@ -546,9 +568,12 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
     notes = []
     if not ds.get("map_root"):
         notes.append("Bộ dữ liệu không có bản đồ: vùng lái được và làn xe là ước lượng hình học.")
+    for k in unusable(spec, ds):
+        notes.append(f"Bỏ qua điều kiện frames.where.{k}: bộ dữ liệu này không có trường tương ứng cho frame nào.")
     if scenes < want:
         notes.append(f"Xin {want} cảnh, được {scenes}: có {len(cand)} đoạn khớp điều kiện chọn frame"
-                     + (f", {small} đoạn thiếu diện tích đường" if small else "") + f", {len(dropped)} đoạn không đặt đủ vật.")
+                     + (f", {small} đoạn thiếu diện tích đường" if small else "") + f", {len(dropped)} đoạn không đặt đủ vật"
+                     + (f"; dừng sau {MAX_FAILS} đoạn hỏng liên tiếp" if fails >= MAX_FAILS else "") + ".")
     report = {"scenes_requested": want, "scenes": scenes, "short": want - scenes, "frames": len(manual),
               "candidates": len(cand), "objects_placed": dict(placed), "tracks": tracks,
               "per_scene": {k: round(v / max(1, scenes), 2) for k, v in things.items()},
@@ -601,12 +626,13 @@ def demo():
     good = {"name": "t", "frames": {"scenes": 2, "length": 4}, "objects": [dict(cow, count=[2, 3], group={"spacing": [1.5, 3.0]},
             motion={"type": "cross", "speed": 1.0})], "weather": {"model": "rain", "rate": 10}}
     assert validate_spec(good, ds) == [] and validate_spec({}, ds) == []
+    assert validate_spec({"objects": [dict(cow, label="COW")]}, ds) == [] and normalize({"objects": [{"label": "COW"}]}, ds)["objects"][0]["label"] == "cow"
     for bad in ({"objects": [{"label": "unicorn"}]}, {"objects": [dict(cow, where={"zone": "sky"})]}, {"frames": {"scenes": 200, "length": 4}},
                 {"objects": [dict(cow, motion={"type": "cross", "speed": 1})]}, {"weather": {"model": "snow"}}, {"objekts": []}):
         assert len(validate_spec(bad, ds)) == 1, (bad, validate_spec(bad, ds))
     still = {"name": "vf", "frames": {k: {kk: vv for kk, vv in f.items() if kk != "pose"} for k, f in ds["frames"].items()}}
     assert "pose" in validate_spec({"frames": {"length": 2}}, still)[0]
-    assert "desc" in validate_spec({"frames": {"where": {"desc_any": ["rain"]}}}, {"frames": {"a": {"boxes": []}}})[0]
+    assert unusable({"frames": {"where": {"desc_any": ["rain"]}}}, {"frames": {"a": {"boxes": []}}}) == ["desc_any"]
 
     # 1.2 chọn frame: 3 scene × 10 frame, đoạn 4 frame thì mỗi scene cho 2 đoạn; lọc theo desc bỏ scene "highway"
     sel = lambda scenes, **w: select({"frames": {"scenes": scenes, "length": 4, "where": w}}, ds)
@@ -638,7 +664,7 @@ def demo():
         P = np.array([[p["x"], p["y"]] for p in picks])
         D = np.hypot(*(P[:, None] - P[None]).transpose(2, 0, 1)) + np.eye(4) * 99
         assert (D.min(1) >= 1.5).all() and (D.min(1) <= 3.0).all() and all(ok for ok, _ in audit(ctx, fid, picks))
-        assert all(set(p) <= {"x", "y", "label", "yaw", "free", "pose", "size", "track"} and math.isfinite(p["x"] + p["y"]) for p in picks)
+        assert all(set(p) <= {"x", "y", "label", "yaw", "free", "pose", "size", "track", "contra"} and math.isfinite(p["x"] + p["y"]) for p in picks)
     # làn trước xe bị vật cản lấp kín: không còn ô nào, cảnh bị bỏ kèm lý do, báo hụt
     res = compile_spec({"frames": {"scenes": 1}, "objects": [dict(cow, where={"zone": "ego_lane", "range": [6, 40]})]}, blocked, [])
     assert res["manual"] == {} and res["report"]["short"] == 1 and res["report"]["rejects"]["no_cell"] and "cow" in res["report"]["dropped"][0]["why"]
