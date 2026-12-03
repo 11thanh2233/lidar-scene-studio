@@ -95,12 +95,81 @@ def ds_summary(name: str) -> dict:
     return cached(("sum", name), DATA / name, make)
 
 
-def get_bank(name: str):
+def raw_bank(name: str) -> list[dict]:
+    """Kho vật đầy đủ, kể cả mẫu người dùng đã loại."""
     def make():  # ponytail: bộ trên ~800 frame thì lấy thưa cho thử nhanh và đặt tay (đặt tay cần nhiều vật nguồn để khớp hướng); lô ngẫu nhiên luôn dùng kho đầy đủ
         ds = get_ds(name)
-        bank = insert.build_bank(ds, every=max(1, len(ds["frames"]) // 400))
-        return bank, Counter(d["box"]["label"] for d in bank)
+        return insert.build_bank(ds, every=max(1, len(ds["frames"]) // 400))
     return cached(("bank", name), DATA / name, make)
+
+
+def exclude_path(name: str) -> Path:
+    return DATA / f"{name}.exclude"   # đuôi không phải .json nên không bị nhận nhầm là bộ dữ liệu
+
+
+def excluded(name: str) -> set[str]:
+    """Mã các mẫu người dùng đã loại khỏi kho (nhãn sai, điểm bẩn): mọi lần chèn sau đều bỏ qua."""
+    p = exclude_path(name)
+    return set(json.loads(p.read_text())) if p.is_file() else set()
+
+
+def get_bank(name: str):
+    ex = excluded(name)
+    bank = [d for d in raw_bank(name) if d["id"] not in ex]
+    return bank, Counter(d["box"]["label"] for d in bank)
+
+
+def box_frame(d: dict, cap: int | None = None) -> np.ndarray:
+    """Điểm của mẫu trong hệ của hộp: x dọc chiều dài (đầu vật hướng +x), z tính từ đáy hộp, cột 4 = cường độ (0 nếu thiếu)."""
+    b, p = d["box"], d["pts"]
+    if cap and len(p) > cap:
+        p = p[np.random.default_rng(0).choice(len(p), cap, replace=False)]
+    c, s = math.cos(-b["yaw"]), math.sin(-b["yaw"])
+    u, v = p[:, 0] - b["x"], p[:, 1] - b["y"]
+    inten = p[:, 3] if p.shape[1] > 3 else np.zeros(len(p))
+    return np.column_stack([c * u - s * v, s * u + c * v, p[:, 2] - (b["z"] - b["height"] / 2), inten]).astype("<f4")
+
+
+def bank_card(d: dict, ex: set, cap: int | None) -> dict:
+    b = d["box"]
+    return {"id": d["id"], "label": b["label"], "group": d["group"], "n": len(d["pts"]),
+            "dist": round(math.hypot(b["x"], b["y"]), 1), "size": [round(float(b[k]), 2) for k in ("length", "width", "height")],
+            # hướng tới cảm biến trong hệ của hộp: cho biết cảm biến đã thấy mặt nào của vật
+            "sensor": round(insert.signed(math.atan2(-b["y"], -b["x"]) - b["yaw"]), 3),
+            "excluded": d["id"] in ex, "pts": base64.b64encode(box_frame(d, cap).tobytes()).decode()}
+
+
+def bank_list(q: dict) -> dict:
+    """Một trang của kho mẫu vật, kèm điểm thưa (≤ 400) để vẽ hình nhỏ."""
+    name, label, sort = q.get("dataset", [""])[0], q.get("label", [""])[0], q.get("sort", ["pts"])[0]
+    raw, ex = raw_bank(name), excluded(name)
+    keys = {"pts": lambda d: -len(d["pts"]), "dist": lambda d: math.hypot(d["box"]["x"], d["box"]["y"])}
+    if sort not in keys:
+        raise ValueError("sort")
+    items = sorted((d for d in raw if not label or d["box"]["label"] == label), key=keys[sort])
+    off, lim = int(num(q, "offset", 0, 0, 10 ** 7)), int(num(q, "limit", 24, 1, 60))
+    return {"total": len(items), "offset": off, "classes": Counter(d["box"]["label"] for d in raw).most_common(),
+            "excluded": sum(d["id"] in ex for d in raw), "items": [bank_card(d, ex, 400) for d in items[off:off + lim]]}
+
+
+def bank_item(name: str, sid: str) -> dict:
+    d = next((d for d in raw_bank(name) if d["id"] == sid), None)
+    if d is None:
+        raise KeyError("Không có mẫu này trong kho (bộ dữ liệu đã đổi?).")
+    b, p = d["box"], box_frame(d)
+    return {**bank_card(d, excluded(name), None), "frame": sid.split("#")[0], "vis": b.get("vis"),
+            "stats": {"z_top": round(float(p[:, 2].max()), 2), "z_bottom": round(float(p[:, 2].min()), 2),
+                      "intensity": round(float(p[:, 3].mean()), 1) if len(p) else None, "ground_gap": round(float(b["z"] - b["height"] / 2 - d["gz"]), 2)}}
+
+
+def bank_exclude(body: dict) -> dict:
+    name, sid = str(body.get("dataset", "")), str(body.get("id", ""))
+    if sid not in {d["id"] for d in raw_bank(name)}:
+        raise KeyError("Không có mẫu này trong kho.")
+    ex = excluded(name)
+    (ex.add if body.get("on") else ex.discard)(sid)
+    exclude_path(name).write_text(json.dumps(sorted(ex)))
+    return {"id": sid, "excluded": sid in ex, "count": len(ex)}
 
 
 # ---------------------------------------------------------------- bản mô tả cảnh: số liệu cho AI đọc, thử, mẫu
@@ -294,6 +363,8 @@ def picks_arg(name: str, v) -> list[dict]:
                 q["free"] = True
             if p.get("contra"):
                 q["contra"] = True
+            if p.get("donor"):
+                q["donor"] = str(p["donor"])[:120]   # mã mẫu trong kho: chỉ dùng đúng mẫu này
             if p.get("pose") in ("side", "roof"):
                 q["pose"] = p["pose"]
             if p.get("track") is not None:
@@ -383,6 +454,7 @@ def play(q: dict) -> dict:
             row["codes"], _ = validate.check_box(b, [o for j, o in enumerate(boxes) if j != i], g, obst, scene, {})
             row["pick"], row["dr"], row["spin"] = b.get("pick"), b.get("dr"), b.get("spin")
             row["free"], row["pose"], row["mesh"] = b.get("free"), b.get("pose"), b.get("mesh")
+            row["donor"] = None if b.get("mesh") else b.get("donor")   # mã mẫu nguồn trong kho, cho nút "Xem mẫu nguồn"
         rows.append(row)
     return {"before": pack(pts0, g, []), "after": pack(scene, g, [b for b in boxes if b.get("synthetic")]),
             "boxes": rows, "real_before": [geom3(b, g) for b in fr["boxes"]],
@@ -843,6 +915,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, spec_reference())
             if method == "POST" and a == ["spec", "preview"]:
                 return self.send(200, spec_preview(body))
+            if method == "GET" and a == ["bank"]:
+                with COMPUTE:
+                    return self.send(200, bank_list(q))
+            if method == "GET" and a == ["bank", "item"]:
+                with COMPUTE:
+                    return self.send(200, bank_item(q.get("dataset", [""])[0], q.get("id", [""])[0]))
+            if method == "POST" and a == ["bank", "exclude"]:
+                return self.send(200, bank_exclude(body))
             if method == "POST" and a == ["trajectory"]:
                 with COMPUTE:
                     return self.send(200, make_trajectory(body))

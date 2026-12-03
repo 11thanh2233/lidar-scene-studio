@@ -262,14 +262,21 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
                  0.0 if yaw is None else abs(signed(aspect(d["box"]) + az - yaw)), j)
                 for j, d in enumerate(cand) if not pk.get("label") or d["box"]["label"] == pk["label"]]
         in_r = [t for t in near if t[0] <= tol]
-        ok, per = [], Counter()   # tối đa 3 vật nguồn mỗi scene nguồn: các khung liền nhau chứa cùng một vật, thử lại chỉ phí lượt
-        for dr, da, j in sorted(filter(level, in_r), key=score):
-            key = cand[j]["group"] or cand[j]["id"]
-            if da <= spin_max and per[key] < 3 and len(ok) < TRIES:
-                per[key] += 1
-                ok.append(j)
-        thin = None
-        if not ok:
+        if pk.get("donor"):  # người dùng chọn đúng một mẫu trong kho: bỏ điều kiện khoảng cách và góc nhìn, luật đặt vẫn giữ
+            ok = [j for j, d in enumerate(cand) if d["id"] == pk["donor"]]
+            near = in_r = []
+        else:
+            ok = None
+        per = Counter()   # tối đa 3 vật nguồn mỗi scene nguồn: các khung liền nhau chứa cùng một vật, thử lại chỉ phí lượt
+        thin = rng if ok else None   # place_at chỉ bỏ bớt điểm khi mẫu ở gần hơn điểm đặt
+        if ok is None:
+            ok, thin = [], None
+            for dr, da, j in sorted(filter(level, in_r), key=score):
+                key = cand[j]["group"] or cand[j]["id"]
+                if da <= spin_max and per[key] < 3 and len(ok) < TRIES:
+                    per[key] += 1
+                    ok.append(j)
+        if not ok and not pk.get("donor"):
             # Không có vật nguồn ở khoảng cách tương tự: lấy vật nguồn ở GẦN hơn (tới 3 lần) rồi bỏ bớt điểm cho đúng mật độ.
             # Vật nguồn ở xa hơn thì không dùng được, vì không bịa thêm điểm.
             far = sorted((t for t in near if tol < r - math.hypot(cand[t[2]]["box"]["x"], cand[t[2]]["box"]["y"]) <= 2 * r / 3
@@ -284,7 +291,7 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
         hit = next(((j, res) for j in ok
                     if (res := place_at(cand[j], scene, boxes, g, obst, pk["x"], pk["y"], w, yaw, free, pk.get("pose"), size, thin, dz_max, bool(pk.get("contra"))))), None)
         if not ok:
-            w["dz" if in_r and not any(map(level, in_r)) else "no_yaw" if in_r else "no_donor"] += 1
+            w["donor_unfit" if pk.get("donor") else "dz" if in_r and not any(map(level, in_r)) else "no_yaw" if in_r else "no_donor"] += 1
         if hit:
             scene = np.vstack([hit[1][0], hit[1][1]])
             boxes.append(dict(hit[1][2], synthetic=True, donor=cand[hit[0]]["id"], pick=i, **hit[1][3], **extra))
