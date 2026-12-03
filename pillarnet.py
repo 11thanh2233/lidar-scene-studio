@@ -313,7 +313,7 @@ def check(a):
             return torch.stack(hms), torch.stack(regs)
 
     res = score_set(pk, detect(Oracle(), pk, torch.device("cpu"), thr=0.5), len(pk.classes))
-    assert all(r["ap@0.5"] in (None, 1.0) for r in res.values()), res
+    assert all(r["ap@0.5"] is None or abs(r["ap@0.5"] - 1) < 1e-9 for r in res.values()), res
     print("OK", {c: r["n"] for c, r in res.items()})
 
 

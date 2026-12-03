@@ -10,8 +10,8 @@ set PYTHONIOENCODING=utf-8
 for %%s in (1 2 3) do (
   for %%a in (A C) do (
     if not exist %RUNS%\%%a_s%%s\res.json (
-      %PY% -I pillarnet.py train --pack %PACK% --arm %%a --seed %%s --steps %STEPS% --out %RUNS%\%%a_s%%s > %RUNS%_%%a_s%%s.log 2>&1
+      %PY% -X utf8 -I pillarnet.py train --pack %PACK% --arm %%a --seed %%s --steps %STEPS% --out %RUNS%\%%a_s%%s > %RUNS%_%%a_s%%s.log 2>&1
     )
   )
 )
-%PY% -I pillarnet.py report %RUNS%
+%PY% -X utf8 -I pillarnet.py report %RUNS%
