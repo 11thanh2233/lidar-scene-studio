@@ -392,6 +392,57 @@ Lỗi của B0 trên 72 vật: 47 ngoài vùng lái được, 15 lơ lửng ho�
 
 Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà gần như không làm mất nhãn nào; sương phụ thuộc khoảng cách thì xoá nhãn ở xa. Mô hình mưa được hiệu chỉnh trên LiDAR 32 tia của nuScenes; áp sang cảm biến 40 tia của VF là ngoại suy. Áp sương 50 m lên 24 scene P1 làm 20 nhãn còn 0 điểm; chúng bị bỏ và ghi trong `manifest.jsonl`.
 
+## Dữ liệu chèn có giúp train detector không (trẻ em, trâu bò)
+
+Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò chạy qua đường, detector train trên đó có bắt được các vật này tốt hơn không, và có tụt ở lớp thường không.
+
+**Thiết kế** (`trainexp.py`, `pillarnet.py`, chốt tiêu chí trước khi chạy):
+
+- Bộ nghèo: 40 trong 85 scene Boston của gói trainval06. nuScenes không có trâu bò; trẻ em chỉ có ở 2 scene (scene-0592, scene-0597), 12 hộp đủ 5 điểm.
+- Nhánh A train trên dữ liệu thật. Nhánh C: mỗi frame có 50% khả năng được thay bằng bản đã chèn 1 con bò (mô hình 3D) và 2 trẻ em (lấy từ 2 scene trên), đặt ngẫu nhiên trên lòng đường bằng luật P1. Hai nhánh cùng số bước, cùng seed, cùng frame nền.
+- Detector: pillar + đầu CenterPoint, viết bằng torch thuần, 6 lớp (car, truck, pedestrian, child, cattle, cyclist), tầm 40 m. Train 12.000 bước, batch 4, khoảng 16 phút một lượt trên RTX 3070. 3 seed mỗi nhánh.
+- Tập thử, không frame nào và không vật nguồn nào dùng chung với train:
+  - `test_real`: 45 scene còn lại (912 frame), dữ liệu thật.
+  - `test_syn`: cùng các frame đó, chèn 1 con trâu và 2 trẻ em. Con trâu dùng mô hình 3D khác con bò của train. Trẻ em lấy từ scene-0103 của bản mini.
+  - `child_real`: scene-0103 (val chính thức của nuScenes), 17 trẻ em thật.
+- Chỉ số: AP theo khoảng cách tâm (trung bình ngưỡng 0,5/1/2 m). `recall` là tỉ lệ bắt đúng lớp ở điểm ≥ 0,3 trong 1 m; `recall_any` cũng thế nhưng chấp nhận bất kỳ lớp nào. Chỉ tính nhãn thật có ≥ 5 điểm và trong 40 m.
+- Tiêu chí: một chỉ số chỉ được tính là khác biệt nếu cả 3 seed của C cùng nằm một phía so với cả 3 seed của A.
+
+**Kết quả** (trung bình 3 seed; số từng seed ở `results/rare/report.md`, toàn bộ ở `results/rare/*.json`):
+
+| Tập | Lớp | Chỉ số | A: chỉ dữ liệu thật | C: có dữ liệu chèn | Theo tiêu chí |
+|---|---|---|---|---|---|
+| test_syn | trâu (1.709) | AP | 0,000 | 0,919 | C tốt hơn |
+| test_syn | trâu | bắt được, lớp bất kỳ | 19% | 90% | C tốt hơn |
+| test_syn | trẻ em (2.367) | AP | 0,032 | 0,873 | C tốt hơn |
+| test_syn | trẻ em | bắt được, lớp bất kỳ | 22% | 89% | C tốt hơn |
+| child_real | trẻ em thật (17) | AP | 0,009 | 0,012 | không khác |
+| child_real | trẻ em thật | bắt được, lớp bất kỳ | 45% | 55% | không khác |
+| test_real | car / truck / pedestrian / cyclist | AP | 0,815 / 0,318 / 0,614 / 0,103 | 0,815 / 0,315 / 0,615 / 0,094 | không khác |
+| test_real | báo nhầm trâu (không có trâu thật) | hộp/frame | 0,000 | 0,220 | C tệ hơn |
+| test_real | báo nhầm trẻ em | hộp/frame | 0,010 | 0,366 | C tệ hơn |
+
+Đọc kết quả:
+
+1. **Trên vật chèn, dữ liệu chèn có tác dụng rõ.** Không có nó, model không bao giờ gán lớp trâu (AP 0) và bỏ sót 81% số trâu. Có nó, model bắt 90% và gán đúng lớp. Con trâu ở tập thử dùng mô hình 3D khác con bò ở train, nên model không chỉ thuộc lòng một hình.
+2. **Lớp thường không tụt về AP.** Ở ngưỡng điểm 0,3, recall của ô tô giảm 0,8 điểm phần trăm và của người đi bộ giảm 1,6 điểm; báo nhầm của hai lớp này cũng giảm theo. Điểm tin cậy của model bị dịch xuống, chứ model không mất khả năng phát hiện.
+3. **Chưa chứng minh được tác dụng trên trẻ em thật.** Trên 17 trẻ em thật, bắt được tăng từ 45% lên 55%, nhưng các seed chồng nhau, nên chưa đạt tiêu chí. Cả hai nhánh gần như không gán đúng lớp "trẻ em" (AP khoảng 0,01).
+4. **Cái giá phải trả là báo nhầm.** Trên frame thật không có trâu bò, nhánh C báo nhầm 0,22 con trâu và 0,37 trẻ em mỗi frame, tức khoảng 200 và 330 hộp trên 912 frame. Để so sánh: ô tô có 8,5 báo nhầm mỗi frame ở cùng ngưỡng.
+
+**Giới hạn của thí nghiệm này:**
+
+- Tập thử trâu bò cũng là dữ liệu chèn, cùng bộ dựng. Model có thể đã học dấu vết của bộ dựng chứ không phải hình dạng con vật. Muốn khẳng định cần LiDAR thật có trâu bò, mà nuScenes không có.
+- Chỉ có 17 trẻ em thật để thử. Trẻ em chèn có ít điểm (khoảng 6–7 điểm), gần ngưỡng 5 điểm.
+- Chỉ một kiến trúc nhỏ, một thành phố, 12.000 bước. Chưa thử tỉ lệ chèn khác 50%.
+
+Chạy lại (Windows, có GPU; `run_rare.cmd` bỏ qua lượt đã có `res.json`):
+
+```
+python -I trainexp.py gen --tv data/nusc_tv06_extra.json --mini data/nusc_plus.json --out pack
+python -I pillarnet.py check --pack pack
+run_rare.cmd <python> <pack> <runs> 12000
+```
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ" chưa được chốt.** Hai tiêu chí của đề, hiểu theo câu chữ, loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
