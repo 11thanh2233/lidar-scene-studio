@@ -369,30 +369,32 @@ def demo(a):
             print(f"  {name:20} {pk.classes[int(b[7])]:7} ({b[0]:6.1f},{b[1]:6.1f}) {int(b[8]):4} điểm -> {got}"
                   f"{'  ĐÚNG' if ok else ''}")
         m = (np.abs(p[:, 0]) < a.range) & (np.abs(p[:, 1]) < a.range)
-        # trục: x của xe hướng lên trên
-        ax.scatter(-p[m, 1], p[m, 0], s=0.2, c="0.55", linewidths=0)
+        # trục dọc = x (hướng xe chạy), trục ngang = y đảo chiều (trái xe ở bên trái ảnh): đọc số như in ra
+        ax.scatter(p[m, 1], p[m, 0], s=0.2, c="0.55", linewidths=0)
         for b in gt:
             xy = corners(b[0], b[1], b[3], b[4], b[6])
-            ax.plot([-q[1] for q in xy], [q[0] for q in xy], "--", lw=1.2, color=COLOR[pk.classes[int(b[7])]])
+            ax.plot([q[1] for q in xy], [q[0] for q in xy], "--", lw=1.2, color=COLOR[pk.classes[int(b[7])]])
         for b in show:  # vòng tròn để vật nhỏ nhìn thấy được ở tỉ lệ 60 m
-            ax.add_patch(plt.Circle((-b[1], b[0]), 1.8, fill=False, ls=":", lw=1.5, color=COLOR[pk.classes[int(b[7])]]))
+            ax.add_patch(plt.Circle((b[1], b[0]), 1.8, fill=False, ls=":", lw=1.5, color=COLOR[pk.classes[int(b[7])]]))
         for d in dets:
             xy = corners(d[0], d[1], d[3], d[4], d[6])
             col = COLOR[pk.classes[int(d[7])]]
-            ax.plot([-q[1] for q in xy], [q[0] for q in xy], "-", lw=2, color=col)
+            ax.plot([q[1] for q in xy], [q[0] for q in xy], "-", lw=2, color=col)
             if pk.classes[int(d[7])] in ("child", "cattle"):
-                ax.text(-d[1] + 0.8, d[0], f"{pk.classes[int(d[7])]} {d[8]:.2f}", fontsize=8, color=col)
+                ax.text(d[1] - 0.8, d[0], f"{pk.classes[int(d[7])]} {d[8]:.2f}", fontsize=8, color=col)
         ax.plot(0, 0, "k^", ms=8)
-        ax.set_xlim(-a.range, a.range)
+        ax.set_xlim(a.range, -a.range)
+        ax.set_xlabel("y (m), dương = bên trái xe")
+        ax.set_ylabel("x (m), dương = phía trước xe")
         ax.set_ylim(-a.range, a.range)
         ax.set_aspect("equal")
         ax.set_title(f"{name}: bắt đúng {hit}/{len(show)} trẻ em + trâu bò (điểm ≥ {a.score})")
     handles = [plt.Line2D([], [], color=c, lw=2, label=k) for k, c in COLOR.items()]
     handles += [plt.Line2D([], [], color="k", ls="--", label="nhãn thật / vật chèn"),
                 plt.Line2D([], [], color="k", lw=2, label="model phát hiện")]
-    fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False)
+    fig.legend(handles=handles, loc="lower center", ncol=min(len(handles), 4 * len(a.models)), frameon=False)
     fig.suptitle(f"{a.set} · frame {pk.frames[i]['id'][:12]} · {pk.frames[i]['scene']}")
-    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
+    fig.tight_layout(rect=(0, 0.08 if len(a.models) > 1 else 0.1, 1, 0.97))
     fig.savefig(a.out, dpi=110)
     print("ảnh:", a.out)
 
