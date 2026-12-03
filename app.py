@@ -40,6 +40,7 @@ import insert
 import maps
 import mesh
 import scenespec
+import assistant
 import tools
 import validate
 import weather
@@ -253,6 +254,65 @@ def spec_preview(body: dict) -> dict:
         return {"errors": errors}
     res = scenespec.preview(spec, ds, spec_bank(name, spec), int(num(body, "scenes", 3, 1, 10)))
     return {"errors": [], **res}
+
+
+PROMPT = {"busy": False, "log": [], "result": None, "error": None}   # ô câu lệnh: một yêu cầu một lúc, giao diện hỏi tiến độ
+
+
+def prompt_tool(dataset: str, name: str, inp: dict) -> dict:
+    """Công cụ cho Claude trong ô câu lệnh: cùng phép tính với MCP, bộ dữ liệu cố định theo lựa chọn của người dùng."""
+    if name == "describe_dataset":
+        return ds_brief(dataset)
+    if name == "spec_reference":
+        return spec_reference()
+    if name == "find_frames":
+        return find_frames(dataset, inp.get("where") or {}, int(num(inp, "length", 1, 1, 40)), int(num(inp, "limit", 10, 1, 50)))
+    if name == "describe_frame":
+        with COMPUTE:
+            return frame_brief(dataset, str(inp.get("frame", "")))
+    if name in ("preview_spec", "submit_spec"):
+        with COMPUTE:
+            res = spec_preview({"dataset": dataset, "spec": inp.get("spec"), "scenes": inp.get("scenes", 2 if name == "submit_spec" else 3)})
+        if res["errors"]:
+            return {"accepted": False, "errors": res["errors"]}
+        first = next(iter(res["manual"].items()), None)   # một frame mẫu là đủ để đọc; toàn bộ vị trí thì dài vô ích
+        out = {"report": res["report"], "weather": res["weather"], "sample_frame": first and {"frame": first[0], "placements": first[1]}}
+        if name == "submit_spec":
+            out["accepted"] = bool(res["report"]["scenes"]) or not (inp.get("spec") or {}).get("objects")
+            if not out["accepted"]:
+                out["why"] = "No scene could be placed; change the spec or explain to the user instead of submitting."
+        return out
+    raise KeyError(f"không có công cụ {name}")
+
+
+def run_prompt(body: dict) -> dict:
+    """POST /api/prompt: chạy vòng lặp Claude ở luồng nền; giao diện hỏi GET /api/prompt để lấy tiến độ và kết quả."""
+    dataset, prompt = str(body.get("dataset", "")), str(body.get("prompt", "")).strip()
+    if not assistant.available():
+        raise ValueError("Chưa đặt ANTHROPIC_API_KEY cho server Studio.")
+    get_ds(dataset)
+    if not 3 <= len(prompt) <= 2000:
+        raise ValueError("Câu lệnh cần 3 đến 2000 ký tự.")
+    if PROMPT["busy"]:
+        raise ValueError("Đang xử lý một câu lệnh khác.")
+    PROMPT.update(busy=True, log=[], result=None, error=None, prompt=prompt, dataset=dataset)
+
+    def work():
+        try:
+            res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=lambda t: PROMPT["log"].append(t))
+            if res.get("spec") is not None:
+                res["spec"].setdefault("prompt", prompt)
+            PROMPT["result"] = res
+        except Exception as e:   # lỗi mạng, khoá sai, lỗi lạ: báo nguyên văn cho người dùng
+            PROMPT["error"] = str(e)
+        finally:
+            PROMPT["busy"] = False
+    threading.Thread(target=work, daemon=True).start()
+    return prompt_state()
+
+
+def prompt_state() -> dict:
+    return {**PROMPT, "available": assistant.available(), **assistant.settings()}
 
 
 def write_card(meta: dict, d: Path):
@@ -965,6 +1025,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, bank_item(q.get("dataset", [""])[0], q.get("id", [""])[0]))
             if method == "POST" and a == ["bank", "exclude"]:
                 return self.send(200, bank_exclude(body))
+            if a == ["prompt"]:
+                return self.send(200, run_prompt(body) if method == "POST" else prompt_state())
             if method == "POST" and a == ["meshes"]:
                 return self.send(200, add_mesh(body))
             if method == "POST" and a == ["place"]:

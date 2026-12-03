@@ -134,6 +134,19 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
 <section class="view" id="v-tao-lo" aria-labelledby="t-tao-lo" hidden>
   <h2 id="t-tao-lo">Tạo lô dữ liệu tổng hợp</h2>
   <p class="muted">Một lô = chèn vật vào nhiều scene, tuỳ chọn thêm thời tiết, rồi máy tự chấm scene hợp lệ. Lô lưu trên máy để xem lại và duyệt.</p>
+  <section class="card" id="ai-card" aria-labelledby="t-ai" hidden>
+    <h3 id="t-ai">Tạo từ câu lệnh</h3>
+    <form id="f-ai" style="display: grid; gap: .6rem;" hidden>
+      <p class="muted" style="margin: 0;">Gõ yêu cầu bằng lời. Claude (<span id="ai-model"></span>) đọc bộ dữ liệu đang chọn, viết bản mô tả cảnh, thử vài cảnh rồi sửa tới khi đặt được. Bản mô tả hiện ở khung "Tạo từ bản mô tả cảnh" ngay dưới để bạn xem, sửa, thử rồi mới tạo lô; không lô nào được tạo tự động.</p>
+      <div><label class="top-l" for="ai-text">Câu lệnh</label><textarea id="ai-text" rows="3" maxlength="2000" required placeholder="ví dụ: Tạo 20 cảnh có trẻ em chạy ra từ sau xe đang đỗ"></textarea></div>
+      <div class="row"><button type="submit" class="primary" id="ai-go">Phân tích câu lệnh</button><p class="muted" id="ai-msg" role="status" style="margin: 0;"></p></div>
+      <blockquote class="prompt" id="ai-answer" hidden></blockquote>
+    </form>
+    <div id="ai-off" hidden>
+      <p class="muted">Ô câu lệnh cần khoá Claude API: tắt Studio rồi chạy lại với biến môi trường <code>ANTHROPIC_API_KEY</code> (tuỳ chọn <code>STUDIO_MODEL</code>, <code>STUDIO_EFFORT</code>). Khoá chỉ đọc từ biến môi trường của server, không nhập ở trang này.</p>
+      <p class="muted">Hoặc dùng Claude Code hay Codex qua MCP, không cần khoá riêng: chạy <code>claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py</code> rồi gõ câu lệnh trong Claude Code (hướng dẫn đủ ở README.md, mục MCP).</p>
+    </div>
+  </section>
   <form class="card" id="f-spec">
     <h3>Tạo từ bản mô tả cảnh</h3>
     <p class="muted">Bản mô tả cảnh nói cảnh cần gì (vật gì, bao nhiêu, ở vùng nào so với xe, đứng yên hay di chuyển, thời tiết gì); máy tự chọn frame và tìm chỗ đặt. Chọn một mẫu, sửa nếu cần, rồi tạo lô. Claude hoặc Codex nối qua MCP cũng viết đúng loại bản mô tả này.</p>
@@ -1264,6 +1277,45 @@ $("bk-use").addEventListener("click", () => {
   $("p-picks-card").scrollIntoView({ block: "nearest" });
 });
 
+/* ---------- ô câu lệnh (Claude API, chạy trên server Studio) ---------- */
+async function aiShow(st) {
+  if (st.error) { $("ai-msg").textContent = "Lỗi: " + st.error; return; }
+  const r = st.result; if (!r) return;
+  $("ai-answer").hidden = false; $("ai-answer").textContent = r.message;
+  if (!r.spec) { $("ai-msg").textContent = `Claude không nộp bản mô tả (${r.turns} lượt).`; return; }
+  ($("s-pick").querySelector('option[value="__ai"]') || $("s-pick").appendChild(new Option("Từ câu lệnh (Claude)", "__ai"))).selected = true;
+  $("s-json").value = JSON.stringify(r.spec, null, 1); $("s-name").value = (r.spec.name || st.prompt || "").slice(0, 60); $("s-more").open = true;
+  $("s-msg").textContent = (st.dataset !== current ? `Bản mô tả viết cho ${st.dataset}, không phải bộ đang chọn. ` : "") + "Từ câu lệnh: " + lines(r.preview.report);
+  $("ai-msg").textContent = `Xong sau ${r.turns} lượt. Bản mô tả đã nạp vào khung bên dưới.`;
+  $("f-spec").scrollIntoView({ block: "nearest" });
+}
+async function aiPoll() {
+  $("ai-go").disabled = true;
+  try {
+    for (;;) {
+      const st = await api("prompt");
+      $("ai-msg").textContent = st.log.at(-1) || "Đang bắt đầu…";
+      if (!st.busy) { await aiShow(st); break; }
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+  } catch (e) { $("ai-msg").textContent = "Lỗi: " + e.message; }
+  $("ai-go").disabled = false;
+}
+async function aiInit() {
+  try {
+    const st = await api("prompt");
+    $("ai-card").hidden = false; $("f-ai").hidden = !st.available; $("ai-off").hidden = st.available;
+    $("ai-model").textContent = `${st.model}, mức suy nghĩ ${st.effort}`;
+    if (st.busy) aiPoll();
+  } catch { $("ai-card").hidden = true; }
+}
+$("f-ai").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("ai-answer").hidden = true;
+  try { await api("prompt", { dataset: current, prompt: $("ai-text").value }); aiPoll(); }
+  catch (err) { $("ai-msg").textContent = "Lỗi: " + err.message; }
+});
+
 /* ---------- điều hướng ---------- */
 const VIEWS = ["du-lieu", "tao-lo", "ket-qua", "duyet", "thu-nhanh"];
 function route() {
@@ -1277,7 +1329,7 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 (async () => {
-  try { datasets = await api("datasets"); renderDatasets(); await loadRuns(); loadScenarios(); weatherFields("r-"); playFields(); route(); pollJob(); }
+  try { datasets = await api("datasets"); renderDatasets(); await loadRuns(); loadScenarios(); aiInit(); weatherFields("r-"); playFields(); route(); pollJob(); }
   catch (e) { document.querySelector("main").prepend(el("p", { className: "err", textContent: "Không kết nối được server: " + e.message })); }
 })();
 </script>

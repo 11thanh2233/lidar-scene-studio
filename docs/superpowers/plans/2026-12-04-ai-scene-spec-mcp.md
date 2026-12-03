@@ -35,6 +35,8 @@ Xong giai đoạn 1 khi lệnh ở 1.9 in ra vật đặt được và lý do lo
 
 ## Giai đoạn 2: HTTP, MCP, bản mẫu (khoảng 2 ngày)
 
+Trạng thái: xong ngày 2026-12-04 (`f9fe8d2`). Nghiệm thu bằng một client MCP thật gọi đủ 10 tool. Chưa chạy được nghiệm thu bằng phiên Claude Code headless (`claude -p`) vì máy chưa đăng nhập cho chế độ đó.
+
 File mới: `mcp_server.py`, 3 file trong `scenarios/` (xe lật chắn làn, đám đông qua ngã tư trong sương, xe ngược chiều). File sửa: `app.py`, `app.html`, `README.md`.
 
 | # | Việc | Chi tiết | Kiểm |
@@ -51,6 +53,8 @@ File mới: `mcp_server.py`, 3 file trong `scenarios/` (xe lật chắn làn, đ
 
 ## Giai đoạn 3: trình xem mẫu vật (khoảng 2 ngày, độc lập với giai đoạn 1 và 2)
 
+Trạng thái: xong ngày 2026-12-04 (`239e3a0`). Khác kế hoạch: file loại mẫu là `data/<bộ>.exclude` (đuôi `.json` sẽ bị nhận nhầm là một bộ dữ liệu).
+
 File sửa: `app.py`, `app.html`, `insert.py`, `README.md`.
 
 | # | Việc | Chi tiết | Kiểm |
@@ -63,6 +67,8 @@ File sửa: `app.py`, `app.html`, `insert.py`, `README.md`.
 
 ## Giai đoạn 4: phần còn lại của chèn vật (khoảng 2 đến 3 ngày)
 
+Trạng thái: xong ngày 2026-12-04 (`dbaae73`). Khác kế hoạch: bóng nới 0,6 m mỗi mép (ở giữa bóng vật nhỏ bị che kín); ngưỡng bỏ cuộc thành 20 × (1 + số cảnh đã đạt); bản mẫu trẻ em đạt 20/20 trên `nusc_tv06_extra.json`, chỉ 3 trên `nusc_plus.json` (10 scene). Đặt theo vùng thêm vị trí để xoay hoặc bỏ, chưa kéo được từng vị trí.
+
 | # | Việc | Chi tiết | Kiểm |
 |---|---|---|---|
 | 4.1 | `where.hidden_by` | Ứng viên che: hộp thật thuộc lớp yêu cầu, `moving` sai (bộ không có trường này thì nhận mọi hộp). Lấy mẫu vị trí sau vật che dọc tia từ cảm biến, lệch ngang dần; giữ vị trí có tỉ lệ điểm còn lại sau `core.occlude` nằm trong khoảng yêu cầu (sàn 25% và 5 điểm của `fit` vẫn giữ). | `demo()`: tỉ lệ còn thấy nằm trong khoảng xin |
@@ -72,6 +78,8 @@ File sửa: `app.py`, `app.html`, `insert.py`, `README.md`.
 | 4.4 | "Đặt theo vùng" trong Thử nhanh | Cạnh chế độ Đặt tay: chọn lớp, số lượng, vùng (làn mình, làn ngược chiều, lề, cắt ngang), hướng, có nhóm hay không. `POST /api/place {dataset, scene, object, existing}` gọi `scenespec.place` cho frame đang xem và trả các vị trí đặt tay để người dùng sửa tiếp. | Trình duyệt: đặt 3 con bò cắt ngang đường trên một frame `nusc_plus.json`, rồi kéo sửa một con |
 
 ## Giai đoạn 5: ô prompt trong Studio (khoảng 1 ngày)
+
+Trạng thái: xong ngày 2026-12-04. Vòng lặp nằm ở `assistant.py` (công cụ truyền vào, tự kiểm bằng API giả); `app.py` thêm `GET/POST /api/prompt` chạy ở luồng nền và trả tiến độ. Chưa thử với API thật (không có khoá trên máy).
 
 | # | Việc | Chi tiết | Kiểm |
 |---|---|---|---|
