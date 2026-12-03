@@ -1,6 +1,7 @@
 __pycache__/
 .DS_Store
 .vercel/
+.wrangler/
 # dữ liệu và kết quả chạy: không đưa lên repo
 data/
 runs/
