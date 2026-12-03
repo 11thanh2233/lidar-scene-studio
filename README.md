@@ -443,6 +443,12 @@ python -I pillarnet.py check --pack pack
 run_rare.cmd <python> <pack> <runs> 12000
 ```
 
+Demo không cần train lại. Lệnh nạp hai model có sẵn, chạy trên một frame (chọn theo nhãn, không theo kết quả model), in ra vật nào được bắt và vẽ hai ảnh nhìn từ trên xuống cạnh nhau. `--set child_real` thì dùng trẻ em thật; `--frame <id>` thì chọn frame khác.
+
+```
+python -I pillarnet.py demo --pack pack --models runs/A_s1/model.pt runs/C_s1/model.pt --out demo.png
+```
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ" chưa được chốt.** Hai tiêu chí của đề, hiểu theo câu chữ, loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.

@@ -6,6 +6,7 @@ test_real, test_syn, child_real và ghi res.json.
   python pillarnet.py train --pack pack --arm A --seed 1 --steps 12000 --out runs/A_s1
   python pillarnet.py report runs          # gộp mọi runs/*/res.json thành bảng
   python pillarnet.py check --pack pack    # tự kiểm mã hoá/giải mã nhãn
+  python pillarnet.py demo --pack pack --models runs/A_s1/model.pt runs/C_s1/model.pt --out demo.png
 """
 from __future__ import annotations
 
@@ -317,6 +318,85 @@ def check(a):
     print("OK", {c: r["n"] for c, r in res.items()})
 
 
+# ---------------------------------------------------------------- demo
+COLOR = {"car": "tab:blue", "truck": "tab:purple", "pedestrian": "tab:green", "child": "tab:orange",
+         "cattle": "tab:red", "cyclist": "tab:cyan"}
+
+
+def corners(x, y, l, w, yaw):
+    c, s = math.cos(yaw), math.sin(yaw)
+    return [(x + c * dx - s * dy, y + s * dx + c * dy) for dx, dy in
+            ((l / 2, w / 2), (l / 2, -w / 2), (-l / 2, -w / 2), (-l / 2, w / 2), (l / 2, w / 2))]
+
+
+def pick_frame(pk: Pack):
+    """Frame đầu tiên (theo id) có nhiều trẻ em + trâu bò rõ nhất (≥ 5 điểm, trong 25 m). Chọn theo nhãn, không theo
+    kết quả model, để demo không phải là ca được lựa cho đẹp."""
+    want = {pk.classes.index(c) for c in ("child", "cattle")}
+    n = [sum(b[7] in want and b[8] >= MIN_PTS_EVAL and math.hypot(b[0], b[1]) < 25 for b in f["boxes"])
+         for f in pk.frames]
+    return int(np.argmax(n))
+
+
+def demo(a):
+    """Nạp các model.pt có sẵn, chạy trên một frame, vẽ ảnh nhìn từ trên xuống cạnh nhau và in vật nào bắt được."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    dev = torch.device(a.device if a.device else ("cuda" if torch.cuda.is_available() else "cpu"))
+    pk = Pack(a.pack / a.set)
+    i = pk.by_id[a.frame] if a.frame else pick_frame(pk)
+    one = Pack.__new__(Pack)
+    one.__dict__.update(pk.__dict__, frames=[pk.frames[i]])
+    p, gt = pk.get(i)
+    gt = [b for b in gt.tolist() if b[8] >= 1 and math.hypot(b[0], b[1]) < a.range]
+    show = [b for b in gt if pk.classes[int(b[7])] in ("child", "cattle")]  # vật cần chứng minh: trẻ em, trâu bò
+    fig, axes = plt.subplots(1, len(a.models), figsize=(8 * len(a.models), 8.5), squeeze=False)
+    print(f"frame {pk.frames[i]['id']} ({pk.frames[i]['scene']}), tập {a.set}")
+    for ax, mp in zip(axes[0], a.models):
+        net = Net(len(pk.classes)).to(dev)
+        net.load_state_dict(torch.load(mp, map_location=dev))
+        dets = [d for d in detect(net, one, dev)[0] if d[8] >= a.score and math.hypot(d[0], d[1]) < a.range]
+        name = f"{mp.parent.name}/{mp.name}"
+        hit = 0
+        for b in show:
+            near = [d for d in dets if math.hypot(d[0] - b[0], d[1] - b[1]) <= 1.0]
+            best = max(near, key=lambda d: d[8], default=None)
+            ok = best is not None and best[7] == b[7]
+            hit += ok
+            got = "không thấy" if best is None else f"{pk.classes[int(best[7])]} {best[8]:.2f}"
+            print(f"  {name:20} {pk.classes[int(b[7])]:7} ({b[0]:6.1f},{b[1]:6.1f}) {int(b[8]):4} điểm -> {got}"
+                  f"{'  ĐÚNG' if ok else ''}")
+        m = (np.abs(p[:, 0]) < a.range) & (np.abs(p[:, 1]) < a.range)
+        # trục: x của xe hướng lên trên
+        ax.scatter(-p[m, 1], p[m, 0], s=0.2, c="0.55", linewidths=0)
+        for b in gt:
+            xy = corners(b[0], b[1], b[3], b[4], b[6])
+            ax.plot([-q[1] for q in xy], [q[0] for q in xy], "--", lw=1.2, color=COLOR[pk.classes[int(b[7])]])
+        for b in show:  # vòng tròn để vật nhỏ nhìn thấy được ở tỉ lệ 60 m
+            ax.add_patch(plt.Circle((-b[1], b[0]), 1.8, fill=False, ls=":", lw=1.5, color=COLOR[pk.classes[int(b[7])]]))
+        for d in dets:
+            xy = corners(d[0], d[1], d[3], d[4], d[6])
+            col = COLOR[pk.classes[int(d[7])]]
+            ax.plot([-q[1] for q in xy], [q[0] for q in xy], "-", lw=2, color=col)
+            if pk.classes[int(d[7])] in ("child", "cattle"):
+                ax.text(-d[1] + 0.8, d[0], f"{pk.classes[int(d[7])]} {d[8]:.2f}", fontsize=8, color=col)
+        ax.plot(0, 0, "k^", ms=8)
+        ax.set_xlim(-a.range, a.range)
+        ax.set_ylim(-a.range, a.range)
+        ax.set_aspect("equal")
+        ax.set_title(f"{name}: bắt đúng {hit}/{len(show)} trẻ em + trâu bò (điểm ≥ {a.score})")
+    handles = [plt.Line2D([], [], color=c, lw=2, label=k) for k, c in COLOR.items()]
+    handles += [plt.Line2D([], [], color="k", ls="--", label="nhãn thật / vật chèn"),
+                plt.Line2D([], [], color="k", lw=2, label="model phát hiện")]
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False)
+    fig.suptitle(f"{a.set} · frame {pk.frames[i]['id'][:12]} · {pk.frames[i]['scene']}")
+    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
+    fig.savefig(a.out, dpi=110)
+    print("ảnh:", a.out)
+
+
 # ---------------------------------------------------------------- báo cáo
 def report(a):
     runs = [json.load(open(p)) for p in sorted(a.runs.glob("*/res.json"))]
@@ -358,5 +438,14 @@ if __name__ == "__main__":
     c.add_argument("--pack", type=Path, required=True)
     r = sub.add_parser("report")
     r.add_argument("runs", type=Path)
+    d = sub.add_parser("demo")
+    d.add_argument("--pack", type=Path, required=True)
+    d.add_argument("--models", type=Path, nargs="+", required=True, help="vd runs/A_s1/model.pt runs/C_s1/model.pt")
+    d.add_argument("--set", default="test_syn", choices=["test_syn", "test_real", "child_real"])
+    d.add_argument("--frame", help="id frame; bỏ trống: frame đầu tiên có 3 vật chèn rõ (chọn theo nhãn)")
+    d.add_argument("--score", type=float, default=SCORE)
+    d.add_argument("--range", type=float, default=30.0, help="nửa cạnh vùng vẽ (m)")
+    d.add_argument("--device")
+    d.add_argument("--out", type=Path, default=Path("demo.png"))
     a = ap.parse_args()
-    {"train": train, "check": check, "report": report}[a.cmd](a)
+    {"train": train, "check": check, "report": report, "demo": demo}[a.cmd](a)
