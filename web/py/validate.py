@@ -139,14 +139,18 @@ def road_probe(ds) -> tuple[int, int]:
     return ok, n
 
 
-def summarize(rows, scenes) -> dict:
-    n = len(scenes)
+def summarize(rows, scenes, allow_empty: bool = False) -> dict:
+    """allow_empty (lô từ bản mô tả cảnh): frame không có vật chèn (lô chỉ thời tiết, vật chưa vào tầm) đếm riêng ở
+    "empty", không nằm trong mẫu số của tỉ lệ hợp lệ. Mặc định thì frame rỗng vẫn tính là không hợp lệ như trước."""
+    empty = sum(not s["inserted"] for s in scenes.values()) if allow_empty else 0
+    n = len(scenes) - empty
     k_off = sum(s["valid_official"] for s in scenes.values())
     k_ext = sum(s["valid_extended"] for s in scenes.values())
     codes = Counter(c for r in rows for c in r["codes"].split())
+    txt = lambda k: rate(k, n) if n or not allow_empty else "không có vật chèn (lô chỉ thời tiết)"
     return {"scenes": n, "objects": len(rows), "valid_official": k_off, "valid_extended": k_ext,
-            "valid_official_txt": rate(k_off, n), "valid_extended_txt": rate(k_ext, n),
-            "codes": dict(sorted(codes.items()))}
+            "valid_official_txt": txt(k_off), "valid_extended_txt": txt(k_ext),
+            "codes": dict(sorted(codes.items())), **({"empty": empty} if allow_empty else {})}
 
 
 # ---------------------------------------------------------------- bẫy QC

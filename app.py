@@ -39,6 +39,7 @@ import core
 import insert
 import maps
 import mesh
+import scenespec
 import tools
 import validate
 import weather
@@ -219,11 +220,9 @@ def make_trajectory(body: dict) -> dict:
     base = picks_arg(name, [{"x": a[0], "y": a[1], "label": label, "free": body.get("free"), "pose": body.get("pose")}])[0]
     base["track"] = int(time.time() * 1000) % 10 ** 9
     if label and label not in mesh.names():  # cùng một vật thì hộp phải như nhau ở mọi frame: lấy kích thước của vật nguồn gần nhất về khoảng cách
-        r = math.hypot(*a)
-        same = [d["box"] for d in get_bank(name)[0] if d["box"]["label"] == label]
-        if same:
-            q = min(same, key=lambda q: abs(math.hypot(q["x"], q["y"]) - r))
-            base["size"] = [round(q[k], 3) for k in ("length", "width", "height")]
+        size = scenespec.donor_size(get_bank(name)[0], label, math.hypot(*a))
+        if size:
+            base["size"] = size
     keep = {k: {**base, **p} for k, p in pts.items() if max(abs(p["x"]), abs(p["y"])) <= VIEW_M}
     ts = [ds["frames"][k].get("ts") for k in pts]
     secs = ts[-1] - ts[0] if len(ts) > 1 and all(v is not None for v in ts) else None

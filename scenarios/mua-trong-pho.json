@@ -1,0 +1,25 @@
+{
+ "name": "Mưa to trong phố",
+ "prompt": "Tạo bộ dataset cảnh mưa trong thành phố",
+ "frames": {
+  "where": {
+   "desc_any": [
+    "intersection",
+    "peds",
+    "bus",
+    "parked",
+    "crosswalk"
+   ]
+  },
+  "scenes": 40,
+  "length": 1
+ },
+ "objects": [],
+ "weather": {
+  "model": "rain",
+  "rate": 25,
+  "wet": 1.0,
+  "spray": 0.5
+ },
+ "seed": 42
+}

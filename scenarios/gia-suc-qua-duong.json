@@ -1,0 +1,46 @@
+{
+ "name": "Gia súc qua đường",
+ "prompt": "Tạo cho tôi 1 bộ dataset với cảnh trâu bò đi qua đường",
+ "frames": {
+  "where": {
+   "desc_any": [
+    "intersection",
+    "turn",
+    "crosswalk"
+   ]
+  },
+  "scenes": 12,
+  "length": 8
+ },
+ "objects": [
+  {
+   "label": "buffalo",
+   "count": [
+    2,
+    4
+   ],
+   "where": {
+    "zone": "crossing",
+    "range": [
+     8,
+     30
+    ]
+   },
+   "heading": "across",
+   "group": {
+    "spacing": [
+     1.5,
+     3.0
+    ]
+   },
+   "motion": {
+    "type": "cross",
+    "speed": 1.0
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

@@ -98,6 +98,42 @@ Khi đặt tay, nếu kho không có vật nguồn ở khoảng cách tương t�
 
 Đã thử (nuScenes mini, scene-0757, 6 frame liên tiếp, xe đứng yên): người chạy ngang đường 12 m và bò đi ngang 10 m, mưa 80 mm/giờ có bụi nước. Cả 12 vật đặt được, 6/6 scene hợp lệ, hộp của mỗi quỹ đạo giống nhau ở cả 6 frame; đẩy sang CVAT ra 2 track, frame đúng thứ tự thời gian.
 
+### Bản mô tả cảnh (`scenespec.py`)
+
+Thay vì đặt tay từng frame, viết một file JSON nói cảnh cần gì: chọn frame nào, vật gì, bao nhiêu, ở vùng nào so với xe, đứng yên hay di chuyển, thời tiết gì. `scenespec.py` chọn frame, tìm chỗ đặt được trong vùng đó và sinh ra đúng danh sách vị trí đặt tay của lô. Mọi vật vẫn qua `insert.fit` và checker; bản mô tả không có cách nào bỏ qua hai phép kiểm đó. Đây là phần AI sẽ viết khi tool chạy qua MCP (kế hoạch ở `docs/superpowers/`).
+
+```sh
+python3 scenespec.py                                                                                   # tự kiểm
+python3 -I scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --preview 3   # thử 3 cảnh
+python3 -I scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --run out/spec_gia_suc
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `frames.where` | Lọc frame: `desc_any`, `desc_all`, `location` (khớp chuỗi con, không phân biệt hoa thường), `max_objects`, `has_labels`, `min_road_m2` |
+| `frames.scenes`, `frames.length` | Số cảnh xin, số frame liên tiếp mỗi cảnh. Mỗi frame gốc chỉ dùng một lần; thiếu thì làm ít hơn và báo hụt |
+| `objects[].label`, `count` | Lớp trong kho hoặc tên mô hình 3D; một số hoặc `[nhỏ, lớn]` mỗi cảnh. Cảnh không đạt số nhỏ thì bị bỏ |
+| `objects[].where` | `zone`: `ego_lane`, `oncoming_lane`, `road`, `roadside`, `crossing`, `anywhere` (bỏ luật vị trí). `range`: khoảng cách tới xe. `side`: `left`, `right`, `any` |
+| `objects[].heading` | `along`, `against`, `across`, `random`, hoặc góc radian |
+| `objects[].group.spacing` | Đặt cả nhóm: mỗi thành viên cách thành viên gần nhất trong khoảng này |
+| `objects[].motion` | `static`, `cross`, `along` kèm `speed` (m/giây): đi thẳng đều theo hướng đầu qua các frame của cảnh |
+| `weather` | Đúng tham số của màn Tạo lô. `objects` để trống thì lô chỉ áp thời tiết |
+
+Đã chạy trên `nusc_plus.json` (ngày 2026-12-04):
+
+| Bản mô tả | Xin | Được | Vật | Hợp lệ theo checker | Thời gian |
+|---|---|---|---|---|---|
+| `scenarios/gia-suc-qua-duong.json`: 2 đến 4 con trâu đi thành nhóm băng ngang đường, 1 m/giây, cảnh 8 frame | 12 cảnh | 12 cảnh, 96 frame, 27 con | 214 trên 216 lượt đặt | 96/96 frame | 51 giây |
+| `scenarios/mua-trong-pho.json`: mưa 25 mm/giờ có bụi nước, không chèn vật | 40 frame | 40 frame | 0 | không áp dụng | chưa đo |
+
+Giới hạn:
+
+- Không có bản đồ (VF) thì làn xe là dải thẳng 3,5 m trước xe và vùng lái được là ước lượng hình học; báo cáo ghi rõ điều này.
+- Bộ không có vị trí xe theo frame (VF) chỉ làm được cảnh một frame; `frames.length > 1` hoặc `motion` bị từ chối kèm lý do.
+- Một vật đi qua nhiều frame bị bỏ nếu có frame trượt vì lý do khác che khuất. Ở bản mẫu gia súc, 15 trên 27 đoạn ứng viên đã thử bị bỏ vì vậy (vật khác đi cắt qua đường của con trâu, hoặc mép đường).
+- Xe ngược chiều (`heading: against` trên làn có bản đồ) hiện bị luật chiều làn loại; chỉ đặt được ở `zone: anywhere`.
+- Hướng trục tiến của bộ VF (`-y`) nhận theo tên bộ dữ liệu; bộ khác ghi trường `forward` vào `dataset.json`.
+
 ### Nguồn dữ liệu có thể mở rộng (tra cứu ngày 2026-12-02, chưa tải bộ nào)
 
 Không bộ LiDAR lái xe công khai nào đã kiểm tra có lớp riêng cho bò hay trâu; gần nhất là lớp `animal` chung, không công bố số lượng theo loài. Vì vậy trâu bò đi theo hướng mô hình 3D.
@@ -140,6 +176,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 |---|---|---|
 | `adapters.py` | Đưa dữ liệu VF hoặc nuScenes về `dataset.json` | `python3 adapters.py vf ...` / `nusc ...` |
 | **`insert.py`** | **Tool chính**: chèn vật, hai chế độ `b0` và `p1`, ghi `manifest.jsonl` có provenance | `python3 insert.py --ds data/vf.json --out out/p1 --mode p1 --k 3` |
+| `scenespec.py` | Bản mô tả cảnh -> vị trí đặt tay: chọn frame, đặt theo vùng, theo nhóm, theo quỹ đạo | `python3 scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --preview 3` |
 | `validate.py check` | Checker "scene hợp lệ" với mã E (chặn) và W (cảnh báo) | `python3 validate.py check --ds out/p1/dataset.json` |
 | `validate.py real` | Tỉ lệ cờ trên nhãn thật, tức mức báo nhầm nền của checker | `python3 validate.py real --ds data/vf.json` |
 | `validate.py traps` | Sinh scene bẫy có lỗi chèn sẵn + đáp án `MANIFEST.csv` | `python3 validate.py traps --ds out/p1/dataset.json --out out/traps` |
