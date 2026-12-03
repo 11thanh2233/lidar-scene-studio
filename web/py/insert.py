@@ -106,7 +106,8 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, co
     if keep_o.sum() < (MIN_PTS if free else max(MIN_PTS, KEEP_FRAC * len(p))):
         why["occluded"] += 1
         return None
-    return rest[keep_s], p[keep_o], b, {**info, "dz": round(float(dz), 3), **({"free": True} if free else {}), **({"contra": True} if contra else {})}
+    seen = round(float(keep_o.mean()), 3)   # phần điểm của vật còn thấy sau khi bị vật khác che
+    return rest[keep_s], p[keep_o], b, {**info, "dz": round(float(dz), 3), "seen": seen, **({"free": True} if free else {}), **({"contra": True} if contra else {})}
 
 
 def tip(p, b, pose):

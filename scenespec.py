@@ -43,7 +43,7 @@ MAX_PICKS = 12    # số vật tối đa mỗi frame, như app.py
 MAX_FRAMES = 500  # số frame tối đa của một lô đặt tay
 TRIES = 8         # số ô thử cho mỗi vật
 LANE_HALF = 1.75  # nửa bề rộng một làn (m)
-MAX_FAILS = 20    # bỏ cuộc sau chừng này cảnh liên tiếp không đặt được: bản mô tả có lẽ đòi điều dữ liệu không có
+MAX_FAILS = 20    # bỏ cuộc sau chừng này × (1 + số cảnh đã đạt) cảnh liên tiếp không đặt được: bản mô tả có lẽ đòi điều dữ liệu không có
 EGO_GAP = 5.0     # đoạn nhiều frame: vật phải cách xe mang cảm biến ít nhất chừng này ở mọi frame (m)
 
 REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool finds coordinates and enforces physics.
@@ -60,7 +60,10 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
   "objects": [ {
     "label": a class of the dataset or a 3D model name,
     "count": int | [min, max]   (per scene; a scene that cannot reach min is dropped and reported),
-    "where": {"zone": ZONE, "range": [min_m, max_m] from the ego vehicle, "side": "left" | "right" | "any"},
+    "where": {"zone": ZONE, "range": [min_m, max_m] from the ego vehicle, "side": "left" | "right" | "any",
+              "hidden_by": {"label": [label], "visible": [lo, hi]}   (optional: stand in the sensor shadow of a real,
+              non-moving object of these classes, so only a fraction lo..hi of the object's points stays visible;
+              default [0.25, 0.7]; 0.25 is the floor of the occlusion check)},
     "heading": "along" | "against" (wrong-way on purpose: the lane-direction rule is lifted for it) | "across" | "random" | radians,
     "pose": "side" | "roof"   (overturned object),
     "group": {"spacing": [min_m, max_m]}   (members stay this far from their nearest neighbour, never overlapping),
@@ -77,7 +80,8 @@ the road edge; vehicles stay on the road, pedestrians may stand on the sidewalk)
 desc_* and location match case-insensitive substrings of the frame's scene description and location.
 Every object still passes the insertion checks (ground, drivable area, overlap, lane direction, occlusion). Rejected
 objects come back with a reason: dz, off_road, overlap, wrong_way, occupied, occluded, no_donor, no_yaw, no_cell
-(no free cell in that zone and range), path_off_road (a moving object would leave the road), ego_path (the ego vehicle would drive through the object), or a checker code E1..E5. Change the spec and preview again."""
+(no free cell in that zone and range), no_cover (no hidden_by occluder in range), too_visible
+(nothing hides enough of it there), path_off_road (a moving object would leave the road), ego_path (the ego vehicle would drive through the object), or a checker code E1..E5. Change the spec and preview again."""
 
 
 # ---------------------------------------------------------------- kiểm bản mô tả
@@ -144,7 +148,15 @@ def validate_spec(spec, ds) -> list[str]:
             err.append(f"{at}.label: '{o.get('label')}' không có trong bộ dữ liệu hay mô hình 3D. Có: {', '.join(sorted(have))}.")
         if not _span(o.get("count", 1), 1, MAX_PICKS):
             err.append(f"{at}.count: số nguyên hoặc [nhỏ, lớn], từ 1 tới {MAX_PICKS}.")
-        wh = obj(o.get("where", {}), ("zone", "range", "side"), f"{at}.where")
+        wh = obj(o.get("where", {}), ("zone", "range", "side", "hidden_by"), f"{at}.where")
+        if "hidden_by" in wh:
+            hb = obj(wh["hidden_by"], ("label", "visible"), f"{at}.where.hidden_by")
+            lab = [hb.get("label")] if isinstance(hb.get("label"), str) else hb.get("label")
+            real = labels_of(ds) - set(mesh.names())
+            if not (isinstance(lab, list) and lab and all(isinstance(x, str) and x in real for x in lab)):
+                err.append(f"{at}.where.hidden_by.label: lớp vật thật của bộ dữ liệu (chuỗi hoặc danh sách). Có: {', '.join(sorted(real))}.")
+            if "visible" in hb and not (_span(hb["visible"], 0, 1) and hb["visible"][0] < hb["visible"][1]):
+                err.append(f"{at}.where.hidden_by.visible: [nhỏ, lớn], tỉ lệ điểm còn thấy, 0 ≤ nhỏ < lớn ≤ 1.")
         if wh.get("zone", "road") not in ZONES:
             err.append(f"{at}.where.zone: một trong {', '.join(ZONES)}.")
         if "range" in wh and not (_span(wh["range"], 0, VIEW_M) and wh["range"][0] < wh["range"][1]):
@@ -288,6 +300,27 @@ def cells(zone, g, fwd, rng_m=(6.0, 40.0), side="any", drive="right", rng=None) 
     return np.column_stack([X[ok], Y[ok]])
 
 
+def shadow(xy, boxes, labels, gap=(0.2, 3.0), edge=0.6) -> np.ndarray:
+    """Các ô trong bóng (nhìn từ cảm biến) của một vật thật đứng yên thuộc `labels`: góc phương vị nằm trong góc mà vật
+    che, nới thêm `edge` mét mỗi bên (ở giữa bóng thì vật nhỏ bị che kín, ở mép thì lộ một phần), khoảng cách quá mặt
+    xa của vật từ gap[0] tới gap[1] mét. Bộ không có trường moving thì nhận mọi hộp."""
+    keep = np.zeros(len(xy), bool)
+    az, r = np.arctan2(xy[:, 1], xy[:, 0]), np.hypot(xy[:, 0], xy[:, 1])
+    for b in boxes:
+        if b["label"] not in labels or b.get("moving", False):
+            continue
+        c, s_ = math.cos(b["yaw"]), math.sin(b["yaw"])
+        cx = [b["x"] + u * b["length"] / 2 * c - v * b["width"] / 2 * s_ for u, v in ((1, 1), (1, -1), (-1, 1), (-1, -1))]
+        cy = [b["y"] + u * b["length"] / 2 * s_ + v * b["width"] / 2 * c for u, v in ((1, 1), (1, -1), (-1, 1), (-1, -1))]
+        a0 = math.atan2(b["y"], b["x"])
+        rel = [insert.signed(math.atan2(y, x) - a0) for x, y in zip(cx, cy)]
+        far = max(math.hypot(x, y) for x, y in zip(cx, cy))
+        d = np.array([insert.signed(a - a0) for a in az])
+        m = edge / np.maximum(r, 1.0)
+        keep |= (d >= min(rel) - m) & (d <= max(rel) + m) & (r >= far + gap[0]) & (r <= far + gap[1])
+    return xy[keep]
+
+
 def heading(kind, g, x, y, fwd, zone="road"):
     """Hướng đầu của vật (radian, hệ cảm biến), hoặc None = hướng nào cũng được."""
     if isinstance(kind, (int, float)):
@@ -346,18 +379,20 @@ def _memo_ground(ctx):
         insert.ground = old
 
 
-def audit(ctx, fid, picks) -> list[tuple[bool, dict]]:
-    """Đặt cả danh sách vào frame rồi chấm từng vật bằng checker của validate.py. Trả [(đạt, lý do)] theo thứ tự picks."""
+def audit(ctx, fid, picks) -> list[tuple[bool, dict, float]]:
+    """Đặt cả danh sách vào frame rồi chấm từng vật bằng checker của validate.py. Trả [(đạt, lý do, phần điểm còn thấy)]
+    theo thứ tự picks."""
     log = []
     scene, boxes, _ = insert.insert_one(ctx.ds, fid, ctx.bank, ctx.freq, "p1", 0, ctx.seed, picks=picks, log=log)
-    out = [(bool(l["placed"]), dict(l["why"])) for l in log]
+    seen = {b["pick"]: b.get("seen", 1.0) for b in boxes if b.get("synthetic")}
+    out = [(bool(l["placed"]), dict(l["why"]), seen.get(i, 0.0)) for i, l in enumerate(log)]
     g, obst = ctx.look(ctx.ds["frames"][fid])
     for i, b in enumerate(boxes):
         if b.get("synthetic"):
             codes, _ = validate.check_box(b, [o for j, o in enumerate(boxes) if j != i], g, obst, scene, {})
             bad = [c for c in codes if c.startswith("E")]
             if bad:
-                out[b["pick"]] = (False, dict.fromkeys(bad, 1))
+                out[b["pick"]] = (False, dict.fromkeys(bad, 1), out[b["pick"]][2])
     return out
 
 
@@ -380,7 +415,15 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
     if not len(xy):
         why["no_cell"] += 1
         return None
-    for x, y in xy[rng.permutation(len(xy))[:TRIES]]:
+    hb = wh.get("hidden_by")
+    if hb:   # chỉ lấy ô trong bóng của vật che; vật che phải là vật thật của frame gốc
+        lab = {hb["label"]} if isinstance(hb["label"], str) else set(hb["label"])
+        xy = shadow(xy, ctx.ds["frames"][fid]["boxes"], lab)
+        if not len(xy):
+            why["no_cover"] += 1
+            return None
+        vis = hb.get("visible", (0.25, 0.7))
+    for x, y in xy[rng.permutation(len(xy))[:TRIES * (5 if hb else 1)]]:   # ô trong bóng: phần lớn bị loại ngay ở phép kiểm đường đi (rẻ), nên thử nhiều hơn
         x, y = round(float(x + rng.uniform(-0.4, 0.4)), 2), round(float(y + rng.uniform(-0.4, 0.4)), 2)
         t = {"x": x, "y": y, "label": o["label"],
              "yaw": heading(o.get("heading", default_heading(o)), g, x, y, ctx.fwd, zone) if yaw is ... else yaw}
@@ -402,7 +445,9 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             if np.hypot(*(at - ego).T).min() < EGO_GAP:
                 why["ego_path"] += 1
                 continue
-        ok, w = audit(ctx, fid, [*existing, t])[-1]
+        ok, w, seen = audit(ctx, fid, [*existing, t])[-1]
+        if ok and hb and not vis[0] <= seen <= vis[1]:
+            ok, w = False, {"too_visible" if seen > vis[1] else "occluded": 1}
         if ok:
             return t
         why.update(w)
@@ -513,7 +558,7 @@ def place_scene(ctx, seq, rng, why):
     hits, bad = [0] * len(tracks), [Counter() for _ in tracks]
     for fid in seq:
         idx = [i for i, (_, tr) in enumerate(tracks) if fid in tr and seen(tr[fid])]
-        for i, (ok, w) in zip(idx, audit(ctx, fid, [tracks[i][1][fid] for i in idx])):
+        for i, (ok, w, _) in zip(idx, audit(ctx, fid, [tracks[i][1][fid] for i in idx])):
             hits[i] += ok
             bad[i].update({} if ok else w)
     keep = [i for i in range(len(tracks)) if 2 * hits[i] >= len(seq) and set(bad[i]) <= {"occluded"}]
@@ -556,7 +601,7 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
             if got is None:
                 dropped.append({"frame": seq[0], "why": reason})
                 fails += 1
-                if fails >= MAX_FAILS:
+                if fails >= MAX_FAILS * (1 + scenes):   # bản mô tả hiếm (tỉ lệ đặt được thấp) nhưng đã có cảnh đạt thì cho thử lâu hơn
                     break
                 continue
             manual.update(got)
@@ -573,7 +618,7 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
     if scenes < want:
         notes.append(f"Xin {want} cảnh, được {scenes}: có {len(cand)} đoạn khớp điều kiện chọn frame"
                      + (f", {small} đoạn thiếu diện tích đường" if small else "") + f", {len(dropped)} đoạn không đặt đủ vật"
-                     + (f"; dừng sau {MAX_FAILS} đoạn hỏng liên tiếp" if fails >= MAX_FAILS else "") + ".")
+                     + (f"; dừng sau {fails} đoạn hỏng liên tiếp" if fails >= MAX_FAILS * (1 + scenes) else "") + ".")
     report = {"scenes_requested": want, "scenes": scenes, "short": want - scenes, "frames": len(manual),
               "candidates": len(cand), "objects_placed": dict(placed), "tracks": tracks,
               "per_scene": {k: round(v / max(1, scenes), 2) for k, v in things.items()},
@@ -663,7 +708,7 @@ def demo():
     for fid, picks in res["manual"].items():
         P = np.array([[p["x"], p["y"]] for p in picks])
         D = np.hypot(*(P[:, None] - P[None]).transpose(2, 0, 1)) + np.eye(4) * 99
-        assert (D.min(1) >= 1.5).all() and (D.min(1) <= 3.0).all() and all(ok for ok, _ in audit(ctx, fid, picks))
+        assert (D.min(1) >= 1.5).all() and (D.min(1) <= 3.0).all() and all(ok for ok, _, _ in audit(ctx, fid, picks))
         assert all(set(p) <= {"x", "y", "label", "yaw", "free", "pose", "size", "track", "contra"} and math.isfinite(p["x"] + p["y"]) for p in picks)
     # làn trước xe bị vật cản lấp kín: không còn ô nào, cảnh bị bỏ kèm lý do, báo hụt
     res = compile_spec({"frames": {"scenes": 1}, "objects": [dict(cow, where={"zone": "ego_lane", "range": [6, 40]})]}, blocked, [])
@@ -683,6 +728,27 @@ def demo():
     W, _ = world({"frames": {"scenes": 1, "length": 4}, "objects": [dict(cow, motion={"type": "cross", "speed": 1.0})]})
     step = np.diff(W, axis=0)
     assert np.allclose(np.hypot(*step.T), 0.5, atol=0.02) and np.abs(step[:, 1]).max() < 0.02
+
+    # 4.1 khuất sau vật đỗ: một xe đỗ ở (4; 12); con bò phải đứng trong bóng của nó và chỉ lộ 25–70% số điểm
+    car = {"x": 4.0, "y": 12.0, "z": -1.0, "length": 4.5, "width": 1.9, "height": 1.6, "yaw": math.pi / 2, "label": "car", "moving": False}
+    body = np.column_stack([rng.uniform(3.05, 4.95, 5000), rng.uniform(9.75, 14.25, 5000), rng.uniform(-1.8, -0.2, 5000), np.ones(5000)])
+    scenes["park"] = np.vstack([flat, body]).astype(np.float32)
+    park = mk("park")
+    for f in park["frames"].values():
+        f["boxes"] = [dict(car)]
+    hide = {"seed": 1, "frames": {"scenes": 2}, "objects": [dict(cow, where={"zone": "road", "range": [6, 30], "hidden_by": {"label": "car"}})]}
+    assert validate_spec(hide, park) == [] and len(validate_spec({"objects": [dict(cow, where={"hidden_by": {"label": "cow"}})]}, park)) == 1
+    res, pctx = compile_spec(hide, park, []), Ctx(hide, park, [])
+    assert res["report"]["scenes"] == 2, res["report"]
+    a0 = math.atan2(12, 4)
+    for fid, picks in res["manual"].items():
+        (ok, _, seen), = audit(pctx, fid, picks)
+        p = picks[0]
+        assert ok and 0.25 <= seen <= 0.7, seen
+        assert abs(insert.signed(math.atan2(p["y"], p["x"]) - a0)) < 0.25 and math.hypot(p["x"], p["y"]) > math.hypot(4.95, 14.25)
+    # vật che nằm ngoài khoảng cách yêu cầu: không còn ô nào trong bóng, lý do no_cover
+    res = compile_spec({**hide, "objects": [dict(cow, where={"zone": "road", "range": [25, 40], "hidden_by": {"label": "car"}})]}, park, [])
+    assert res["report"]["scenes"] == 0 and res["report"]["rejects"]["no_cover"]
     print("scenespec.py: ok")
 
 

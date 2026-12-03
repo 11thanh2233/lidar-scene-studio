@@ -382,6 +382,45 @@ def picks_arg(name: str, v) -> list[dict]:
     return out
 
 
+def add_mesh(body: dict) -> dict:
+    """Nhập một mô hình 3D .obj (mét, trục x = hướng đầu, trục z = lên trên) thành lớp chèn được bằng Đặt tay và bản mô tả."""
+    name = re.sub(r"[^a-z0-9_-]", "", str(body.get("name", "")).lower().replace(" ", "_"))[:32]
+    if not name:
+        raise ValueError("Tên mô hình chỉ gồm chữ thường không dấu, số, gạch dưới, gạch nối.")
+    taken = {c for n in dataset_names() for c, _ in ds_summary(n)["classes"]}
+    if name in {t.lower() for t in taken}:   # trùng tên lớp thật thì mọi lần chèn lớp đó sẽ thành mô hình 3D
+        raise ValueError(f"'{name}' trùng một lớp có thật trong dữ liệu. Đặt tên khác.")
+    text = mesh.clean_obj(str(body.get("obj", "")))
+    mesh.DIR.mkdir(exist_ok=True)
+    (mesh.DIR / f"{name}.obj").write_text(text)
+    mesh.get.cache_clear()
+    V, _ = mesh.get(name)
+    return {"name": name, "size": [round(float(v), 2) for v in np.ptp(V, axis=0)], "meshes": mesh.names()}
+
+
+def place_zone(body: dict) -> dict:
+    """Đặt theo vùng: dùng bộ đặt vật của bản mô tả cảnh cho đúng frame đang xem; trả các vị trí đặt tay để người dùng sửa tiếp."""
+    name, fid = body.get("dataset", ""), body.get("scene", "")
+    ds = get_ds(name)
+    if fid not in ds["frames"]:
+        raise KeyError("scene")
+    o = body.get("object")
+    spec = {"frames": {"scenes": 1}, "objects": [o], "seed": int(num(body, "seed", 42, 0, 10 ** 6))}
+    errors = scenespec.validate_spec(spec, ds)
+    if errors:
+        raise ValueError(" ".join(errors))
+    spec = scenespec.normalize(spec, ds)
+    o = spec["objects"][0]
+    if o.get("motion", {}).get("type", "static") != "static":
+        raise ValueError("Đặt theo vùng chỉ đặt vật đứng yên trên frame đang xem; vật di chuyển thì dùng Quỹ đạo.")
+    existing = picks_arg(name, body.get("existing") or [])
+    ctx, why = scenespec.Ctx(spec, ds, spec_bank(name, spec)), Counter()
+    with scenespec._memo_ground(ctx):
+        got = scenespec.place_all(ctx, fid, o, existing, np.random.default_rng(spec["seed"]), why,
+                                  scenespec.drive_side(spec, ds["frames"][fid]))
+    return {"picks": got, "rejects": dict(why)}
+
+
 def make_trajectory(body: dict) -> dict:
     """Quỹ đạo thẳng đều qua n frame liên tiếp: trả các điểm đặt tay cho từng frame, chung một mã quỹ đạo và một kích thước hộp."""
     name, fid, label = body.get("dataset", ""), body.get("scene", ""), str(body.get("label") or "")
@@ -889,7 +928,10 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST":
                 if self.headers.get("Content-Type") != "application/json":  # form của trang khác không gửi được kiểu này
                     return self.send(415, {"error": "cần application/json"})
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+                size = int(self.headers.get("Content-Length", 0) or 0)
+                if size > 8 * 1024 * 1024:   # lớn nhất là file .obj 5 MB gói trong JSON
+                    return self.send(413, {"error": "yêu cầu quá 8 MB"})
+                body = json.loads(self.rfile.read(size) or b"{}")
             a = parts[1:]
             if method == "GET" and a == ["datasets"]:
                 return self.send(200, [ds_summary(n) for n in dataset_names()])
@@ -923,6 +965,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, bank_item(q.get("dataset", [""])[0], q.get("id", [""])[0]))
             if method == "POST" and a == ["bank", "exclude"]:
                 return self.send(200, bank_exclude(body))
+            if method == "POST" and a == ["meshes"]:
+                return self.send(200, add_mesh(body))
+            if method == "POST" and a == ["place"]:
+                with COMPUTE:
+                    return self.send(200, place_zone(body))
             if method == "POST" and a == ["trajectory"]:
                 with COMPUTE:
                     return self.send(200, make_trajectory(body))

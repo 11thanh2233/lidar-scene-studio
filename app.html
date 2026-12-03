@@ -257,7 +257,9 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
       <div id="p-f-wet" hidden><label class="top-l" for="p-wet">Độ ướt mặt đường: <output id="p-o-wet"></output></label><input type="range" id="p-wet" name="wet" min="0" max="1" step="0.1" value="1"></div>
     <div id="p-f-p" hidden><label class="top-l" for="p-p">Tỉ lệ điểm bị bỏ: <output id="p-o-p"></output></label><input type="range" id="p-p" name="p" min="0.1" max="0.8" step="0.1" value="0.3"></div>
     <div><label class="top-l" for="p-seed">Hạt giống ngẫu nhiên</label><input type="number" id="p-seed" name="seed" min="0" max="999999" value="42" inputmode="numeric"></div>
-    <div class="row"><button type="button" id="p-reroll">Thử vị trí khác</button><button type="button" id="p-bank">Kho mẫu vật</button></div></div></form>
+    <div class="row"><button type="button" id="p-reroll">Thử vị trí khác</button><button type="button" id="p-bank">Kho mẫu vật</button></div>
+    <div><label class="top-l" for="p-obj">Nhập mô hình 3D (.obj; đơn vị mét, trục x là hướng đầu, trục z hướng lên)</label><input type="file" id="p-obj" accept=".obj">
+      <p class="muted" id="p-obj-msg" role="status" style="margin: .3rem 0 0;"></p></div></div></form>
   <p id="p-status" role="status" class="muted"></p>
   <form class="card" id="f-view" aria-labelledby="t-view">
     <div class="grid">
@@ -293,6 +295,20 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
       <div style="inline-size: 8rem;"><label class="top-l" for="pk-y">y (m)</label><input type="number" id="pk-y" name="y" min="-60" max="60" step="0.1" required></div>
       <div style="inline-size: 13rem;"><label class="top-l" for="pk-yaw">Hướng (°), bỏ trống = tự do</label><input type="number" id="pk-yaw" name="yaw" min="0" max="359" step="1" inputmode="numeric"></div>
       <button type="submit">Thêm vị trí</button>
+    </form>
+    <form class="row" id="f-zone" aria-labelledby="t-zone" style="align-items: end;">
+      <h3 id="t-zone" style="inline-size: 100%;">Đặt theo vùng</h3>
+      <p class="muted" style="inline-size: 100%;">Máy tự tìm chỗ hợp lệ cho lớp đang chọn ở ô "Lớp vật chèn" trong vùng bạn chọn (cùng bộ đặt vật của bản mô tả cảnh), rồi thêm thành các vị trí đặt tay bên dưới để bạn xoay hoặc bỏ từng vị trí.</p>
+      <div style="inline-size: 6rem;"><label class="top-l" for="z-count">Số lượng</label><input type="number" id="z-count" min="1" max="12" value="3" inputmode="numeric" required></div>
+      <div><label class="top-l" for="z-zone">Vùng</label><select id="z-zone" style="inline-size: auto;"><option value="crossing">Cắt ngang phía trước xe</option><option value="ego_lane">Làn của xe mình</option>
+        <option value="oncoming_lane">Làn ngược chiều</option><option value="roadside">Lề đường</option><option value="road">Bất kỳ chỗ nào trên đường</option></select></div>
+      <div><label class="top-l" for="z-heading">Hướng</label><select id="z-heading" style="inline-size: auto;"><option value="auto">Tự chọn theo lớp</option><option value="along">Dọc làn</option>
+        <option value="against">Ngược chiều làn</option><option value="across">Cắt ngang đường</option><option value="random">Ngẫu nhiên</option></select></div>
+      <div style="inline-size: 6rem;"><label class="top-l" for="z-near">Từ (m)</label><input type="number" id="z-near" min="0" max="59" value="6" inputmode="numeric" required></div>
+      <div style="inline-size: 6rem;"><label class="top-l" for="z-far">Đến (m)</label><input type="number" id="z-far" min="1" max="60" value="30" inputmode="numeric" required></div>
+      <div class="opt"><input type="checkbox" id="z-group"><label for="z-group">Đi thành nhóm (cách nhau 1,5–3 m)</label></div>
+      <button type="submit">Đặt theo vùng</button>
+      <p class="muted" id="z-msg" role="status" style="inline-size: 100%; margin: 0;"></p>
     </form>
     <fieldset><legend>Áp cho các vị trí và quỹ đạo thêm sau đây</legend><div class="opts" style="align-items: end;">
       <div class="opt"><input type="checkbox" id="pk-free"><label for="pk-free">Cảnh tai nạn: bỏ luật vị trí (được chồng lên vật khác, ra ngoài đường, ngược chiều, đè vật cản)</label></div>
@@ -1086,6 +1102,38 @@ $("p-save").addEventListener("click", async () => {
   Object.assign(body, { dataset: current, mode: "p1", manual: picks, name: `Đặt tay ${n} scene` });
   try { await api("runs", body); await loadRuns(); pollJob(); $("p-save-msg").replaceChildren(`Đang tạo lô từ ${n} scene đặt tay. `, el("a", { href: "#tao-lo", textContent: "Xem ở bước 2." })); }
   catch (err) { $("p-save-msg").textContent = "Không tạo được lô: " + err.message; }
+});
+$("f-zone").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const label = $("p-label").value, room = 12 - myPicks().length, near = Number($("z-near").value), far = Number($("z-far").value);
+  if (!label) { $("z-msg").textContent = "Chọn một lớp cụ thể ở ô \"Lớp vật chèn\"."; return; }
+  if (room < 1) { $("z-msg").textContent = "Scene này đã đủ 12 vị trí. Bỏ bớt rồi đặt lại."; return; }
+  if (!(near < far)) { $("z-msg").textContent = "Khoảng cách \"Từ\" phải nhỏ hơn \"Đến\"."; return; }
+  const o = { label, count: Math.min(room, Number($("z-count").value)), where: { zone: $("z-zone").value, range: [near, far] } };
+  if ($("z-heading").value !== "auto") o.heading = $("z-heading").value;
+  if ($("z-group").checked && o.count > 1) o.group = { spacing: [1.5, 3] };
+  if ($("pk-pose").value) o.pose = $("pk-pose").value;
+  $("z-msg").textContent = "Đang tìm chỗ…";
+  try {
+    const r = await api("place", { dataset: current, scene: $("p-scene").value, object: o, existing: myPicks(), seed: Number($("p-seed").value) });
+    const r1 = (v) => Math.round(v * 10) / 10;
+    if (r.picks.length) setPicks([...myPicks(), ...r.picks.map((p) => ({ ...p, x: r1(p.x), y: r1(p.y), yaw: p.yaw == null ? null : Math.round(p.yaw * 1000) / 1000 }))]);
+    const why = Object.entries(r.rejects).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => WHY[k] || k).join("; ");
+    $("z-msg").textContent = r.picks.length ? `Đã thêm ${r.picks.length} vị trí ${label}.` + (r.picks.length < o.count ? ` Thiếu ${o.count - r.picks.length}: ${why}.` : "")
+      : `Không tìm được chỗ đặt ${label} trong vùng này` + (why ? `: ${why}.` : ".") + " Thử vùng khác, khoảng cách khác, hoặc đổi hạt giống.";
+  } catch (err) { $("z-msg").textContent = "Lỗi: " + err.message; }
+});
+$("p-obj").addEventListener("change", async (e) => {
+  e.stopPropagation();   // không chạy lại Thử nhanh khi chỉ chọn file
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { $("p-obj-msg").textContent = "File quá 5 MB."; e.target.value = ""; return; }
+  $("p-obj-msg").textContent = "Đang nhập…";
+  try {
+    const r = await api("meshes", { name: f.name.replace(/\.obj$/i, ""), obj: await f.text() });
+    playLoaded = null; await initPlay();
+    $("p-obj-msg").textContent = `Đã nhập mô hình "${r.name}" (${r.size.map((v) => v.toLocaleString("vi")).join(" × ")} m). Chọn nó ở ô "Lớp vật chèn" trong chế độ Đặt tay, hoặc gọi theo tên trong bản mô tả cảnh.`;
+  } catch (err) { $("p-obj-msg").textContent = "Không nhập được: " + err.message; }
+  e.target.value = "";
 });
 $("p-reroll").addEventListener("click", () => { $("p-seed").value = Math.floor(Math.random() * 1e6); schedulePlay(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { rv.render(); pv.render(); });
