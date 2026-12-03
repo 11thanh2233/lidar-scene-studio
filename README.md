@@ -156,10 +156,12 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | `calib_rain.py` | So mưa mô phỏng với scene mưa thật của nuScenes, theo từng scene | `python3 calib_rain.py --ds data/nusc_tv06.json --out out_rain` |
 | `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
 | `test_selfcheck.py` | Tự kiểm hình học, z-buffer, thời tiết, bụi nước, quỹ đạo, vật lật, phép chiếu lên ảnh | `python3 test_selfcheck.py` |
+| `detcheck.py` | Phép thử không cần train: detector pretrained nuScenes có tìm ra vật chèn như tìm ra vật nguồn không | xem mục "Detector pretrained làm người chấm độc lập" |
 | `verify.py` | Độ chính xác khi **không có bản đồ** (bản web, bộ VF): chạy tool như thế trên nuScenes, chấm bằng bản đồ và lidarseg | xem mục "Khi không có bản đồ" |
 
 ### Pilot P1 đặt vật thế nào
 
+0. Kho vật nguồn: vật thật có ≥ 5 điểm, đáy bám mặt đất, và lộ 80–100% ở frame gốc (`MIN_VIS`; bộ không có trường `vis` thì không lọc theo mức lộ). B0 dùng chung kho này.
 1. Xoay cả điểm lẫn hộp quanh trục z của cảm biến một góc ngẫu nhiên. Khoảng cách, góc nhìn và mật độ điểm giữ nguyên, nên không phải lấy mẫu lại.
 2. Dịch theo z bằng chênh lệch mặt đất giữa chỗ mới và chỗ cũ; bỏ nếu lệch quá 0,5 m.
 3. Đáy hộp phải nằm trọn trên vùng lái được, cách hộp khác tối thiểu 0,3 m, và chỗ đặt không có vật cản trong scene gốc.
@@ -191,13 +193,13 @@ Hai phép kiểm chéo dữ liệu đầu vào: số điểm trong hộp khớp 
 
 | Nhánh | Scene hợp lệ (E1–E3) | Scene hợp lệ (E1–E5) | Vật chèn | Scene/giờ máy | Scene hợp lệ/giờ máy |
 |---|---|---|---|---|---|
-| B0 GT-sampling | 9/404 = 2% (Wilson 95%: 1–4%) | 9/404 = 2% | 1.212 | 74.225 | 1.654 |
-| P1 pilot | 404/404 = 100% (Wilson 95%: 99–100%) | 404/404 = 100% | 1.209 | 34.659 | 34.659 |
-| P1 ưu tiên lớp hiếm | 403/404 = 100% (Wilson 95%: 99–100%) | 403/404 = 100% | 1.207 | 33.168 | 33.086 |
+| B0 GT-sampling | 11/404 = 3% (Wilson 95%: 2–5%) | 11/404 = 3% | 1.212 | 115.463 | 3.144 |
+| P1 pilot | 404/404 = 100% (Wilson 95%: 99–100%) | 404/404 = 100% | 1.208 | 44.489 | 44.489 |
+| P1 ưu tiên lớp hiếm | 404/404 = 100% (Wilson 95%: 99–100%) | 404/404 = 100% | 1.206 | 43.071 | 43.071 |
 
-Giờ máy đo trên MacBook, một luồng, tính cả đọc và ghi file. Chưa tính 14 s dựng kho 6.920 vật và 0,27 s mỗi frame cho lần tra bản đồ đầu tiên (kết quả được lưu ở `data/mapcache/`). Con số dao động theo tải máy (lần chạy trước cho 92.078 và 41.031).
+Giờ máy đo trên MacBook, một luồng, tính cả đọc và ghi file. Chưa tính 11 s dựng kho 4.851 vật (đã lọc theo mức lộ; trước khi lọc: 6.920) và 0,27 s mỗi frame cho lần tra bản đồ đầu tiên (kết quả được lưu ở `data/mapcache/`). Con số dao động theo tải máy (các lần chạy trước cho 74.225–92.078 và 34.659–41.031).
 
-Lỗi của B0 trên 1.212 vật: 758 không nằm trọn trên vùng lái được, 555 lơ lửng hoặc chìm, 176 đè vật cản, 78 không còn điểm nhìn thấy, 553 thiếu bóng che, 28 xe ngược chiều làn. Scene lỗi duy nhất của nhánh ưu tiên lớp hiếm là một vật chìm.
+Lỗi của B0 trên 1.212 vật: 697 không nằm trọn trên vùng lái được, 557 lơ lửng hoặc chìm, 182 đè vật cản, 58 không còn điểm nhìn thấy, 595 thiếu bóng che, 38 xe ngược chiều làn.
 
 ### Bằng chứng không phụ thuộc vào thiết kế của P1
 
@@ -208,16 +210,64 @@ P1 được thiết kế để qua đúng các tiêu chí checker kiểm, nên 1
 | | Phương tiện | Người đi bộ | Rào chắn, cọc tiêu | Tất cả |
 |---|---|---|---|---|
 | Nhãn thật của nuScenes | 754/7.246 = 10% | 810/4.310 = 19% | 1.327/2.573 = 52% | 20% |
-| B0 | 338/644 = 52% | 135/361 = 37% | 101/207 = 49% | 47% |
-| P1 | 0/515 | 0/440 | 0/254 | 0% |
+| B0 | 282/612 = 46% | 128/392 = 33% | 103/208 = 50% | 42% |
+| P1 | 0/511 | 0/458 | 0/239 | 0% |
 
-B0 đặt phương tiện ra ngoài đường nhiều gấp 5 lần dữ liệu thật. P1 thì chặt hơn cả dữ liệu thật.
+B0 đặt phương tiện ra ngoài đường nhiều gấp hơn 4 lần dữ liệu thật. P1 thì chặt hơn cả dữ liệu thật.
 
-**Bẫy**: checker bắt 234/236 lỗi chèn sẵn (Wilson 95%: 97–100%); lọt 2 lỗi chìm. Báo nhầm trên vật sạch: 0/973.
+**Bẫy**: checker bắt 235/236 lỗi chèn sẵn (Wilson 95%: 98–100%); lọt 1 lỗi chìm. Báo nhầm trên vật sạch: 1/972.
 
-**Hướng làn**: trong số xe thật nằm trong một làn, checker chỉ gắn cờ ngược chiều 3 xe. B0 có 28 xe ngược chiều; P1 loại 192 lần thử như vậy trong lúc đặt.
+**Hướng làn**: trong số xe thật nằm trong một làn, checker chỉ gắn cờ ngược chiều 3 xe. B0 có 38 xe ngược chiều; P1 loại 168 lần thử như vậy trong lúc đặt.
 
 **Chưa có người duyệt.** 30 scene (có bẫy) đã sẵn ở `out_nusc/review/`.
+
+### Detector pretrained làm người chấm độc lập (`detcheck.py`)
+
+Checker chấm vị trí bằng luật do tool đặt ra. Ở đây người chấm là PointPillars-FPN của MMDetection3D (train trên split train của nuScenes; cấu hình train không có GT-sampling), thứ tool chưa từng đụng tới. Scene đích và kho vật nguồn chỉ lấy từ `scene-0103` và `scene-0916`, hai scene của bản mini thuộc split val, nên detector chưa từng thấy điểm nào. Phép so là so **cặp**: mỗi vật chèn là điểm của một vật thật xoay quanh cảm biến sang scene khác; detector tìm ra vật nguồn ở chỗ cũ với tỉ lệ nào thì phải tìm ra vật chèn với tỉ lệ gần bằng thế.
+
+```sh
+# một lần: môi trường riêng cho detector (1,4 GB), không đụng Python của toolkit
+uv venv --python 3.10 ../.venv-mmdet3d
+uv pip install --python ../.venv-mmdet3d/bin/python torch==2.1.2 torchvision==0.16.2 numpy==1.26.4 setuptools==69.5.1 wheel
+uv pip install --python ../.venv-mmdet3d/bin/python --no-build-isolation mmcv==2.1.0 numpy==1.26.4   # biên dịch từ nguồn, vài phút
+uv pip install --python ../.venv-mmdet3d/bin/python mmengine mmdet==3.2.0 mmdet3d==1.4.0 numpy==1.26.4
+mkdir -p ../mmdet3d-ckpt && curl -o ../mmdet3d-ckpt/pp_fpn_nus.pth https://download.openmmlab.com/mmdetection3d/v1.0.0_models/pointpillars/hv_pointpillars_fpn_sbn-all_4x8_2x_nus-3d/hv_pointpillars_fpn_sbn-all_4x8_2x_nus-3d_20210826_104936-fca299c1.pth   # 24,7 MB, sha256 bắt đầu bằng fca299c1
+
+python3 -I detcheck.py gen --ds data/nusc.json --out out_det                                       # P1, B0, bẫy; 5 seed; 1 phút
+../.venv-mmdet3d/bin/python detcheck.py det --out out_det --ckpt ../mmdet3d-ckpt/pp_fpn_nus.pth   # 1.296 frame, CPU, 5 phút
+python3 -I detcheck.py score --out out_det                                                         # out_det/report.md
+# nhánh "trước khi lọc kho vật": thêm --min-vis 1 --out out_det_nofilter vào gen, rồi det và score trên thư mục đó
+```
+
+81 frame val × 5 seed × 3 vật. "Tìm ra" = có detection cùng lớp, điểm số ≥ 0,3, tâm BEV lệch ≤ 1 m; chỉ tính vật có ≥ 5 điểm trong 50 m. Mốc: trên vật thật của hai scene này detector tìm ra 74% (ô tô 88%, người đi bộ 62%); nó nhận một sweep trong khi được train với 10 sweep gộp, nên số tuyệt đối thấp hơn số công bố, và vật nguồn lẫn vật chèn chịu cùng điều kiện đó.
+
+**Lần chạy đầu tìm ra một lỗi của P1, đã sửa.** Kho vật khi đó lấy mọi vật thật có ≥ 5 điểm, kể cả vật đang bị che một phần. Ở frame gốc, ô tô lộ dưới 40% vẫn được tìm ra 84% vì vật che nó còn đứng đó; dời mảnh xe ấy ra chỗ trống thì còn 26% (104 cặp). Ô tô lộ 80–100%: 96% → 90% (289 cặp). Từ đó `insert.build_bank` chỉ lấy vật nguồn lộ 80–100% (`MIN_VIS`, theo `visibility_token` của nuScenes: người gán nhãn ước lượng trên 6 camera). Kho của hai scene val giảm từ 2.034 xuống 1.124 vật (ô tô 1.176 → 526, người đi bộ 635 → 475, xe máy 94 → 21).
+
+| Nhóm | Số cặp | Vật nguồn được tìm ra | Vật chèn được tìm ra | Hiệu, điểm % (95%) |
+|---|---|---|---|---|
+| P1 trước khi lọc, tất cả | 1.207 | 75% | 65% | −10 (−13 … −6) |
+| **P1, tất cả** | 1.205 | 78% | 74% | −4 (−7 … 0) |
+| **B0, tất cả** (cùng kho đã lọc) | 1.214 | 76% | 41% | −35 (−39 … −30) |
+| P1 trước khi lọc, ô tô | 567 | 93% | 72% | −21 (−25 … −17) |
+| P1, ô tô | 449 | 96% | 89% | −7 (−11 … −4) |
+| … 0–20 m | 344 | 100% | 98% | −2 (−4 … −1) |
+| … 20–50 m | 105 | 85% | 60% | −25 (−35 … −14) |
+| … từ 50 điểm | 314 | 100% | 99% | −1 (−3 … 0) |
+| … 5–49 điểm | 135 | 88% | 67% | −21 (−31 … −12) |
+| P1, người đi bộ | 630 | 69% | 68% | −1 (−7 … +6) |
+| … 20–50 m | 120 | 58% | 46% | −12 (−28 … +6) |
+| P1, xe máy, xe đạp, xe tải, buýt | 107 | 66% | 57% | −9 (−19 … +1) |
+
+Khoảng 95%: bootstrap theo vật nguồn.
+
+- **Trong 20 m, detector tìm ra vật chèn của P1 như tìm ra vật nguồn**: ô tô 337/344 so với 344/344, người đi bộ 73% so với 72%. B0 dán cùng kho vật ở toạ độ cũ, không hạ theo mặt đất, không che khuất: mất gần nửa (76% → 41%).
+- **Còn một khoảng hở chưa giải thích: ô tô ở 20–50 m, 85% → 60%** (105 cặp). Đã loại hai nguyên nhân bằng phép đo riêng (không nằm trong script): độ cao mặt đất tại chỗ đặt lệch trung vị 1 cm so với lidarseg, và xoá thêm điểm scene nằm sau thân hộp không đổi kết quả. Khả năng còn lại là detector dựa vào bối cảnh với vật thưa điểm (xe đỗ thành hàng ở frame gốc, đứng một mình sau khi chèn); chưa kiểm chứng.
+- **Kết luận không đổi khi đổi ngưỡng**: điểm số ≥ 0,1 và ≤ 2 m: P1 96% → 93%, B0 95% → 67%. Điểm số ≥ 0,5 và ≤ 0,5 m: P1 48% → 45%, B0 45% → 22%.
+- **Hộp**: với vật được tìm ra ở cả hai bên, tâm hộp của detector lệch cuboid của tool 0,12 m (vật nguồn: 0,12 m); góc xe 4 bánh lệch 3,1° (vật nguồn: 1,4°); điểm số trung vị 0,61 so với 0,64.
+- **Vật thật trong scene sau khi chèn**: 8.681 → 8.583 trên 11.677 vật được tìm ra (74% cả hai). Detection thừa tăng 0,15 mỗi frame cho 3 vật chèn.
+- **Phép thử nhạy với lỗi vị trí thô, kém nhạy với lệch độ cao**: bẫy dời vào vật cản 83% → 7% (46 vật), chồng lên vật thật 67% → 24% (46), nâng 0,7 m 72% → 58% (50), dìm 0,5 m 79% → 60% (47).
+
+Giới hạn: hai scene, một detector, một sweep. Kho vật gần như chỉ có ô tô và người đi bộ; cọc tiêu 19 cặp và detector không tìm ra cọc tiêu nào ở frame gốc. Lớp chỉ có ở dạng mô hình 3D (bò, trâu) không đo được vì detector không có lớp đó. Mức lộ là ước lượng trên camera, không phải trên LiDAR. Phép thử nói vật chèn "trông thật với một detector", không nói dữ liệu sinh ra giúp train tốt hơn.
 
 ### Tiêu chí của đề chặt hơn dữ liệu thật
 
@@ -259,6 +309,7 @@ Số dưới đây: cả 404 frame bản mini, 3 seed (42, 7, 123), mỗi seed k
 - **Độ cao mặt đất tốt ở gần, kém ở xa khi không có lidarseg.** Trong 20 m, 1% vật đặt đúng bị E3 oan. Ở 20–40 m, chế độ geom có P95 sai hơn 1 m và 11% vật đặt đúng bị E3 oan.
 - **Đáp án không phủ hết**: chỉ 35% (geom) và 48% (seg) scene P1 có mọi vật được đáp án kết luận; phần còn lại có vật chờm mép bản đồ hoặc không có điểm mặt đất thật trong 1,5 m. Vì vậy tỉ lệ theo đáp án là cận trên.
 - **Khoảng tin cậy hơi lạc quan**: 3 seed dùng chung 404 frame, nên 1212 scene không hoàn toàn độc lập. Dải "từng seed" cho thấy độ dao động thật giữa các lần chạy.
+- **Bảng này đo trước khi kho vật có bộ lọc mức lộ** (2026-12-03). Chạy lại sau khi lọc, trên 101 frame × 1 seed (`out_verify/report.md`), cho số cùng mức: geom 97/101 = 96% scene hợp lệ theo đáp án (Wilson 95%: 90–98%) và bắt 25/37 = 68% bẫy; seg 101/101 và 35/35. Chưa chạy lại cả 404 frame × 3 seed.
 
 ### Bản đồ mở khoá khoảng cách xa
 
@@ -269,9 +320,9 @@ Tỉ lệ vị trí trên làn xe thu dữ liệu đang chạy được checker 
 | Chỉ dùng tia LiDAR (lidarseg) | 100% | 86% | 64% | 22% | 3% | 0% | 0% |
 | Dùng bản đồ | 99% | 96% | 92% | 80% | 77% | 59% | 55% |
 
-Ở xa tỉ lệ giảm vì đường cong hoặc rẽ, nên điểm thẳng phía trước xe không còn là đường. Vật do P1 chèn giờ nằm ở trung vị 14 m, 5% ngoài 30 m, xa nhất 60 m (trước khi có bản đồ: trung vị 12 m, xa nhất 29 m). Phần lớn vật vẫn ở gần vì vật nguồn giữ nguyên khoảng cách gốc, và ở xa mô hình độ cao mặt đất kém tin cậy nên nhiều lần thử bị loại.
+Ở xa tỉ lệ giảm vì đường cong hoặc rẽ, nên điểm thẳng phía trước xe không còn là đường. Vật do P1 chèn giờ nằm ở trung vị 13 m, 4% ngoài 30 m, xa nhất 44 m (trước khi có bản đồ: trung vị 12 m, xa nhất 29 m). Phần lớn vật vẫn ở gần vì vật nguồn giữ nguyên khoảng cách gốc, và ở xa mô hình độ cao mặt đất kém tin cậy nên nhiều lần thử bị loại.
 
-**Cân bằng lớp** (`--balance`): chênh lệch lớp nhiều nhất ÷ ít nhất giảm từ 95× (car 5.516, trailer 58) xuống 43×. Trailer 58 → 129, construction_vehicle 164 → 261, bicycle 189 → 331, motorcycle 407 → 557.
+**Cân bằng lớp** (`--balance`): chênh lệch lớp nhiều nhất ÷ ít nhất giảm từ 95× (car 5.516, trailer 58) xuống 47×. Trailer 58 → 121, construction_vehicle 164 → 280, bicycle 189 → 289, motorcycle 407 → 582.
 
 ### Thời tiết
 
@@ -306,7 +357,7 @@ Bản trainval có 165 scene mưa trên 850: 149 scene ở Boston, tất cả th
 | Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 97% | 95% | 97% |
 | Mưa 25 mm/h, hệ số Goodin | 86% | 100% | 77% | 12% | 0% |
 
-Sương 50 m chỉ bỏ 7% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 38% nhãn ở đó và lại làm mất 6% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.152 nhãn còn 0 điểm, mưa làm 145 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương không có dữ liệu thật để đối chiếu vì nuScenes không có scene sương.
+Sương 50 m chỉ bỏ 7% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 38% nhãn ở đó và lại làm mất 6% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.119 nhãn còn 0 điểm, mưa làm 141 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương không có dữ liệu thật để đối chiếu vì nuScenes không có scene sương.
 
 ## 4. Kết quả trên dữ liệu VF
 
@@ -346,7 +397,10 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 - **Định nghĩa "hợp lệ" chưa được chốt.** Hai tiêu chí của đề, hiểu theo câu chữ, loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
 - **Chưa có người duyệt.** Scene/giờ ở trên là giờ máy; chỉ số có nghĩa cho đề là scene hợp lệ trên giờ công người, có được sau khi duyệt và chạy `tools.py score`.
 - **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
-- **Vật chèn vẫn dồn về gần** (95% trong 30 m) dù bản đồ đã cho phép đặt xa.
+- **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
+- **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
+- **Ô tô chèn ở 20–50 m**: detector pretrained tìm ra 60% so với 85% của vật nguồn; chưa rõ nguyên nhân (`detcheck.py`).
+- **Vật chèn vẫn dồn về gần** (96% trong 30 m) dù bản đồ đã cho phép đặt xa.
 - **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.
 - **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Đo trên nuScenes ở cùng điều kiện (`verify.py`, chế độ geom): checker bắt 65% xe bị dời lên vỉa hè/bãi/cỏ, và P1 hợp lệ thật tối đa 95% dù checker báo 99% (404 frame × 3 seed). Bộ VF cũng chỉ có 24 scene và 11 bẫy.
 - Dữ liệu nuScenes và mọi thứ dẫn xuất từ nó theo giấy phép CC BY-NC-SA 4.0 (phi thương mại, ghi công, chia sẻ tương tự).
@@ -356,4 +410,5 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 1. Hai người duyệt `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score`.
 2. Chốt với mentor: có miễn "không chồng" cho rơ-moóc, rào chắn, nhóm người không; "đúng mặt đường" tính theo tâm vật, theo cả đáy hộp, hay cho nới mép bao nhiêu.
 3. Kiểm chứng mô hình mưa trên dữ liệu chưa dùng để khớp: 16 scene mưa ở Singapore (gói `v1.0-trainval10_keyframes.tgz`, 6,2 GB trên kho AWS `motional-nuscenes`).
-4. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
+4. Tìm nguyên nhân ô tô chèn ở 20–50 m bị detector bỏ sót nhiều hơn vật nguồn (`detcheck.py`: 60% so với 85%).
+5. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.

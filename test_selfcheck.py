@@ -135,6 +135,18 @@ def demo():
     lo, hi = wilson(0, 30)
     assert lo == 0 and 0.10 < hi < 0.12  # 0 lỗi trên 30 mẫu: tỉ lệ thật vẫn có thể tới ~11%
 
+    # detcheck: ghép detection với hộp. Điểm cao chọn trước, đúng lớp, trong khoảng cách, mỗi hộp một detection
+    from detcheck import diff_ci, match
+    gt = [dict(x=10.0, y=0.0, label="car"), dict(x=11.5, y=0.0, label="car"), dict(x=30.0, y=0.0, label="pedestrian")]
+    dt = [[10.6, 0, 0, 4, 2, 1.6, 0, 0.9, "car"], [10.1, 0, 0, 4, 2, 1.6, 0, 0.5, "car"],  # 0,9 lấy hộp 0; 0,5 chỉ còn hộp 1, cách 1,4 m
+          [30.2, 0, 0, 1, 1, 1.8, 0, 0.8, "car"], [30.0, 0.3, 0, 1, 1, 1.8, 0, 0.2, "pedestrian"]]
+    got, fp = match(gt, dt, 0.3, 1.0)
+    assert got[0][7] == 0.9 and got[1] is None and got[2] is None and fp == 2  # sai lớp và dưới ngưỡng đều không tính
+    got, fp = match(gt, dt, 0.1, 2.0)
+    assert [g and g[7] for g in got] == [0.9, 0.5, 0.2] and fp == 1
+    same = [dict(donor=str(i % 7), ins=1 if i % 3 else None, don=1 if i % 3 else None) for i in range(60)]
+    assert diff_ci(same) == (0.0, 0.0, 0.0)  # vật chèn và vật nguồn giống hệt nhau: hiệu đúng bằng 0
+
     # một nhân, hai bản: web/py/ phải là bản chép nguyên của các module ở gốc, không được sửa riêng
     web = Path(__file__).resolve().parent / "web" / "py"
     stale = sorted(f.name for f in web.glob("*.py") if f.read_bytes() != (web.parent.parent / f.name).read_bytes())

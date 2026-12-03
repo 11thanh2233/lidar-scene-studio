@@ -117,6 +117,8 @@ def nusc(root: Path | None, version: str, seg_root: Path | None = None, map_root
             boxes.append({"x": float(p[0]), "y": float(p[1]), "z": float(p[2]), "length": l, "width": w, "height": h,
                           "yaw": wrap(math.atan2(head[1], head[0])), "label": label, "ann": a["token"],
                           "inst": a["instance_token"]})  # inst: cùng một vật qua các frame
+            if a.get("visibility_token"):  # phần vật lộ ra trên 6 camera: 1 = 0–40%, 2 = 40–60%, 3 = 60–80%, 4 = 80–100%
+                boxes[-1]["vis"] = int(a["visibility_token"])
             names = [attr[t] for t in a["attribute_tokens"]]
             if names:  # vehicle.moving / pedestrian.moving / cycle.with_rider; dùng cho bụi nước sau xe
                 boxes[-1]["moving"] = any(n.endswith(".moving") for n in names)
