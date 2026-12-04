@@ -2,6 +2,7 @@
 
 Ba mô hình, cùng giao diện, để so baseline -> pilot:
   naive  đúng câu chữ của đề: bỏ ngẫu nhiên ĐỀU p% số điểm + nhiễu Gauss (baseline; thực chất là lỗi mật độ cảm biến)
+  sensor lỗi cảm biến, không phải thời tiết: vòng quét chết, góc bị che kín, điểm ma do nhiễu chéo (sensor_fault)
   fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + điểm tán xạ ngược gần cảm biến
   rain   cùng cơ chế với α theo cường độ mưa (mm/h) + mặt đường ướt (khớp với mưa thật nuScenes) + điểm giọt mưa gần
 
@@ -141,8 +142,43 @@ def spray_points(pts, boxes, rng, strength: float):
     return pts, n_spray
 
 
-def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=1.0, spray=0.0):
-    """Áp một điều kiện thời tiết lên một frame. Trả (points, params). spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa."""
+RING_DEG = 1.33  # ponytail: bộ không có cột ring thì chia vòng quét theo góc ngẩng, bước 1,33° như HDL-32E của nuScenes
+
+
+def sensor_fault(pts, rng, rings=0, sector=0.0, ghosts=0):
+    """Lỗi cảm biến, không phải thời tiết. Trả (points, params).
+
+    rings: số vòng quét chết (mất hẳn điểm của vòng đó); sector: góc phương vị (độ) bị che kín ở mặt kính cảm biến (bùn,
+    lá, nhãn dán), không có điểm nào; ghosts: số điểm ma do nhiễu chéo với LiDAR khác, mượn hướng của tia có thật và đặt ở
+    khoảng cách ngẫu nhiên trước bề mặt thật, intensity thấp.
+    ponytail: ba tham số chưa khớp với dữ liệu lỗi thật; dùng làm phép thử chịu lỗi, không phải mô phỏng đã kiểm chứng.
+    """
+    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1e-6)
+    ring = pts[:, 4].astype(int) if pts.shape[1] >= 5 else np.round(np.degrees(np.arcsin(pts[:, 2] / R)) / RING_DEG).astype(int)
+    ids = np.unique(ring)
+    dead = np.sort(rng.choice(ids, min(int(rings), len(ids)), replace=False)) if rings else np.array([], int)
+    keep = ~np.isin(ring, dead)
+    at = float(rng.uniform(-180, 180))
+    if sector > 0:
+        az = np.degrees(np.arctan2(pts[:, 1], pts[:, 0]))
+        keep &= np.abs((az - at + 180) % 360 - 180) > sector / 2
+    out = pts[keep]
+    if ghosts and len(out):
+        src = out[rng.integers(0, len(out), int(ghosts))].copy()
+        r = np.linalg.norm(src[:, :3], axis=1)
+        src[:, :3] *= (rng.uniform(1.5, np.maximum(r, 1.6)) / np.maximum(r, 1e-6))[:, None]
+        src[:, 3] = out[:, 3].min()
+        out = np.vstack([out, src])
+    return out, {"model": "sensor", "dead_rings": dead.tolist(), "sector_deg": float(sector),
+                 "sector_at_deg": round(at, 1) if sector > 0 else None, "ghosts": int(ghosts)}
+
+
+def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=1.0, spray=0.0,
+             rings=0, sector=0.0, ghosts=0):
+    """Áp một điều kiện thời tiết (hoặc lỗi cảm biến, model = "sensor") lên một frame. Trả (points, params).
+    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor"."""
+    if model == "sensor":
+        return sensor_fault(pts, rng, rings, sector, ghosts)
     if model == "naive":
         out = pts[rng.random(len(pts)) >= p].copy()
         out[:, :3] += rng.normal(0, 0.02, (len(out), 3))
@@ -173,7 +209,7 @@ def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
         new, params = simulate(pts, fr["boxes"], rng=rng, **kw)
         # failure mode bắt buộc xử lý: "synthetic làm mất đối tượng nhưng vẫn giữ label"
         boxes, dropped = recount(new, fr["boxes"])
-        tag = params["model"] + str(params.get("visibility_m", params.get("rate_mm_h", params.get("drop"))))
+        tag = params["model"] + str(params.get("visibility_m", params.get("rate_mm_h", params.get("drop", ""))))
         new_id, rel = f"{fid}__{tag}", f"points/{fid}__{tag}.bin"
         new.astype(np.float32).tofile(out / rel)
         frames[new_id] = dict(fr, bin=rel, boxes=boxes, dropped=fr.get("dropped", []) + dropped, source="synthetic",
@@ -239,7 +275,7 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["apply", "stress"])
     ap.add_argument("--ds", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--model", choices=["naive", "fog", "rain"], default="fog")
+    ap.add_argument("--model", choices=["naive", "fog", "rain", "sensor"], default="fog")
     ap.add_argument("--v", type=float, default=100, help="fog: tầm nhìn (m)")
     ap.add_argument("--rate", type=float, default=10, help="rain: cường độ (mm/h)")
     ap.add_argument("--p", type=float, default=0.3, help="naive: tỉ lệ bỏ điểm")
@@ -247,6 +283,9 @@ if __name__ == "__main__":
     ap.add_argument("--alpha-scale", type=float, default=1.0, help="núm hiệu chỉnh α theo dữ liệu mưa thật")
     ap.add_argument("--wet", type=float, default=1.0, help="rain: độ ướt mặt đường 0–1 (1 = như ngày mưa của nuScenes)")
     ap.add_argument("--spray", type=float, default=0.0, help="rain: bụi nước sau xe đang chạy, 0–1 (0 = tắt)")
+    ap.add_argument("--rings", type=int, default=0, help="sensor: số vòng quét chết")
+    ap.add_argument("--sector", type=float, default=0.0, help="sensor: góc phương vị bị che kín (độ)")
+    ap.add_argument("--ghosts", type=int, default=0, help="sensor: số điểm ma do nhiễu chéo")
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()
     ds = load_ds(a.ds)
@@ -255,4 +294,5 @@ if __name__ == "__main__":
         print(path.read_text())
     else:
         print(json.dumps(apply(ds, a.out, a.seed, model=a.model, v=a.v, rate=a.rate, p=a.p,
-                               alpha_scale=a.alpha_scale, rain_model=a.rain_model, wet=a.wet, spray=a.spray), ensure_ascii=False))
+                               alpha_scale=a.alpha_scale, rain_model=a.rain_model, wet=a.wet, spray=a.spray,
+                               rings=a.rings, sector=a.sector, ghosts=a.ghosts), ensure_ascii=False))

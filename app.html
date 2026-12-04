@@ -172,12 +172,15 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
       <div><label class="top-l" for="r-targets">Số scene</label>
         <select id="r-targets" name="targets"><option value="30">30 scene (nhanh)</option><option value="100">100 scene</option><option value="1000000">Tất cả</option></select></div>
       <div><label class="top-l" for="r-weather">Thời tiết</label>
-        <select id="r-weather" name="weather"><option value="none">Trời quang</option><option value="fog">Sương</option><option value="rain">Mưa (đã hiệu chỉnh)</option><option value="naive">Bỏ điểm đều</option></select></div>
+        <select id="r-weather" name="weather"><option value="none">Trời quang</option><option value="fog">Sương</option><option value="rain">Mưa (đã hiệu chỉnh)</option><option value="naive">Bỏ điểm đều</option><option value="sensor">Lỗi cảm biến (thử chịu lỗi)</option></select></div>
       <div id="r-f-v" hidden><label class="top-l" for="r-v">Tầm nhìn trong sương: <output id="r-o-v"></output></label><input type="range" id="r-v" name="v" min="30" max="300" step="10" value="50"></div>
       <div id="r-f-rate" hidden><label class="top-l" for="r-rate">Cường độ mưa: <output id="r-o-rate"></output></label><input type="range" id="r-rate" name="rate" min="5" max="150" step="5" value="25"></div>
       <div id="r-f-spray" hidden><label class="top-l" for="r-spray">Bụi nước sau xe đang chạy: <output id="r-o-spray"></output></label><input type="range" id="r-spray" name="spray" min="0" max="1" step="0.1" value="0"></div>
       <div id="r-f-wet" hidden><label class="top-l" for="r-wet">Độ ướt mặt đường: <output id="r-o-wet"></output></label><input type="range" id="r-wet" name="wet" min="0" max="1" step="0.1" value="1"></div>
       <div id="r-f-p" hidden><label class="top-l" for="r-p">Tỉ lệ điểm bị bỏ: <output id="r-o-p"></output></label><input type="range" id="r-p" name="p" min="0.1" max="0.8" step="0.1" value="0.3"></div>
+      <div id="r-f-rings" hidden><label class="top-l" for="r-rings">Vòng quét chết: <output id="r-o-rings"></output></label><input type="range" id="r-rings" name="rings" min="0" max="16" step="1" value="2"></div>
+      <div id="r-f-sector" hidden><label class="top-l" for="r-sector">Góc bị che kín (bùn, lá trên kính): <output id="r-o-sector"></output></label><input type="range" id="r-sector" name="sector" min="0" max="180" step="10" value="30"></div>
+      <div id="r-f-ghosts" hidden><label class="top-l" for="r-ghosts">Điểm ma do nhiễu chéo: <output id="r-o-ghosts"></output></label><input type="range" id="r-ghosts" name="ghosts" min="0" max="5000" step="100" value="300"></div>
       <div><label class="top-l" for="r-seed">Hạt giống ngẫu nhiên</label><input type="number" id="r-seed" name="seed" min="0" max="999999" value="42" inputmode="numeric"></div>
     </div>
     <fieldset><legend>Chỉ chèn các lớp sau (không đánh dấu lớp nào = chèn mọi lớp)</legend><div class="opts" id="r-labels"></div></fieldset>
@@ -263,12 +266,15 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
     <div id="p-f-label"><label class="top-l" for="p-label">Lớp vật chèn</label><select id="p-label" name="labels"></select></div>
     <div id="p-f-k"><label class="top-l" for="p-k">Số vật chèn</label><input type="number" id="p-k" name="k" min="1" max="6" value="3" inputmode="numeric"></div>
     <div><label class="top-l" for="p-weather">Thời tiết</label>
-      <select id="p-weather" name="weather"><option value="none">Trời quang</option><option value="fog">Sương</option><option value="rain">Mưa (đã hiệu chỉnh)</option><option value="naive">Bỏ điểm đều</option></select></div>
+      <select id="p-weather" name="weather"><option value="none">Trời quang</option><option value="fog">Sương</option><option value="rain">Mưa (đã hiệu chỉnh)</option><option value="naive">Bỏ điểm đều</option><option value="sensor">Lỗi cảm biến (thử chịu lỗi)</option></select></div>
     <div id="p-f-v" hidden><label class="top-l" for="p-v">Tầm nhìn trong sương: <output id="p-o-v"></output></label><input type="range" id="p-v" name="v" min="30" max="300" step="10" value="50"></div>
     <div id="p-f-rate" hidden><label class="top-l" for="p-rate">Cường độ mưa: <output id="p-o-rate"></output></label><input type="range" id="p-rate" name="rate" min="5" max="150" step="5" value="25"></div>
       <div id="p-f-spray" hidden><label class="top-l" for="p-spray">Bụi nước sau xe đang chạy: <output id="p-o-spray"></output></label><input type="range" id="p-spray" name="spray" min="0" max="1" step="0.1" value="0"></div>
       <div id="p-f-wet" hidden><label class="top-l" for="p-wet">Độ ướt mặt đường: <output id="p-o-wet"></output></label><input type="range" id="p-wet" name="wet" min="0" max="1" step="0.1" value="1"></div>
     <div id="p-f-p" hidden><label class="top-l" for="p-p">Tỉ lệ điểm bị bỏ: <output id="p-o-p"></output></label><input type="range" id="p-p" name="p" min="0.1" max="0.8" step="0.1" value="0.3"></div>
+    <div id="p-f-rings" hidden><label class="top-l" for="p-rings">Vòng quét chết: <output id="p-o-rings"></output></label><input type="range" id="p-rings" name="rings" min="0" max="16" step="1" value="2"></div>
+    <div id="p-f-sector" hidden><label class="top-l" for="p-sector">Góc bị che kín (bùn, lá trên kính): <output id="p-o-sector"></output></label><input type="range" id="p-sector" name="sector" min="0" max="180" step="10" value="30"></div>
+    <div id="p-f-ghosts" hidden><label class="top-l" for="p-ghosts">Điểm ma do nhiễu chéo: <output id="p-o-ghosts"></output></label><input type="range" id="p-ghosts" name="ghosts" min="0" max="5000" step="100" value="300"></div>
     <div><label class="top-l" for="p-seed">Hạt giống ngẫu nhiên</label><input type="number" id="p-seed" name="seed" min="0" max="999999" value="42" inputmode="numeric"></div>
     <div class="row"><button type="button" id="p-reroll">Thử vị trí khác</button><button type="button" id="p-bank">Kho mẫu vật</button></div>
     <div><label class="top-l" for="p-obj">Nhập mô hình 3D (.obj; đơn vị mét, trục x là hướng đầu, trục z hướng lên)</label><input type="file" id="p-obj" accept=".obj">
@@ -422,7 +428,7 @@ const WHY = { no_donor: "kho không có vật nguồn lớp này ở khoảng c�
   no_cell: "vùng yêu cầu không còn ô trống", path_off_road: "đường đi của vật ra khỏi mặt đường",
   ego_path: "xe mang cảm biến sẽ chạy qua chỗ vật", too_many: "frame đã đủ 12 vật", out_of_view: "ra ngoài tầm ±60 m" };
 const LETTER = (i) => String.fromCharCode(65 + i);
-const WX = { none: "Trời quang", fog: "Sương", rain: "Mưa", naive: "Bỏ điểm đều" };
+const WX = { none: "Trời quang", fog: "Sương", rain: "Mưa", naive: "Bỏ điểm đều", sensor: "Lỗi cảm biến" };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
 
 async function api(path, body) {
@@ -689,7 +695,9 @@ function weatherFields(prefix) {
   const w = $(prefix + "weather").value;
   $(prefix + "f-v").hidden = w !== "fog"; $(prefix + "f-p").hidden = w !== "naive";
   for (const id of ["wet", "rate", "spray"]) $(prefix + "f-" + id).hidden = w !== "rain";
+  for (const id of ["rings", "sector", "ghosts"]) $(prefix + "f-" + id).hidden = w !== "sensor";
   const set = (id, text) => { $(prefix + "o-" + id).textContent = text; $(prefix + id).setAttribute("aria-valuetext", text); };
+  set("rings", $(prefix + "rings").value + " vòng"); set("sector", $(prefix + "sector").value + "°"); set("ghosts", Number($(prefix + "ghosts").value).toLocaleString("vi") + " điểm");
   set("v", $(prefix + "v").value + " m"); set("wet", Math.round($(prefix + "wet").value * 100) + "%"); set("p", Math.round($(prefix + "p").value * 100) + "%");
   const rate = Number($(prefix + "rate").value), spray = Number($(prefix + "spray").value);
   set("rate", `${rate} mm/giờ (${rate < 10 ? "mưa nhỏ" : rate < 30 ? "mưa vừa" : rate < 60 ? "mưa to" : "mưa rất to"})`); set("spray", spray ? Math.round(spray * 100) + "%" : "tắt");

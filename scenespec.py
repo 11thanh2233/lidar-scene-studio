@@ -35,9 +35,10 @@ from core import OBST_H, WRONG_WAY, load_ds, read_pts, wrap
 
 ZONES = ("ego_lane", "oncoming_lane", "road", "roadside", "crossing", "anywhere")
 HEADINGS = ("along", "against", "across", "random")
-MOTIONS = ("static", "cross", "along")
-MODELS = ("none", "naive", "fog", "rain")
-WX = {"v": (50.0, 20, 600), "rate": (25.0, 1, 200), "p": (0.3, 0.05, 0.9), "wet": (1.0, 0, 1), "spray": (0.0, 0, 1)}
+MOTIONS = ("static", "cross", "along", "turn")
+MODELS = ("none", "naive", "fog", "rain", "sensor")
+WX = {"v": (50.0, 20, 600), "rate": (25.0, 1, 200), "p": (0.3, 0.05, 0.9), "wet": (1.0, 0, 1), "spray": (0.0, 0, 1),
+      "rings": (2.0, 0, 16), "sector": (30.0, 0, 180), "ghosts": (300.0, 0, 5000)}
 VIEW_M = 60.0     # ô ±60 m quanh cảm biến, như đặt tay
 MAX_PICKS = 12    # số vật tối đa mỗi frame, như app.py
 MAX_FRAMES = 500  # số frame tối đa của một lô đặt tay
@@ -67,10 +68,14 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
     "heading": "along" | "against" (wrong-way on purpose: the lane-direction rule is lifted for it) | "across" | "random" | radians,
     "pose": "side" | "roof"   (overturned object),
     "group": {"spacing": [min_m, max_m]}   (members stay this far from their nearest neighbour, never overlapping),
-    "motion": {"type": "static" | "cross" | "along", "speed": m/s}   (moves straight along its heading)
+    "motion": {"type": "static" | "cross" | "along" | "turn", "speed": m/s, "angle": radians}   (moves along its heading;
+              "turn" bends the path evenly by "angle" over the scene: + left, - right, 3.14 = U-turn; a turning object
+              crosses lanes, so the lane-direction rule is lifted for it)
   } ],
-  "weather": {"model": "none" | "rain" | "fog" | "naive", "rate": mm/h (rain), "v": visibility m (fog),
-              "p": drop fraction (naive), "wet": 0..1, "spray": 0..1}
+  "weather": {"model": "none" | "rain" | "fog" | "naive" | "sensor", "rate": mm/h (rain), "v": visibility m (fog),
+              "p": drop fraction (naive), "wet": 0..1, "spray": 0..1,
+              "rings": dead laser rings, "sector": blocked azimuth in degrees, "ghosts": crosstalk ghost points (sensor:
+              a sensor fault, not weather; untested against real faulty data)}
 }
 
 ZONE: ego_lane (the lane ahead of the ego vehicle), oncoming_lane, road (any drivable place), roadside (within 2 m of
@@ -173,12 +178,14 @@ def validate_spec(spec, ds) -> list[str]:
             if not (_span(sp, 0.5, 15) and sp[0] < sp[1]):
                 err.append(f"{at}.group.spacing: [nhỏ, lớn] tính bằng mét, 0,5 ≤ nhỏ < lớn ≤ 15.")
         if "motion" in o:
-            mo = obj(o["motion"], ("type", "speed"), f"{at}.motion")
+            mo = obj(o["motion"], ("type", "speed", "angle"), f"{at}.motion")
             if mo.get("type", "static") not in MOTIONS:
                 err.append(f"{at}.motion.type: một trong {', '.join(MOTIONS)}.")
             elif mo.get("type", "static") != "static":
                 if not _span(mo.get("speed"), 0.1, 30):
                     err.append(f"{at}.motion.speed: tốc độ m/giây, từ 0,1 tới 30.")
+                if mo["type"] == "turn" and not (_span(mo.get("angle"), -math.pi, math.pi) and abs(mo["angle"]) >= 0.2):
+                    err.append(f"{at}.motion.angle: góc rẽ (radian) cho cả đoạn, 0,2 ≤ |góc| ≤ 3,14; dương = rẽ trái, 3,14 = quay đầu.")
                 if not multi:
                     err.append(f"{at}.motion: vật di chuyển cần frames.length ≥ 2"
                                + ("." if has_pose else "; bộ dữ liệu này không có vị trí xe theo frame nên chỉ làm được cảnh tĩnh: bỏ motion."))
@@ -336,7 +343,23 @@ def heading(kind, g, x, y, fwd, zone="road"):
 
 def default_heading(o) -> str:
     kind = o.get("motion", {}).get("type", "static")
-    return "across" if kind == "cross" else "along" if kind == "along" or str(o["label"]).lower() in core.VEHICLES else "random"
+    return "across" if kind == "cross" else "along" if kind in ("along", "turn") or str(o["label"]).lower() in core.VEHICLES else "random"
+
+
+def turn_of(o) -> float:
+    """Tổng góc rẽ (rad) của vật trong cả đoạn; 0 = đi thẳng hoặc đứng yên."""
+    mo = o.get("motion", {})
+    return float(mo.get("angle", 0.0)) if mo.get("type") == "turn" else 0.0
+
+
+def arc(x, y, yaw, u, k=0.0):
+    """Điểm (n×2) và hướng đầu (n) sau quãng đường u (m) tính từ (x, y), hướng ban đầu yaw, độ cong k (rad/m):
+    k = 0 đi thẳng, k > 0 rẽ trái."""
+    u = np.asarray(u, float)
+    th = yaw + k * u
+    if abs(k) < 1e-9:
+        return np.column_stack([x + u * math.cos(yaw), y + u * math.sin(yaw)]), th
+    return np.column_stack([x + (np.sin(th) - math.sin(yaw)) / k, y - (np.cos(th) - math.cos(yaw)) / k]), th
 
 
 # ---------------------------------------------------------------- đặt vật
@@ -431,17 +454,17 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             t["free"] = True
         if o.get("pose"):
             t["pose"] = o["pose"]
-        if o.get("heading") == "against" and zone != "anywhere":
-            t["contra"] = True   # người viết cố ý đòi đi ngược chiều: bỏ luật chiều làn cho riêng vật này
+        if (o.get("heading") == "against" or turn_of(o)) and zone != "anywhere":
+            t["contra"] = True   # cố ý đi ngược chiều, hoặc đang rẽ qua các làn: bỏ luật chiều làn cho riêng vật này
+        k = turn_of(o) / reach if reach else 0.0
         if reach:
             t["yaw"] = float(rng.uniform(0, 2 * math.pi)) if t["yaw"] is None else t["yaw"]
-            steps = np.arange(0.0, reach + 1.0, 1.0)[:, None] * [math.cos(t["yaw"]), math.sin(t["yaw"])] + [x, y]
+            steps, _ = arc(x, y, t["yaw"], np.arange(0.0, reach + 1.0, 1.0), k)
             if "free" not in t and not g._lookup(g.walk if str(o["label"]).lower().startswith("ped") else g.road, steps).all():
                 why["path_off_road"] += 1
                 continue
         if ego is not None:
-            f = np.linspace(0.0, 1.0, len(ego))[:, None] * reach
-            at = np.array([x, y]) + (f * [math.cos(t["yaw"]), math.sin(t["yaw"])] if reach else 0.0)
+            at = arc(x, y, t["yaw"], np.linspace(0.0, 1.0, len(ego)) * reach, k)[0] if reach else np.array([x, y])
             if np.hypot(*(at - ego).T).min() < EGO_GAP:
                 why["ego_path"] += 1
                 continue
@@ -525,9 +548,19 @@ def track(ctx, seq, pick, o, tid) -> dict:
             pos = {k: dict(p, yaw=round(math.atan2(tip[k]["y"] - p["y"], tip[k]["x"] - p["x"]), 3)) for k, p in pos.items()}
         else:
             pos = {k: dict(p, yaw=None) for k, p in pos.items()}
-    else:
+    elif not turn_of(o):
         dist = travel(ds, seq, o)   # place() đã chọn hướng cho vật di chuyển nên yaw luôn có
         pos = insert.trajectory(ds, seq[0], a, (a[0] + dist * math.cos(yaw), a[1] + dist * math.sin(yaw)), n)
+    else:   # rẽ: điểm và hướng trên cung tròn ở thời điểm của từng frame (hệ frame đầu), rồi đổi về hệ của frame đó
+        dist, ts = travel(ds, seq, o), [ds["frames"][k].get("ts") for k in seq]
+        ts = ts if all(v is not None for v in ts) else list(range(n))
+        u = np.array([(t - ts[0]) / (ts[-1] - ts[0]) for t in ts]) * dist
+        P, TH = arc(a[0], a[1], yaw, u, turn_of(o) / dist if dist else 0.0)
+        pos = {}
+        for k, p, th in zip(seq, P, TH):
+            q = insert.trajectory(ds, seq[0], p, p, n)[k]
+            tip = insert.trajectory(ds, seq[0], p + [math.cos(th), math.sin(th)], p + [math.cos(th), math.sin(th)], n)[k]
+            pos[k] = dict(q, yaw=round(math.atan2(tip["y"] - q["y"], tip["x"] - q["x"]), 3))
     return {k: {**base, **p} for k, p in pos.items()}
 
 
@@ -715,7 +748,8 @@ def demo():
     assert res["manual"] == {} and res["report"]["short"] == 1 and res["report"]["rejects"]["no_cell"] and "cow" in res["report"]["dropped"][0]["why"]
     # lô chỉ thời tiết: frame được chọn, không có vật
     res = compile_spec({"frames": {"scenes": 3}, "weather": {"model": "fog", "v": 80}}, ds, [])
-    assert list(res["manual"].values()) == [[], [], []] and res["weather"] == {"model": "fog", "v": 80.0, "rate": 25.0, "p": 0.3, "wet": 1.0, "spray": 0.0}
+    assert list(res["manual"].values()) == [[], [], []] and res["weather"] == {"model": "fog", "v": 80.0, "rate": 25.0, "p": 0.3, "wet": 1.0, "spray": 0.0,
+                                                                                "rings": 2.0, "sector": 30.0, "ghosts": 300.0}
 
     # 1.7 chuyển động: xe tiến 2 m mỗi frame. Trong hệ toàn cục, con bò đứng yên thì không đổi chỗ;
     # con băng ngang 1 m/giây (0,5 giây mỗi frame) thì đi đều 0,5 m mỗi frame theo một đường thẳng
@@ -728,6 +762,13 @@ def demo():
     W, _ = world({"frames": {"scenes": 1, "length": 4}, "objects": [dict(cow, motion={"type": "cross", "speed": 1.0})]})
     step = np.diff(W, axis=0)
     assert np.allclose(np.hypot(*step.T), 0.5, atol=0.02) and np.abs(step[:, 1]).max() < 0.02
+    # quay đầu 2 m/giây qua 4 frame: cung 3 m, bán kính 3/π; mỗi frame đi 1 m trên cung, hướng đầu xoay đều π/3; luật chiều làn được bỏ
+    uturn = {"frames": {"scenes": 1, "length": 4}, "objects": [dict(cow, motion={"type": "turn", "speed": 2.0, "angle": math.pi})]}
+    assert validate_spec(uturn, ds) == [] and len(validate_spec({**uturn, "objects": [dict(cow, motion={"type": "turn", "speed": 2.0})]}, ds)) == 1
+    W, res = world(uturn)
+    yaws = np.unwrap([v[0]["yaw"] for _, v in sorted(res["manual"].items())])
+    assert np.allclose(np.diff(yaws), math.pi / 3, atol=0.02) and all(v[0]["contra"] for v in res["manual"].values())
+    assert np.allclose(np.hypot(*np.diff(W, axis=0).T), 2 * 3 / math.pi * math.sin(math.pi / 6), atol=0.03)
 
     # 4.1 khuất sau vật đỗ: một xe đỗ ở (4; 12); con bò phải đứng trong bóng của nó và chỉ lộ 25–70% số điểm
     car = {"x": 4.0, "y": 12.0, "z": -1.0, "length": 4.5, "width": 1.9, "height": 1.6, "yaw": math.pi / 2, "label": "car", "moving": False}

@@ -79,6 +79,7 @@ const EN = {
   goTo: "Go to", dup: "Duplicate", del: "Delete",
   weatherTitle: "Weather", weatherNote: "Applies to every frame, in the view and in the export.", wNone: "Clear", wRain: "Rain", wFog: "Fog", wNaive: "Uniform drop",
   wRate: "Rain rate", wSpray: "Tyre spray behind moving vehicles", wWet: "Road wetness", wVis: "Visibility", wDrop: "Share of points dropped",
+  wSensor: "Sensor fault", wRings: "Dead laser rings", wSector: "Blocked sector (mud, leaves on the window)", wGhosts: "Crosstalk ghost points",
   rulesTitle: "Placement rules", roadOpt: "Only allow placement on the drivable area (estimated from the point cloud)",
   dispPoints: "Point cloud", colorBy: "Colour by", cHeight: "Height above ground", cInt: "Intensity", cFlat: "Single colour", pointSize: "Point size",
   dispOver: "Overlays", showReal: "Existing label boxes", showRings: "10 m range rings", showMini: "Top-down minimap", uiTitle: "Interface", theme: "Colour mode", progress: "Progress",
@@ -143,7 +144,7 @@ const ICONS = [
   [/child/i, '<circle cx="16" cy="11" r="3.500"/><path d="M16 15v7M16 17l-5 3M16 17l5 3M16 22l-3 6M16 22l3 6"/>'],
   [/ped|person|human/i, '<circle cx="16" cy="7" r="3.500"/><path d="M16 11v10M16 14l-6 4M16 14l6 4M16 21l-4 8M16 21l4 8"/>'],
   [/cone/i, '<path d="M12 26 16 6l4 20zM13.500 18h5M7 26h18"/>'],
-  [/barrier|debris|pushable/i, '<rect x="3" y="11" width="26" height="9" rx="2"/><path d="M9 11l-4 9M16 11l-4 9M23 11l-4 9M8 20v7M24 20v7"/>'],
+  [/barrier|debris|pushable|tire|branch|cargo_box|cart/i, '<rect x="3" y="11" width="26" height="9" rx="2"/><path d="M9 11l-4 9M16 11l-4 9M23 11l-4 9M8 20v7M24 20v7"/>'],
   [/buffalo/i, '<ellipse cx="14" cy="18" rx="10" ry="6"/><circle cx="25" cy="13" r="4"/><path d="M22 10q-2-6-7-5M27 10q3-5 2-8M7 23v5M12 24v4M17 24v4M21 22v6"/>'],
   [/cow|animal/i, '<ellipse cx="14" cy="18" rx="10" ry="6"/><circle cx="25" cy="13" r="4"/><path d="M23 10l-1-3M27 10l1-3M7 23v5M12 24v4M17 24v4M21 22v6"/>'],
   [/car|van|vehicle/i, '<path d="M8 15l3-7h10l3 7z"/><rect x="3" y="15" width="26" height="8" rx="3"/><circle cx="9" cy="24" r="2.500"/><circle cx="23" cy="24" r="2.500"/>'],
@@ -960,24 +961,26 @@ for (const b of tabs) { b.addEventListener("click", () => selectTab(b)); b.addEv
 /* ---------------------------------------------------------------- tab Môi trường: thời tiết áp ngay khi thả thanh trượt, hoàn tác được */
 const wModel = () => document.querySelector("#w-seg input:checked").value;
 function weatherFields() {
-  const m = wModel(), show = { rate: m === "rain", spray: m === "rain", wet: m === "rain", v: m === "fog", p: m === "naive" };
+  const m = wModel(), show = { rate: m === "rain", spray: m === "rain", wet: m === "rain", v: m === "fog", p: m === "naive",
+    rings: m === "sensor", sector: m === "sensor", ghosts: m === "sensor" };
   for (const [k, on] of Object.entries(show)) $("w-f-" + k).hidden = !on;
   const set = (id, text) => { $("w-o-" + id).textContent = text; $("w-" + id).setAttribute("aria-valuetext", text); };
   const rate = Number($("w-rate").value), sp = Number($("w-spray").value);
   set("rate", `${rate} ${t("perHour")} (${dict().wLevels[rate < 10 ? 0 : rate < 30 ? 1 : rate < 60 ? 2 : 3]})`);
   set("spray", sp ? Math.round(sp * 100) + "%" : t("wOff")); set("wet", Math.round($("w-wet").value * 100) + "%");
   set("v", $("w-v").value + " m"); set("p", Math.round($("w-p").value * 100) + "%");
+  set("rings", $("w-rings").value); set("sector", $("w-sector").value + "°"); set("ghosts", num($("w-ghosts").value));
 }
 function renderWeather() {   // đưa thiết lập trong công thức lên các ô (sau hoàn tác, mở công thức, mở dữ liệu)
   const w = S.recipe.weather || {};
   document.querySelector(`#w-seg input[value="${w.model || "none"}"]`).checked = true;
-  for (const [id, d] of [["rate", 25], ["spray", 0], ["wet", 1], ["v", 50], ["p", 0.3]]) if (document.activeElement !== $("w-" + id)) $("w-" + id).value = w[id] ?? d;
+  for (const [id, d] of [["rate", 25], ["spray", 0], ["wet", 1], ["v", 50], ["p", 0.3], ["rings", 2], ["sector", 30], ["ghosts", 300]]) if (document.activeElement !== $("w-" + id)) $("w-" + id).value = w[id] ?? d;
   weatherFields();
 }
 $("w-box").addEventListener("input", weatherFields);
 $("w-box").addEventListener("change", () => {
   const w = { model: wModel() };
-  for (const id of ["rate", "spray", "wet", "v", "p"]) w[id] = Number($("w-" + id).value);
+  for (const id of ["rate", "spray", "wet", "v", "p", "rings", "sector", "ghosts"]) w[id] = Number($("w-" + id).value);
   S.before = null;
   change(() => { S.recipe.weather = w; }, t("weatherSet"));
 });

@@ -1,0 +1,42 @@
+{
+ "name": "Xe hàng rong và xe máy chở hàng cồng kềnh",
+ "prompt": "Tạo cảnh xe đẩy hàng rong ở mép đường và xe máy chở kiện hàng to hơn xe",
+ "frames": {
+  "where": {},
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "vendor_cart",
+   "count": 1,
+   "where": {
+    "zone": "roadside",
+    "range": [
+     6,
+     25
+    ]
+   },
+   "heading": "along"
+  },
+  {
+   "label": "motorcycle_cargo",
+   "count": [
+    1,
+    2
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     8,
+     30
+    ]
+   },
+   "heading": "along"
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}
