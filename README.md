@@ -402,7 +402,7 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 - Nhánh A train trên dữ liệu thật. Nhánh C: mỗi frame có 50% khả năng được thay bằng bản đã chèn 1 con bò (mô hình 3D) và 2 trẻ em (lấy từ 2 scene trên), đặt ngẫu nhiên trên lòng đường bằng luật P1. Hai nhánh cùng số bước, cùng seed, cùng frame nền.
 - Detector: pillar + đầu CenterPoint, viết bằng torch thuần, 6 lớp (car, truck, pedestrian, child, cattle, cyclist), tầm 40 m. Train 12.000 bước, batch 4, khoảng 16 phút một lượt trên RTX 3070. 3 seed mỗi nhánh.
 - Tập thử, không frame nào và không vật nguồn nào dùng chung với train:
-  - `test_real`: 45 scene còn lại (912 frame), dữ liệu thật.
+  - `test_real`: 45 scene còn lại (1.824 frame), dữ liệu thật.
   - `test_syn`: cùng các frame đó, chèn 1 con trâu và 2 trẻ em. Con trâu dùng mô hình 3D khác con bò của train. Trẻ em lấy từ scene-0103 của bản mini.
   - `child_real`: scene-0103 (val chính thức của nuScenes), 17 trẻ em thật.
 - Chỉ số: AP theo khoảng cách tâm (trung bình ngưỡng 0,5/1/2 m). `recall` là tỉ lệ bắt đúng lớp ở điểm ≥ 0,3 trong 1 m; `recall_any` cũng thế nhưng chấp nhận bất kỳ lớp nào. Chỉ tính nhãn thật có ≥ 5 điểm và trong 40 m.
@@ -427,13 +427,35 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 1. **Trên vật chèn, dữ liệu chèn có tác dụng rõ.** Không có nó, model không bao giờ gán lớp trâu (AP 0) và bỏ sót 81% số trâu. Có nó, model bắt 90% và gán đúng lớp. Con trâu ở tập thử dùng mô hình 3D khác con bò ở train, nên model không chỉ thuộc lòng một hình.
 2. **Lớp thường không tụt về AP.** Ở ngưỡng điểm 0,3, recall của ô tô giảm 0,8 điểm phần trăm và của người đi bộ giảm 1,6 điểm; báo nhầm của hai lớp này cũng giảm theo. Điểm tin cậy của model bị dịch xuống, chứ model không mất khả năng phát hiện.
 3. **Chưa chứng minh được tác dụng trên trẻ em thật.** Trên 17 trẻ em thật, bắt được tăng từ 45% lên 55%, nhưng các seed chồng nhau, nên chưa đạt tiêu chí. Cả hai nhánh gần như không gán đúng lớp "trẻ em" (AP khoảng 0,01).
-4. **Cái giá phải trả là báo nhầm.** Trên frame thật không có trâu bò, nhánh C báo nhầm 0,22 con trâu và 0,37 trẻ em mỗi frame, tức khoảng 200 và 330 hộp trên 912 frame. Để so sánh: ô tô có 8,5 báo nhầm mỗi frame ở cùng ngưỡng.
+4. **Cái giá phải trả là báo nhầm.** Trên frame thật không có trâu bò, nhánh C báo nhầm 0,22 con trâu và 0,37 trẻ em mỗi frame, tức khoảng 400 và 670 hộp trên 1.824 frame. Để so sánh: ô tô có 8,5 báo nhầm mỗi frame ở cùng ngưỡng.
 
 **Giới hạn của thí nghiệm này:**
 
 - Tập thử trâu bò cũng là dữ liệu chèn, cùng bộ dựng. Model có thể đã học dấu vết của bộ dựng chứ không phải hình dạng con vật. Muốn khẳng định cần LiDAR thật có trâu bò, mà nuScenes không có.
 - Chỉ có 17 trẻ em thật để thử. Trẻ em chèn có ít điểm (khoảng 6–7 điểm), gần ngưỡng 5 điểm.
 - Chỉ một kiến trúc nhỏ, một thành phố, 12.000 bước. Chưa thử tỉ lệ chèn khác 50%.
+
+**Đối chiếu với một detector pretrained** (`pillarnet.py pretrained`): PointPillars-FPN của MMDetection3D, cùng checkpoint với `detcheck.py`, train trên split train của toàn bộ nuScenes (khoảng 700 scene, 10 sweep gộp; ở đây nó nhận một sweep, như mọi model khác trong bảng). Model này có 10 lớp nhưng không có trẻ em hay trâu bò, nên với hai lớp đó chỉ đo được tỉ lệ bắt được dưới lớp bất kỳ. Chạy trên Mac bằng CPU, khoảng 13 phút cho cả ba tập.
+
+| Tập | Chỉ số | Pretrained | A | C |
+|---|---|---|---|---|
+| test_syn | trâu chèn: bắt được, lớp bất kỳ | 17% | 19% | 90% |
+| test_syn | trẻ em chèn: bắt được, lớp bất kỳ | 10% | 22% | 89% |
+| child_real | trẻ em thật: bắt được, lớp bất kỳ | 71% (12/17, đều là pedestrian) | 45% | 55% |
+| test_real | AP car / truck / pedestrian / cyclist | 0,887 / 0,482 / 0,744 / 0,354 | 0,815 / 0,318 / 0,614 / 0,103 | 0,815 / 0,315 / 0,615 / 0,094 |
+| test_real, chỉ 14 scene thuộc split val | AP car / pedestrian | 0,869 / 0,681 | | |
+
+1. **Detector lớn cũng mù với trâu bò**: chỉ bắt 17%, ngang model nhỏ chưa thấy trâu bò bao giờ (A: 19%). Nhiều dữ liệu hơn không thay được việc có mẫu của lớp hiếm.
+2. **Lớp thường: detector pretrained mạnh hơn hẳn**, kể cả trên 14 scene nó chưa từng thấy (31 trong 45 scene thử nằm trong split train của nó). Model nhỏ của thí nghiệm này chỉ dùng để so A với C, không để so với detector công bố.
+3. **Trẻ em chèn bị nhận ra kém hơn hẳn trẻ em thật, ở cùng số điểm.** Trẻ em chèn ở `test_syn` chính là trẻ em của scene-0103 được dời sang chỗ khác. Detector pretrained tìm ra 71% số trẻ em này ở chỗ gốc, nhưng chỉ 10% sau khi dời. Với vật 5–9 điểm: 8/12 trẻ em thật so với 222/2.172 trẻ em chèn. Với vật 10–19 điểm: 4/5 so với 6/231. Phép thử cặp của `detcheck.py` trên người lớn không thấy khoảng hở này (68% so với 69%). Độ cao của điểm không giải thích được: đỉnh đám điểm cách đáy hộp 1,02 m ở trẻ em chèn và 1,10 m ở trẻ em thật. Khả năng còn lại là bối cảnh (trẻ em chèn bị đặt một mình giữa lòng đường, khác chỗ và vật xung quanh ở frame gốc) hoặc kiểu phân bố điểm; chưa kiểm chứng.
+
+Điểm 3 làm yếu kết quả trẻ em của nhánh C. Model có thể đã học dấu vết của trẻ em chèn chứ không phải hình dạng trẻ em. Điều đó khớp với việc nhánh C không cải thiện trên trẻ em thật.
+
+Gói dữ liệu dùng cho detector pretrained được sinh trên Mac. Gói này lệch nhẹ so với gói trên PC: 2.403 trẻ em chèn so với 2.367, cùng 1.709 trâu và cùng 13.379 ô tô ở `test_real`. Kết quả: `results/rare/P_pretrained.json`; khoá `*_unseen` là phần tính riêng trên các scene thuộc split val.
+
+```
+../.venv-mmdet3d/bin/python pillarnet.py pretrained --pack pack --ckpt ../mmdet3d-ckpt/pp_fpn_nus.pth --out results/rare/P_pretrained.json
+```
 
 Chạy lại (Windows, có GPU; `run_rare.cmd` bỏ qua lượt đã có `res.json`):
 

@@ -318,6 +318,57 @@ def check(a):
     print("OK", {c: r["n"] for c, r in res.items()})
 
 
+# ---------------------------------------------------------------- detector pretrained (mmdet3d)
+MM_TO = {"car": "car", "truck": "truck", "bus": "truck", "trailer": "truck", "construction_vehicle": "truck",
+         "pedestrian": "pedestrian", "bicycle": "cyclist", "motorcycle": "cyclist"}  # rào, cọc tiêu: bỏ
+MM_CFG = "pointpillars/pointpillars_hv_fpn_sbn-all_8xb4-2x_nus-3d.py"
+
+
+def pretrained(a):
+    """PointPillars-FPN của mmdet3d, train trên split train của toàn bộ nuScenes, chấm trên cùng tập thử, cùng thước đo.
+    Nó không có lớp child/cattle, nên với hai lớp đó chỉ recall_any (bắt được dưới lớp bất kỳ) có nghĩa.
+    Phần lớn scene của test_real/test_syn nằm trong split train của nuScenes, tức detector đã thấy chúng: kết quả còn
+    được tính riêng trên các scene thuộc split val (khoá *_unseen)."""
+    import mmdet3d
+    from mmdet3d.apis import init_model
+    from mmdet3d.structures import Box3DMode, Det3DDataSample, LiDARInstance3DBoxes
+    from nuscenes.utils.splits import create_splits_scenes
+
+    dev = a.device or "cpu"
+    model = init_model(str(Path(mmdet3d.__file__).parent / ".mim" / "configs" / MM_CFG), str(a.ckpt), device=dev)
+    names = model.dataset_meta["classes"]
+    seen = set(create_splits_scenes()["train"])
+    res = {"arm": "P", "ckpt": a.ckpt.name}
+    for name in a.sets:
+        pk, dets, t0 = Pack(a.pack / name), [], time.time()
+        for i in range(len(pk.frames)):
+            p = pk.get(i)[0]
+            p = np.concatenate([p, np.zeros((len(p), 1), np.float32)], 1)  # x, y, z, Δt = 0 (một sweep)
+            sample = Det3DDataSample(metainfo=dict(box_type_3d=LiDARInstance3DBoxes, box_mode_3d=Box3DMode.LIDAR))
+            with torch.no_grad():
+                r = model.test_step(dict(inputs=dict(points=[torch.from_numpy(p).to(dev)]), data_samples=[sample]))[0]
+            r = r.pred_instances_3d
+            dets.append([[*bb[:7].tolist(), pk.classes.index(MM_TO[names[int(c)]]), float(s)]
+                         for bb, s, c in zip(r.bboxes_3d.tensor.cpu().numpy(), r.scores_3d.cpu().numpy(),
+                                             r.labels_3d.cpu().numpy()) if s >= 0.05 and names[int(c)] in MM_TO])
+        res[name] = score_set(pk, dets, len(pk.classes))
+        if a.save_dets:
+            json.dump(dets, open(a.save_dets / f"dets_{name}.json", "w"))
+        keep = [k for k, f in enumerate(pk.frames) if f["scene"] not in seen]
+        if len(keep) < len(pk.frames):
+            sub = Pack.__new__(Pack)
+            sub.__dict__.update(pk.__dict__, frames=[pk.frames[k] for k in keep])
+            res[name + "_unseen"] = score_set(sub, [dets[k] for k in keep], len(pk.classes))
+        print(f"{name}: {len(pk.frames)} frame ({len(keep)} chưa thấy), {time.time() - t0:.0f} s", flush=True)
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    json.dump(res, open(a.out, "w"), indent=1)
+    for s in a.sets:
+        for k in (s, s + "_unseen"):
+            if k in res:
+                print(k, {c: {m: None if v is None else round(v, 3) for m, v in r.items()
+                              if m in ("ap", "recall_any", "n")} for c, r in res[k].items()})
+
+
 # ---------------------------------------------------------------- demo
 COLOR = {"car": "tab:blue", "truck": "tab:purple", "pedestrian": "tab:green", "child": "tab:orange",
          "cattle": "tab:red", "cyclist": "tab:cyan"}
@@ -440,6 +491,13 @@ if __name__ == "__main__":
     c.add_argument("--pack", type=Path, required=True)
     r = sub.add_parser("report")
     r.add_argument("runs", type=Path)
+    q = sub.add_parser("pretrained")
+    q.add_argument("--pack", type=Path, required=True)
+    q.add_argument("--ckpt", type=Path, required=True, help="vd ../mmdet3d-ckpt/pp_fpn_nus.pth")
+    q.add_argument("--sets", nargs="+", default=["test_real", "test_syn", "child_real"])
+    q.add_argument("--device")
+    q.add_argument("--save-dets", type=Path, help="thư mục ghi phát hiện thô từng frame")
+    q.add_argument("--out", type=Path, default=Path("runs/P/res.json"))
     d = sub.add_parser("demo")
     d.add_argument("--pack", type=Path, required=True)
     d.add_argument("--models", type=Path, nargs="+", required=True, help="vd runs/A_s1/model.pt runs/C_s1/model.pt")
@@ -450,4 +508,4 @@ if __name__ == "__main__":
     d.add_argument("--device")
     d.add_argument("--out", type=Path, default=Path("demo.png"))
     a = ap.parse_args()
-    {"train": train, "check": check, "report": report, "demo": demo}[a.cmd](a)
+    {"train": train, "check": check, "report": report, "demo": demo, "pretrained": pretrained}[a.cmd](a)
