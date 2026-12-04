@@ -252,7 +252,7 @@ def frame_brief(name: str, fid: str, image: bool = False) -> dict:
 
 
 def spec_reference() -> dict:
-    return {"reference": scenespec.REFERENCE,
+    return {"reference": scenespec.REFERENCE, "meshes": mesh.names(),
             "scenarios": [{"file": f.name, "spec": json.loads(f.read_text())} for f in sorted(SCENARIOS.glob("*.json"))]}
 
 
