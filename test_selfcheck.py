@@ -10,7 +10,7 @@ import numpy as np
 
 from adapters import quat_R
 from core import Ground, bev_overlap, in_box, occlude, recount, wilson
-from insert import obstacles, place_at, rotate, tip, trajectory
+from insert import bank_frames, obstacles, place_at, rotate, tip, trajectory
 from weather import SPRAY_LEN, simulate, spray_points
 
 rng = np.random.default_rng(0)
@@ -148,6 +148,11 @@ def demo():
     assert diff_ci(same) == (0.0, 0.0, 0.0)  # vật chèn và vật nguồn giống hệt nhau: hiệu đúng bằng 0
 
     # một nhân, hai bản: web/py/ phải là bản chép nguyên của các module ở gốc, không được sửa riêng
+    # kho thưa: lớp hiếm (3 frame trong 1000) không được rơi mất khi lấy một trong mỗi 8 frame
+    fake = {"frames": {f"f{i}": {"boxes": [{"label": "car"}] + ([{"label": "child"}] if i in (5, 13, 21) else [])}
+                       for i in range(1000)}}
+    kept = bank_frames(fake, 8, per_label=50)
+    assert {"f5", "f13", "f21"} <= set(kept) and len(kept) == 125 + 3, len(kept)
     web = Path(__file__).resolve().parent / "web" / "py"
     stale = sorted(f.name for f in web.glob("*.py") if f.read_bytes() != (web.parent.parent / f.name).read_bytes())
     assert not stale, f"web/py lệch với nhân: {stale}. Chạy: sh web/sync.sh"

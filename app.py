@@ -79,10 +79,16 @@ def dataset_names() -> list[str]:
     return sorted(p.name for p in DATA.glob("*.json"))
 
 
-def get_ds(name: str) -> dict:
+def ds_path(name: str) -> Path:
+    """Đường dẫn của bộ dữ liệu; tên lạ thì báo lỗi dễ hiểu, không lộ đường dẫn trên máy."""
     if name not in dataset_names():
-        raise KeyError("dataset")
-    return cached(("ds", name), DATA / name, lambda: load_ds(DATA / name))
+        raise KeyError(f"Không có bộ dữ liệu “{name}”.")
+    return DATA / name
+
+
+def get_ds(name: str) -> dict:
+    p = ds_path(name)
+    return cached(("ds", name), p, lambda: load_ds(p))
 
 
 def ds_summary(name: str) -> dict:
@@ -93,15 +99,16 @@ def ds_summary(name: str) -> dict:
         return {"name": name, "frames": len(frames), "scenes": len({f.get("group") for f in frames}),
                 "labels": sum(classes.values()), "classes": classes.most_common(),
                 "has_map": bool(ds.get("map_root")), "has_seg": any(f.get("seg") for f in frames)}
-    return cached(("sum", name), DATA / name, make)
+    return cached(("sum", name), ds_path(name), make)
 
 
 def raw_bank(name: str) -> list[dict]:
     """Kho vật đầy đủ, kể cả mẫu người dùng đã loại."""
     def make():  # ponytail: bộ trên ~800 frame thì lấy thưa cho thử nhanh và đặt tay (đặt tay cần nhiều vật nguồn để khớp hướng); lô ngẫu nhiên luôn dùng kho đầy đủ
         ds = get_ds(name)
-        return insert.build_bank(ds, every=max(1, len(ds["frames"]) // 400))
-    return cached(("bank", name), DATA / name, make)
+        every = max(1, len(ds["frames"]) // 400)
+        return insert.build_bank(ds, fids=insert.bank_frames(ds, every) if every > 1 else None)
+    return cached(("bank", name), ds_path(name), make)
 
 
 def exclude_path(name: str) -> Path:
@@ -169,7 +176,10 @@ def bank_exclude(body: dict) -> dict:
         raise KeyError("Không có mẫu này trong kho.")
     ex = excluded(name)
     (ex.add if body.get("on") else ex.discard)(sid)
-    exclude_path(name).write_text(json.dumps(sorted(ex)))
+    if ex:
+        exclude_path(name).write_text(json.dumps(sorted(ex)))
+    else:   # không còn mẫu nào bị loại: bỏ file, khỏi để lại file "[]"
+        exclude_path(name).unlink(missing_ok=True)
     return {"id": sid, "excluded": sid in ex, "count": len(ex)}
 
 
@@ -183,7 +193,7 @@ def ds_brief(name: str) -> dict:
         return {**ds_summary(name), "donors": dict(get_bank(name)[1].most_common()), "meshes": mesh.names(),
                 "has_pose": all("pose" in f for f in frames), "locations": sorted({f["location"] for f in frames if f.get("location")}),
                 "desc_words": [w for w, _ in words.most_common(80)]}
-    return cached(("brief", name), DATA / name, make)
+    return cached(("brief", name), ds_path(name), make)
 
 
 def spec_bank(name: str, spec: dict) -> list:
@@ -568,7 +578,7 @@ def play(q: dict) -> dict:
 # ---------------------------------------------------------------- lô
 def run_dir(rid: str) -> Path:
     if not RUN_ID.match(rid) or not (RUNS / rid / "meta.json").exists():
-        raise KeyError("run")
+        raise KeyError(f"Không có lô “{rid}”.")
     return RUNS / rid
 
 

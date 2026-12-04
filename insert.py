@@ -40,10 +40,27 @@ MAX_SPIN = math.radians(15)  # đặt tay có chọn hướng: xoay vật quanh 
 MAX_DR = 0.1     # đặt tay: dịch dọc tia tối đa 10% khoảng cách (ít nhất 1 m), mật độ điểm lệch không quá ~20%
 
 
-def build_bank(ds: dict, min_pts: int = MIN_PTS, every: int = 1, min_vis: int = MIN_VIS) -> list[dict]:
-    """Kho vật thể: điểm trong hộp của mọi vật thật có ≥ min_pts điểm và lộ đủ, kèm độ cao mặt đất tại chỗ cũ."""
+def bank_frames(ds: dict, every: int, per_label: int = 100) -> list[str]:
+    """Frame để dựng kho thưa: một trong mỗi `every` frame, cộng thêm frame của lớp hiếm để lớp nào cũng còn chừng
+    per_label frame (lớp có ít hơn thì lấy hết). Lấy thưa đều theo every thì lớp chỉ có 22 frame còn 2-3 mẫu."""
+    ids = list(ds["frames"])
+    keep = set(ids[::every])
+    by: dict = {}
+    for fid in ids:
+        for label in {b["label"] for b in ds["frames"][fid]["boxes"]}:
+            by.setdefault(label, []).append(fid)
+    for fs in by.values():
+        if sum(f in keep for f in fs) < per_label:   # lớp phổ biến đã đủ frame từ lượt lấy thưa
+            keep.update(fs[::max(1, len(fs) // per_label)])
+    return [f for f in ids if f in keep]
+
+
+def build_bank(ds: dict, min_pts: int = MIN_PTS, every: int = 1, min_vis: int = MIN_VIS, fids=None) -> list[dict]:
+    """Kho vật thể: điểm trong hộp của mọi vật thật có ≥ min_pts điểm và lộ đủ, kèm độ cao mặt đất tại chỗ cũ.
+    fids: chỉ lấy các frame này (kho thưa, xem bank_frames); không có thì lấy một trong mỗi `every` frame."""
     bank = []
-    for fid, fr in list(ds["frames"].items())[::every]:
+    for fid in (list(ds["frames"])[::every] if fids is None else fids):
+        fr = ds["frames"][fid]
         if fr.get("source", "real") != "real":
             continue
         pts = read_pts(ds, fr)

@@ -237,9 +237,9 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
       <div class="card"><h3>Vật cần xem</h3><p class="muted">Bấm vào một vật để phóng tới chỗ nó; bấm lần nữa để về toàn cảnh.</p><ol class="objs" id="rv-list"></ol></div>
       <form class="card" id="rv-form">
         <fieldset><legend>Kết luận (bắt buộc)</legend><div class="opts">
-          <div class="opt"><input type="radio" name="verdict" id="rv-v1" value="hop_le" required><label for="rv-v1">Hợp lệ <kbd>1</kbd></label></div>
-          <div class="opt"><input type="radio" name="verdict" id="rv-v2" value="khong_hop_le"><label for="rv-v2">Không hợp lệ <kbd>2</kbd></label></div>
-          <div class="opt"><input type="radio" name="verdict" id="rv-v3" value="khong_chac"><label for="rv-v3">Không chắc <kbd>3</kbd></label></div></div></fieldset>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd1" value="hop_le" required><label for="rv-vd1">Hợp lệ <kbd>1</kbd></label></div>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd2" value="khong_hop_le"><label for="rv-vd2">Không hợp lệ <kbd>2</kbd></label></div>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd3" value="khong_chac"><label for="rv-vd3">Không chắc <kbd>3</kbd></label></div></div></fieldset>
         <fieldset><legend>Nếu không hợp lệ: vì sao?</legend><div class="opts" id="rv-reasons"></div></fieldset>
         <div><label class="top-l" for="rv-note">Ghi chú (không bắt buộc)</label><textarea id="rv-note" name="note" rows="2" maxlength="300"></textarea></div>
         <div class="row"><button type="submit" class="primary">Lưu và sang scene tiếp</button><button type="button" id="rv-back">Scene trước</button></div>
@@ -937,7 +937,7 @@ $("rv-form").addEventListener("submit", async (e) => {
 $("rv-back").addEventListener("click", () => { if (rvI > 0) { rvI -= 1; showReview(); } });
 document.addEventListener("keydown", (e) => {
   if (location.hash !== "#duyet" || $("rv-body").hidden || (e.target instanceof Element && e.target.matches("textarea, input[type=text], select")) || e.metaKey || e.ctrlKey || e.altKey) return;
-  const id = { 1: "rv-v1", 2: "rv-v2", 3: "rv-v3" }[e.key];
+  const id = { 1: "rv-vd1", 2: "rv-vd2", 3: "rv-vd3" }[e.key];   // không dùng rv-v2/rv-v3: đó là nút xem 2D/3D
   if (id) { $(id).checked = true; $(id).focus(); }
 });
 
