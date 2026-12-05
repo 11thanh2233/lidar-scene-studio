@@ -121,11 +121,11 @@ def survival_chart(csv_path: Path, out_png: Path, pick=("naive_0.5", "fog_100", 
 
 # ---------------------------------------------------------------- CVAT 3D
 # ---------------------------------------------------------------- ảnh duyệt
-def _rect(ax, b, color, lw=1.5):
+def _rect(ax, b, color, lw=1.5, z=2):
     c = corners(b)
-    ax.plot(*np.vstack([c, c[:1]]).T, color=color, linewidth=lw)
+    ax.plot(*np.vstack([c, c[:1]]).T, color=color, linewidth=lw, zorder=z)
     head = np.array([[b["x"], b["y"]], [b["x"] + math.cos(b["yaw"]) * b["length"] / 2, b["y"] + math.sin(b["yaw"]) * b["length"] / 2]])
-    ax.plot(*head.T, color=color, linewidth=lw)
+    ax.plot(*head.T, color=color, linewidth=lw, zorder=z)
 
 
 def render(ds, fid, fr, path: Path):
@@ -160,7 +160,7 @@ def render(ds, fid, fr, path: Path):
         z.scatter(pts[own, 0], pts[own, 1], s=3, c=SERIES[n], linewidths=0)
         for o in fr["boxes"]:
             if o is not b and math.hypot(o["x"] - b["x"], o["y"] - b["y"]) < 12:
-                _rect(z, o, INK2, 1)
+                _rect(z, o, INK2, 1, z=3)  # nổi trên hộp đang duyệt: vật nhỏ bị hộp chèn đè lên vẫn thấy
         _rect(z, b, SERIES[n], 1.5)
         z.set_xlim(b["x"] - 8, b["x"] + 8)
         z.set_ylim(b["y"] - 8, b["y"] + 8)
@@ -356,7 +356,7 @@ def review(ds, out: Path, seed: int = 42, limit: int | None = None):
         render(ds, fid, ds["frames"][fid], out / "img" / f"{fid}.png")
     opts = "".join(f'<div class="opt"><input type="checkbox" name="r_{k}" id="r_{k}" value="{k}">'
                    f'<label for="r_{k}">{html.escape(v)}</label></div>' for k, v in REASONS)
-    (out / "index.html").write_text(PAGE.replace("__REASONS__", opts).replace("__SCENES__", json.dumps(ids)))
+    (out / "index.html").write_text(PAGE.replace("__REASONS__", opts).replace("__SCENES__", json.dumps(ids)), encoding="utf-8")
     return len(ids)
 
 
@@ -406,7 +406,7 @@ def offroad(ds, synthetic_only: bool) -> dict:
 
 def report(runs: dict[str, Path], out: Path):
     """Bảng baseline -> pilot. Mỗi run là thư mục có dataset.json (stats của insert.py) và summary.json (validate.py)."""
-    lines = ["| Nhánh | Scene hợp lệ (chính thức: E1–E3) | Scene hợp lệ (mở rộng: E1–E5) | Vật chèn | Scene/giờ máy | Scene hợp lệ/giờ máy | Mã lỗi |",
+    lines = ["| Nhánh | Scene hợp lệ (E1–E3, theo câu chữ đề) | Scene hợp lệ (E1–E5, số chính) | Vật chèn | Scene/giờ máy | Scene hợp lệ/giờ máy | Mã lỗi |",
              "|---|---|---|---|---|---|---|"]
     for name, d in runs.items():
         st = json.loads((d / "dataset.json").read_text()).get("stats", {})
@@ -415,7 +415,7 @@ def report(runs: dict[str, Path], out: Path):
         codes = ", ".join(f"{k} {v}" for k, v in sm["codes"].items()) or "không có"
         lines.append(f"| {name} | {sm['valid_official_txt']} | {sm['valid_extended_txt']} | {sm['objects']} | {sph:,} | "
                      f"{round(sph * sm['valid_extended'] / max(sm['scenes'], 1)):,} | {codes} |")
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return "\n".join(lines)
 
 
