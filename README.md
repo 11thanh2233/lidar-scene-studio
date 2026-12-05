@@ -475,6 +475,19 @@ Số dưới đây: cả 404 frame bản mini, 3 seed (42, 7, 123), mỗi seed k
 - **Khoảng tin cậy hơi lạc quan**: 3 seed dùng chung 404 frame, nên 1212 scene không hoàn toàn độc lập. Dải "từng seed" cho thấy độ dao động thật giữa các lần chạy.
 - **Bảng này đo trước khi kho vật có bộ lọc mức lộ** (2026-12-03). Chạy lại sau khi lọc, trên 101 frame × 1 seed (`out_verify/report.md`), cho số cùng mức: geom 97/101 = 96% scene hợp lệ theo đáp án (Wilson 95%: 90–98%) và bắt 25/37 = 68% bẫy; seg 101/101 và 35/35. Chưa chạy lại cả 404 frame × 3 seed.
 
+**Nhánh `feature/curb-barrier`: chặn vùng đường loang qua bờ vỉa hè** (`core.Ground`, chỉ chế độ không bản đồ, không lidarseg). Lưới mặt đất 2 m bám theo cả vỉa hè nên độ cao so với mặt đất không tách được đường với vỉa hè (đã thử siết ngưỡng 15 cm xuống 6 cm và lọc intensity: đổi không quá 4 điểm %). Thay vào đó tìm **bậc**: ô 0,5 m lấy phân vị 30 của z điểm sát đất, hai ô liền nhau chênh > 8 cm (`CURB_M`) là bờ vỉa hè, và vùng đường loang từ xe không đi qua ô đó. Đo lại bằng `verify.py`, cùng 404 frame × 3 seed như bảng trên (Wilson 95% trong ngoặc):
+
+| Chế độ geom | Trước (`main`) | Sau |
+|---|---|---|
+| Bẫy vỉa hè/bãi/cỏ checker bắt được | 284/437 = 65% (60–69%) | 343/434 = 79% (75–83%) |
+| Chỗ trống trên đường thật được cho qua, trong 20 m | 80,2% (79–82%) | 78,3% (77–80%) |
+| Chỗ trống ngoài đường bị chặn, trong 20 m | 93,9% (93–95%) | 94,9% (94–96%) |
+| P1: scene hợp lệ theo đáp án (cận trên) | 94,6% | 94,2% |
+| P1: xe ngoài vùng lái được của bản đồ | 60/3627 | 64/3628 |
+| P1: xe chờm mép bản đồ (±0,5 m) | 643/3627 | 501/3628 |
+
+Checker bắt thêm bẫy rõ rệt (hai khoảng tin cậy không chồng nhau), đổi lại chặn oan thêm khoảng 2 điểm % chỗ trống trên đường thật. P1 không tốt lên: xe đặt sai vẫn lọt, vì chỗ đó không có bậc để thấy (cỏ ngang mặt đường, lối xe vào, bờ không được quét tới). Chế độ seg và có bản đồ không đổi. Cỏ sáng hơn mặt đường rõ (intensity trung vị khoảng 30–50 so với 1–9) nên là hướng tiếp theo. Chưa chạy lại trên VF: số VF ở mục 4 có thể đổi. Chậm thêm khoảng 30 ms mỗi frame; `nd.py` cho kết quả giống scipy.
+
 ### Bản đồ mở khoá khoảng cách xa
 
 Tỉ lệ vị trí trên làn xe thu dữ liệu đang chạy được checker nhận là mặt đường:

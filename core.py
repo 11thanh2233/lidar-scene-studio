@@ -22,6 +22,7 @@ except ImportError:  # bản web (Pyodide) không tải scipy vì nặng: dùng 
 VERSION = "0.1"
 MIN_PTS = 5          # số điểm tối thiểu của một vật (OpenPCDet filter_by_min_points)
 OBST_H = (0.3, 2.5)  # điểm cao hơn mặt đất trong dải này (m) được coi là vật cản
+CURB_M = 0.08       # không bản đồ, không lidarseg: bậc mặt đất lớn hơn mức này giữa hai ô 0,5 m liền nhau = bờ vỉa hè
 # Xe thu dữ liệu: cả VF lẫn nuScenes đều có trục dọc xe là y.
 EGO = dict(x=0.0, y=0.0, z=-1.0, length=5.0, width=2.2, height=2.0, yaw=math.pi / 2, label="ego")
 
@@ -239,7 +240,29 @@ class Ground:
             flat = surface(np.abs(h) <= 0.15)
             self.walk = flat
             ego = np.hypot(cx, cy) < 3.5
-            lab, _ = ndimage.label(flat | ego)
+            # Bờ vỉa hè: lưới mặt đất 2 m bám theo cả vỉa hè nên h không tách được, phải tìm BẬC. Ô 0,5 m lấy
+            # phân vị 30 của z các điểm sát đất (≥ 3 điểm); hai ô liền nhau chênh > CURB_M là bậc (mặt đường dốc
+            # ≤ ~10%, tức ≤ 5 cm trên 0,5 m). Vùng đường loang từ xe không được đi qua ô có bậc.
+            # ponytail: bờ vỉa hè có chỗ hở (lối xe vào, chỗ không quét tới) thì vẫn loang qua; verify.py đo được.
+            nf = 2 * m
+            sel = inr & (np.abs(h) < 0.3) & ~inb
+            fi = ((xyz[sel, :2] + r) / (self.c / 2)).astype(int)
+            k = fi[:, 0] * nf + fi[:, 1]
+            o = np.lexsort((xyz[sel, 2], k))
+            k, z = k[o], xyz[sel, 2][o]
+            u, st, cnt = np.unique(k, return_index=True, return_counts=True)
+            zc = np.full(nf * nf, np.nan)
+            zc[u[cnt >= 3]] = z[st[cnt >= 3] + (cnt[cnt >= 3] * 0.3).astype(int)]
+            zc = zc.reshape(nf, nf)
+            curb = np.zeros((nf, nf), bool)
+            with np.errstate(invalid="ignore"):
+                dx, dy = np.abs(np.diff(zc, axis=0)) > CURB_M, np.abs(np.diff(zc, axis=1)) > CURB_M
+            curb[1:] |= dx
+            curb[:-1] |= dx
+            curb[:, 1:] |= dy
+            curb[:, :-1] |= dy
+            curb = curb.reshape(m, 2, m, 2).any((1, 3))  # lưới 0,5 m -> lưới 1 m của road
+            lab, _ = ndimage.label((flat & ~curb) | ego)
             self.road = (lab == lab[m // 2, m // 2]) & ~ego
 
     def z(self, x, y):
