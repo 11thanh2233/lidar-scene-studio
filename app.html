@@ -77,6 +77,19 @@ ol.objs button[aria-pressed=true] { border-color: var(--fg); }
 ol.picks { margin: 0; padding: 0; list-style: none; display: grid; gap: .4rem; }
 ol.picks li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: .4rem; padding: .3rem .3rem .3rem .7rem; }
 ol.picks li > span { flex: 1 1 14rem; display: grid; }
+/* vòng xoay khi đang tải: <progress> không có value là bất định, trình đọc màn hình hiểu là đang bận; hiện sau 300 ms để thao tác nhanh không nháy */
+progress.spin { display: none; position: absolute; inset: 0; margin: auto; z-index: 2; inline-size: 2.75rem; block-size: 2.75rem; appearance: none; border: 0; border-radius: 50%;
+  background: conic-gradient(var(--ok) 0 30%, transparent 0) var(--line);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+  animation: spin-in 150ms 300ms both, spin 1s linear infinite; }
+progress.spin::-webkit-progress-bar, progress.spin::-webkit-progress-value { display: none; background: none; }
+progress.spin::-moz-progress-bar { display: none; background: none; }
+[aria-busy=true] progress.spin { display: block; }
+#bk-list, #f-bk-view { position: relative; }
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes spin-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { progress.spin { animation-duration: 150ms, 6s; } }
+@media (forced-colors: active) { progress.spin { forced-color-adjust: none; background: conic-gradient(CanvasText 0 30%, Canvas 0); } }
 canvas.orbit { cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 canvas.pick { cursor: crosshair; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .tag { font-weight: 600; }
@@ -229,9 +242,9 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
       <p class="muted">Phóng to, thu nhỏ: hai nút trên; hoặc giữ Ctrl (⌘ trên Mac) rồi lăn chuột; hoặc chụm hai ngón trên bàn di chuột. Hình phóng về phía con trỏ.</p>
       <p class="muted cam3" hidden>Kéo chuột trên hình để xoay góc nhìn, hoặc dùng ba thanh trượt. Bấm một vật trong danh sách để tới gần nó. Độ cao vẽ so với mặt đất tại chỗ: vật lơ lửng hiện rõ khe hở dưới đáy khối. Vật có nhãn dựng từ chính các điểm trong hộp: xám là vật thật, có màu là vật chèn. Nhà và cây không dựng.</p>
     </form>
-    <div class="views">
+    <div class="views" id="rv-views">
       <figure><figcaption>Scene gốc</figcaption><canvas id="rv-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
-      <figure><figcaption>Scene cần duyệt</figcaption><canvas id="rv-c1" role="img" aria-label="Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+      <figure style="position: relative;"><figcaption>Scene cần duyệt</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="rv-c1" role="img" aria-label="Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
     </div>
     <div class="cols">
       <div class="card"><h3>Vật cần xem</h3><p class="muted">Bấm vào một vật để phóng tới chỗ nó; bấm lần nữa để về toàn cảnh.</p><ol class="objs" id="rv-list"></ol></div>
@@ -288,9 +301,9 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
     <p class="muted">Phóng to, thu nhỏ: hai nút trên; hoặc giữ Ctrl (⌘ trên Mac) rồi lăn chuột; hoặc chụm hai ngón trên bàn di chuột. Hình phóng về phía con trỏ.</p>
     <p class="muted cam3" hidden>Kéo chuột trên hình để xoay góc nhìn, hoặc dùng ba thanh trượt. Ở chế độ Đặt tay: bấm để đặt vật, giữ Shift rồi kéo để đặt kèm hướng. Độ cao vẽ so với mặt đất tại chỗ, nên mặt đường hiện ra phẳng. Khối low poly: mỗi vật có nhãn dựng từ chính các điểm LiDAR trong hộp của nó (gom thành ô vuông nhỏ), kèm hình mờ theo lớp làm khung; xám là vật có nhãn thật, xanh là vật chèn đạt, cam là vật chèn có lỗi. Mặt đường, vỉa hè tô nền; vạch chia làn nét đứt, dải phân cách nét liền, vạch qua đường mảng sáng (lấy từ bản đồ); gờ thấp không có nhãn (con lươn, bó vỉa, rào thấp) là khối thấp màu nhạt. Nhà và cây không dựng, cột cam có dấu ✗ là vị trí không đặt được.</p>
   </form>
-  <div class="views">
+  <div class="views" id="p-views">
     <figure><figcaption>Scene gốc</figcaption><canvas id="p-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
-    <figure><figcaption id="p-cap">Sau khi chèn</figcaption><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+    <figure style="position: relative;"><figcaption id="p-cap">Sau khi chèn</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
   </div>
   <div class="card" id="p-export-card">
     <h3 id="t-p-export">Xuất sang CVAT</h3>
@@ -364,8 +377,9 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
     <h1 id="bank-title">Kho mẫu vật</h1>
     <form method="dialog"><button>Đóng</button></form>
   </div>
-  <p class="muted">Mỗi mẫu là các điểm LiDAR của một vật thật đã gán nhãn; khi chèn, máy chép đúng các điểm này sang chỗ mới. Hình nhìn từ trên xuống, đầu vật quay sang phải (vạch liền); vạch nét đứt chỉ phía cảm biến đã quét, tức là mặt vật có điểm.</p>
+  <p class="muted">Mỗi mẫu là các điểm LiDAR của một vật thật đã gán nhãn; khi chèn, máy chép đúng các điểm này sang chỗ mới. Hình nhìn ngang từ hông vật, ngang tầm vật, để thấy dáng và chiều cao; đầu vật quay sang phải (mũi tên liền), vạch nét đứt chỉ phía cảm biến đã quét, tức là mặt vật có điểm. Mở một mẫu để xoay góc nhìn.</p>
   <div id="bk-list">
+    <progress class="spin" aria-label="Đang tải"></progress>
     <form class="row" id="f-bank" style="align-items: end; margin-block-end: .75rem;">
       <div><label class="top-l" for="bk-label">Lớp</label><select id="bk-label" style="inline-size: auto;"></select></div>
       <div><label class="top-l" for="bk-sort">Sắp xếp</label><select id="bk-sort" style="inline-size: auto;"><option value="pts">Nhiều điểm trước</option><option value="dist">Gần cảm biến trước</option></select></div>
@@ -378,9 +392,10 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
     <button type="button" id="bk-back" style="margin-block-end: .75rem;">Về danh sách</button>
     <div class="bank-detail">
       <form id="f-bk-view" style="display: grid; gap: .5rem;">
+        <progress class="spin" aria-label="Đang tải"></progress>
         <canvas id="bk-c" class="orbit" role="img" aria-label="Điểm của mẫu trong không gian 3D"></canvas>
-        <div><label class="top-l" for="bk-az">Xoay: <output id="bk-o-az"></output></label><input type="range" id="bk-az" min="-180" max="180" step="1" value="-35"></div>
-        <div><label class="top-l" for="bk-pitch">Độ cao góc nhìn: <output id="bk-o-pitch"></output></label><input type="range" id="bk-pitch" min="0" max="90" step="1" value="30"></div>
+        <div><label class="top-l" for="bk-az">Xoay: <output id="bk-o-az"></output></label><input type="range" id="bk-az" min="-180" max="180" step="1" value="0"></div>
+        <div><label class="top-l" for="bk-pitch">Độ cao góc nhìn: <output id="bk-o-pitch"></output></label><input type="range" id="bk-pitch" min="0" max="90" step="1" value="0"></div>
         <fieldset><legend>Tô màu điểm</legend><div class="opts">
           <div class="opt"><input type="radio" name="bk-color" id="bk-ch" value="h" checked><label for="bk-ch">Theo độ cao</label></div>
           <div class="opt"><input type="radio" name="bk-color" id="bk-ci" value="i"><label for="bk-ci">Theo cường độ phản xạ</label></div></div></fieldset>
@@ -425,6 +440,7 @@ const LETTER = (i) => String.fromCharCode(65 + i);
 const WX = { none: "Trời quang", fog: "Sương", rain: "Mưa", naive: "Bỏ điểm đều" };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
 
+const busy = (id, on) => $(id).setAttribute("aria-busy", on);   // hiện vòng xoay trong khung có id này
 async function api(path, body) {
   const r = await fetch("/api/" + path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({ error: "Server trả lời không đọc được." }));
@@ -921,9 +937,10 @@ async function showReview() {
   form.reset();
   if (s.review) { form.elements.verdict.value = s.review.verdict; s.review.reasons.split(" ").filter(Boolean).forEach((k) => { const c = $("rv-r-" + k); if (c) c.checked = true; }); form.elements.note.value = s.review.note; }
   $("rv-title").textContent = `Scene ${rvI + 1}/${rvScenes.length}` + (s.review ? " (đã duyệt, đang sửa)" : "");
-  $("rv-msg").textContent = "Đang tải scene…";
+  $("rv-msg").textContent = "Đang tải scene…"; busy("rv-views", true);
   try { const res = await api(`runs/${rvRun}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`); rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res); $("rv-msg").textContent = ""; }
   catch (e) { $("rv-msg").textContent = "Không tải được scene: " + e.message; }
+  busy("rv-views", false);
   $("rv-title").focus(); rvShown = performance.now();
 }
 $("rv-form").addEventListener("submit", async (e) => {
@@ -1061,7 +1078,7 @@ function renderPicks(log, boxes) {
 async function initPlay() {
   if (!current) return;
   if (playLoaded !== current) {
-    $("p-status").textContent = "Đang tải danh sách scene…";
+    $("p-status").textContent = "Đang tải danh sách scene…"; busy("p-views", true);
     try {
       const r = await api("frames?dataset=" + encodeURIComponent(current)); flip = r.flip; $("p-scene").replaceChildren(...r.frames.map((f) => new Option(f.name, f.id)));
       $("p-label").replaceChildren(new Option("Mọi lớp", ""), ...(datasets.find((d) => d.name === current) || { classes: [] }).classes.map(([c, n]) => new Option(`${c} (${fmt(n)} nhãn)`, c)),
@@ -1071,7 +1088,7 @@ async function initPlay() {
       try { picks = JSON.parse(store.get("n3.picks." + current, "{}")) || {}; } catch { picks = {}; }
       playLoaded = current;
     }
-    catch (e) { $("p-status").textContent = e.message; return; }
+    catch (e) { $("p-status").textContent = e.message; busy("p-views", false); return; }
   } else flip = current.startsWith("vf");
   playFields(); runPlay();
 }
@@ -1080,7 +1097,7 @@ async function runPlay() {
   const manual = playMode() === "manual";
   if (manual) q.set("picks", JSON.stringify(myPicks()));
   pv.pins = manual ? myPicks() : [];
-  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)";
+  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)"; busy("p-views", true);
   try {
     const res = await api("play?" + q); if (my !== playTicket) return;
     pv.blocks = res.blocks ? atob(res.blocks) : ""; pv.marks = res.marks; if (manual) pv.pins = myPicks().map((p, i) => ({ ...p, fail: !!res.picks[i] && !res.picks[i].placed }));
@@ -1093,6 +1110,7 @@ async function runPlay() {
       st.desc ? `Mô tả scene: ${st.desc}.` : "", `Thời gian chạy: ${st.ms} ms.`].filter(Boolean).join(" ");
     $("p-status").textContent = "";
   } catch (e) { if (my === playTicket) $("p-status").textContent = "Lỗi: " + e.message; }
+  finally { if (my === playTicket) busy("p-views", false); }
 }
 const schedulePlay = () => { clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };
 $("f-play").addEventListener("submit", (e) => e.preventDefault());
@@ -1188,7 +1206,7 @@ function drawSample(canvas, d, o) {
 }
 const sampleText = (d) => `${d.label}, ${fmt(d.n)} điểm, cách cảm biến ${String(d.dist).replace(".", ",")} m`;
 async function bankPage() {
-  $("bk-msg").textContent = "Đang tải…";
+  $("bk-msg").textContent = "Đang tải…"; busy("bk-list", true);
   try {
     const q = new URLSearchParams({ dataset: current, label: $("bk-label").value, sort: $("bk-sort").value, offset: bk.offset, limit: bk.limit });
     const r = await api("bank?" + q);
@@ -1200,14 +1218,15 @@ async function bankPage() {
     $("bk-msg").textContent = `${fmt(r.total)} mẫu · trang ${page}/${pages}` + (r.excluded ? ` · ${fmt(r.excluded)} mẫu đã loại (vẫn hiện, mờ đi)` : "");
     $("bk-prev").disabled = bk.offset === 0; $("bk-next").disabled = bk.offset + bk.limit >= r.total;
     $("bk-grid").replaceChildren(...r.items.map((d) => {
-      const cv = el("canvas", { role: "img", ariaLabel: "Mẫu nhìn từ trên xuống" });
+      const cv = el("canvas", { role: "img", ariaLabel: "Mẫu nhìn ngang từ hông vật" });
       const b = el("button", { type: "button", onclick: () => bankItem(d.id) }, cv, el("span", { textContent: sampleText(d) + (d.excluded ? " · đã loại" : "") }));
       if (d.excluded) b.dataset.off = "";
-      requestAnimationFrame(() => drawSample(cv, d, {}));
+      requestAnimationFrame(() => drawSample(cv, d, { three: true }));   // az = pitch = 0: nhìn ngang từ hông
       return el("li", {}, b);
     }));
     if (!r.items.length) $("bk-grid").append(el("li", { className: "empty", textContent: "Không có mẫu nào khớp bộ lọc." }));
   } catch (e) { $("bk-msg").textContent = "Lỗi: " + e.message; }
+  busy("bk-list", false);
 }
 function bankView() {
   const az = Number($("bk-az").value), pitch = Number($("bk-pitch").value);
@@ -1215,7 +1234,7 @@ function bankView() {
   if (bk.item) drawSample($("bk-c"), bk.item, { three: true, az: az * Math.PI / 180, pitch: pitch * Math.PI / 180, color: $("bk-ci").checked ? "i" : "h" });
 }
 async function bankItem(id) {
-  $("bk-list").hidden = true; $("bk-detail").hidden = false; $("bk-act-msg").textContent = ""; $("bk-name").textContent = "Đang tải mẫu…"; $("bk-stats").replaceChildren();
+  $("bk-list").hidden = true; $("bk-detail").hidden = false; $("bk-act-msg").textContent = ""; $("bk-name").textContent = "Đang tải mẫu…"; $("bk-stats").replaceChildren(); busy("f-bk-view", true);
   try {
     const d = bk.item = await api(`bank/item?dataset=${encodeURIComponent(current)}&id=${encodeURIComponent(id)}`), st = d.stats;
     $("bk-name").textContent = sampleText(d);
@@ -1231,6 +1250,7 @@ async function bankItem(id) {
     $("bk-c").setAttribute("aria-label", `Điểm của mẫu ${sampleText(d)} trong không gian 3D; hộp nhãn vẽ khung, vạch liền là hướng đầu vật, vạch nét đứt là phía cảm biến`);
     requestAnimationFrame(bankView);
   } catch (e) { $("bk-name").textContent = "Lỗi: " + e.message; }
+  busy("f-bk-view", false);
 }
 function openBank(id) {
   if (!current) return;

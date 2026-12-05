@@ -67,6 +67,7 @@
     <h1 id="t-hero" data-i="hero">Chèn vật thể và mô phỏng thời tiết cho point cloud LiDAR</h1>
     <p class="lead" data-i="heroText">Mở bộ dữ liệu của bạn, đặt thêm xe, người, động vật vào từng frame, xem kết quả kiểm tra hợp lệ ngay khi đặt, rồi xuất một gói nhập thẳng vào CVAT. Mọi phép tính chạy trong trình duyệt này; dữ liệu không rời máy bạn.</p>
     <div class="drop" id="drop">
+      <progress class="spin" aria-label="Đang tải" data-i-aria="loading"></progress>
       <svg class="ic xl" aria-hidden="true"><use href="#i-upload"/></svg>
       <p class="drop-title" data-i="dropTitle">Kéo file hoặc thư mục vào đây</p>
       <p class="muted" data-i="dropFormats">Zip CVAT 3D · thư mục KITTI · thư mục nuScenes · các file .pcd / .bin rời</p>
@@ -140,7 +141,8 @@
       </div>
     </div>
 
-    <div class="viewport">
+    <div class="viewport" id="viewport">
+      <progress class="spin" aria-label="Đang tải" data-i-aria="loading"></progress>
       <canvas id="gl" role="img" aria-label="Khung nhìn 3D của point cloud. Mọi vật đã chèn đều có trong danh sách Vật đã chèn." data-i-aria="canvas"></canvas>
       <p class="hud" id="hud" hidden></p>
       <div class="rays" id="rays" hidden>
