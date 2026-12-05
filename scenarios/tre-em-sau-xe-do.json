@@ -1,0 +1,42 @@
+{
+ "name": "Trẻ em chạy ra từ sau xe đang đỗ",
+ "prompt": "Tạo 20 cảnh có trẻ em chạy ra từ sau xe đang đỗ",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 6
+ },
+ "objects": [
+  {
+   "label": "pedestrian_child",
+   "count": 1,
+   "where": {
+    "zone": "roadside",
+    "range": [
+     6,
+     30
+    ],
+    "hidden_by": {
+     "label": [
+      "car",
+      "truck",
+      "bus"
+     ],
+     "visible": [
+      0.25,
+      0.7
+     ]
+    }
+   },
+   "heading": "across",
+   "motion": {
+    "type": "cross",
+    "speed": 2.5
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

@@ -40,6 +40,9 @@ Không cần gõ lệnh pipeline. Năm màn hình theo đúng thứ tự làm vi
 3. **Kết quả**: tỉ lệ scene hợp lệ, mã lỗi, cân bằng lớp, kết quả người duyệt; so hai lô cạnh nhau; xuất file CVAT 3D và báo cáo. Nút **"Đẩy sang CVAT trên máy"** tạo thẳng một task 3D ở `http://localhost:8080` (point cloud + mọi cuboid, định dạng Datumaro 3D 1.0) qua REST, dùng phiên đăng nhập CVAT sẵn có của trình duyệt: không nhập mật khẩu, không lưu gì về tài khoản. Cần mở ứng dụng bằng `localhost` (không phải `127.0.0.1`) và đã đăng nhập CVAT trong cùng trình duyệt. CVAT ở địa chỉ khác trên máy: `python3 app.py --cvat http://localhost:<cổng>`. Mỗi cuboid mang thuộc tính `origin` = `real` hoặc `synthetic`: trong CVAT dùng Filters với `origin == synthetic` để chỉ xem vật chèn. Bộ dữ liệu có ảnh camera (nuScenes: 6 camera mỗi khung hình) thì task kèm ảnh làm ảnh bối cảnh; ảnh là ảnh thật nên không có vật chèn. Mỗi ảnh kèm file thông số camera `<ảnh>.json` (kiểu Supervisely: `meta.sensorsData.intrinsicMatrix` 3×3 và `extrinsicMatrix` 3×4 LiDAR → camera, lấy từ nuScenes qua `data/nusc.json`). CVAT từ 2.84 đọc file này và tự chiếu mọi cuboid lên ảnh, cập nhật ngay khi sửa cuboid; không cần vá CVAT. Với CVAT cũ hơn: `python3 tools.py cvat --bake` vẽ sẵn hình chiếu tĩnh lên ảnh (`tools.project_boxes`: vật thật nét xanh mảnh, vật chèn nét cam đậm kèm tên lớp).
 4. **Duyệt**: người duyệt xem từng scene, kết luận, chọn lý do; kết quả ghi thẳng vào `runs/<mã lô>/reviews.csv` kèm thời gian. Mặc định duyệt mù (ẩn kết quả của máy). Có cùng ô "Kiểu xem" như màn Thử nhanh: 2D, hoặc 3D kèm khối low poly; vật lơ lửng hiện khe hở dưới đáy khối.
 5. **Thử nhanh**: đổi tham số trên một scene và xem ngay. Khung **"Xuất sang CVAT"** ngay tại đây đẩy thẳng thứ đang xem thành một task trong CVAT trên máy, hoặc xuất `task.zip` + `annotations.zip`, không cần tạo lô: xuất scene đang xem với đúng tham số đang chọn; ở chế độ Đặt tay là mọi scene có vị trí đặt tay, nên một quỹ đạo qua nhiều frame ra thành một track. File của lần xuất gần nhất nằm ở `runs/quick/`. Chế độ **Đặt tay**: chọn lớp, bấm vào bản đồ (hoặc nhập x, y) để đặt vật đúng điểm đó; kéo chuột, nhập góc hoặc bấm "Xoay" để chọn hướng đầu vật; "Kiểu xem" đổi giữa 2D từ trên xuống và 3D phối cảnh (kéo chuột hoặc thanh trượt để xoay góc nhìn; 3D vẽ độ cao so với mặt đất tại chỗ nên điểm bấm trên nền cho đúng toạ độ x, y); phóng to, thu nhỏ bằng hai nút, Ctrl/⌘ + lăn chuột hoặc chụm hai ngón, ở cả 2D và 3D; trong 3D, ô "Dựng khối low poly" dựng những thứ có nhãn hoặc có trong bản đồ, không dựng nhà và cây: mỗi vật có nhãn là các ô vuông nhỏ gom từ chính điểm LiDAR trong hộp, kèm hình mờ theo lớp làm khung; vạch chia làn, dải phân cách, vạch qua đường lấy từ bản đồ; gờ thấp không nhãn (con lươn, bó vỉa, rào dưới 1,5 m) là khối thấp: vật chèn đạt màu xanh, có lỗi màu cam, vị trí không đặt được là cột cam có dấu ✗; nền tô màu cho biết vùng đặt được; vị trí không đạt ghi rõ lý do. Nút "Lưu … thành lô" đưa các scene đã đặt tay sang bước 3 và 4.
+   - **Kho mẫu vật**: lưới mọi mẫu trong kho (điểm thật của một vật đã gán nhãn), lọc theo lớp, sắp theo số điểm hoặc khoảng cách. Bấm một mẫu để xem 3D: hộp nhãn, hướng đầu vật, phía cảm biến đã quét (mặt nào có điểm), tô theo độ cao hoặc cường độ phản xạ, kích thước, khe đáy hộp với mặt đất. "Đặt bằng mẫu này" chuyển sang Đặt tay và lần bấm kế tiếp chỉ dùng đúng mẫu đó (bỏ điều kiện khoảng cách và góc nhìn, luật đặt giữ nguyên; mẫu ở gần hơn chỗ đặt thì bỏ bớt điểm cho đúng mật độ). "Loại khỏi kho" ghi mã mẫu vào `data/<bộ>.exclude`; mọi lần chèn sau (Thử nhanh, lô, bản mô tả, MCP) bỏ qua mẫu đó, "Đưa lại vào kho" để hoàn tác. Mỗi vật đã chèn có nút "Xem mẫu nguồn".
+   - **Đặt theo vùng**: chọn lớp, số lượng, vùng (cắt ngang trước xe, làn mình, làn ngược chiều, lề, bất kỳ chỗ nào trên đường), hướng, đi thành nhóm; máy dùng bộ đặt vật của bản mô tả cảnh cho frame đang xem và thêm kết quả thành các vị trí đặt tay để xoay hoặc bỏ từng cái.
+   - **Nhập mô hình 3D (.obj)**: file tính bằng mét, trục x là hướng đầu, z hướng lên, tối đa 5 MB. Server chỉ giữ dòng `v` và `f`, từ chối số không hữu hạn, chỉ số mặt sai, kích thước ngoài 0,1–20 m và tên trùng một lớp có thật. Mô hình lưu ở `meshes/<tên>.obj`, dùng được ở Đặt tay, Đặt theo vùng và bản mô tả cảnh. Dựng sẵn: bò, trâu, chó, dê, hươu (chung một khung bốn chân, khác kích thước).
 
 Ứng dụng gọi đúng các hàm của pipeline nên kết quả giống khi chạy script. Server chỉ nghe trên 127.0.0.1 và từ chối yêu cầu đến từ trang web khác. Lô 30 scene chiếm khoảng 60 MB; xoá lô bằng nút "Xoá" trong bảng.
 
@@ -82,7 +85,7 @@ Bốn tính năng cho ca hiếm, đều nằm ở màn **Thử nhanh**, chế đ
 | Tính năng | Cách dùng | Cách làm | Giới hạn |
 |---|---|---|---|
 | **Quỹ đạo qua nhiều frame** | Nhập điểm đầu, điểm cuối, số frame; hoặc đánh dấu "Kéo trên bản đồ để vẽ quỹ đạo" rồi kéo | `insert.trajectory`: vật đi thẳng đều trong hệ toàn cục, đổi về hệ cảm biến của từng frame theo pose và thời điểm, nên chuyển động của xe đã được bù. Cả quỹ đạo dùng chung một mã `track` và một kích thước hộp; đẩy sang CVAT thành một track | Chỉ đi thẳng, tốc độ đều. Mỗi frame có thể lấy một vật nguồn khác nhau (trừ lớp mô hình 3D). Cần pose từng frame (bộ VF không có) |
-| **Vật từ mô hình 3D** | Chọn lớp `cow` hoặc `buffalo` ở ô "Lớp vật chèn" | `mesh.py`: bắn lại chùm tia của chính scene đích (góc ngẩng từng vòng quét, bước góc phương vị) vào lưới tam giác. Che khuất và bóng xử lý như vật khác. Đặt file `meshes/<tên lớp>.obj` (mét, trục x = đầu, z = lên) để thêm lớp hoặc thay mô hình dựng sẵn | Mô hình dựng sẵn là hình học thô (ellipsoid + hộp), đủ cho LiDAR 32 tia. Vật đứng yên tư thế, không cử động chân. Độ phản xạ là ước lượng |
+| **Vật từ mô hình 3D** | Chọn lớp `cow`, `buffalo`, `dog`, `goat`, `deer` (hoặc mô hình đã nhập) ở ô "Lớp vật chèn" | `mesh.py`: bắn lại chùm tia của chính scene đích (góc ngẩng từng vòng quét, bước góc phương vị) vào lưới tam giác. Che khuất và bóng xử lý như vật khác. Đặt file `meshes/<tên lớp>.obj` (mét, trục x = đầu, z = lên) để thêm lớp hoặc thay mô hình dựng sẵn | Mô hình dựng sẵn là hình học thô (ellipsoid + hộp), đủ cho LiDAR 32 tia. Vật đứng yên tư thế, không cử động chân. Độ phản xạ là ước lượng |
 | **Cảnh tai nạn** | Đánh dấu "Cảnh tai nạn: bỏ luật vị trí", chọn "Tư thế của vật" | `free`: bỏ kiểm tra trên đường, chồng vật, vật cản, chiều làn, chênh mặt đất; hướng nào cũng nhận. Vẫn giữ bám mặt đất, che khuất, không đè xe mang cảm biến. Tư thế nằm nghiêng / lật ngửa: xoay điểm quanh trục dọc thân (`insert.tip`), hộp đổi chỗ rộng ↔ cao | Điểm của vật lật là mặt cảm biến từng thấy khi vật đứng thẳng, chỉ xoay đi. Không có xe móp. Máy chấm gắn mã `I_free` và miễn E1, E2, E4, W8 cho các vật này |
 | **Mưa to và bụi nước** | Thanh "Cường độ mưa" (5–150 mm/giờ) và "Bụi nước sau xe đang chạy" | Bụi nước (`weather.spray_points`): tia nào của scene xuyên qua khối bụi sau đuôi xe đang chạy thì có xác suất dội lại sớm từ trong khối đó. Xe đang chạy lấy từ thuộc tính `vehicle.moving` của nuScenes | Mưa mới khớp một ngày mưa ở Boston; trên 30 mm/giờ là ngoại suy. Khối bụi là hình hộp với tham số ước lượng, chưa khớp dữ liệu thật |
 
@@ -97,6 +100,90 @@ Trên nuScenes mini, `nusc_plus.json` thêm 45 `pedestrian_child`, 13 `debris`, 
 Khi đặt tay, nếu kho không có vật nguồn ở khoảng cách tương tự thì tool lấy vật nguồn ở gần hơn (tới 3 lần) rồi bỏ bớt điểm theo bình phương tỉ lệ khoảng cách. Vật nguồn được ưu tiên theo độ khớp mặt đất; ngưỡng chênh mặt đất nới theo khoảng cách (0,04·r, tối thiểu 0,5 m). Lớp người đi bộ nhận mọi hướng.
 
 Đã thử (nuScenes mini, scene-0757, 6 frame liên tiếp, xe đứng yên): người chạy ngang đường 12 m và bò đi ngang 10 m, mưa 80 mm/giờ có bụi nước. Cả 12 vật đặt được, 6/6 scene hợp lệ, hộp của mỗi quỹ đạo giống nhau ở cả 6 frame; đẩy sang CVAT ra 2 track, frame đúng thứ tự thời gian.
+
+### Bản mô tả cảnh (`scenespec.py`)
+
+Thay vì đặt tay từng frame, viết một file JSON nói cảnh cần gì: chọn frame nào, vật gì, bao nhiêu, ở vùng nào so với xe, đứng yên hay di chuyển, thời tiết gì. `scenespec.py` chọn frame, tìm chỗ đặt được trong vùng đó và sinh ra đúng danh sách vị trí đặt tay của lô. Mọi vật vẫn qua `insert.fit` và checker; bản mô tả không có cách nào bỏ qua hai phép kiểm đó. Đây là phần AI sẽ viết khi tool chạy qua MCP (kế hoạch ở `docs/superpowers/`).
+
+```sh
+python3 scenespec.py                                                                                   # tự kiểm
+python3 -I scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --preview 3   # thử 3 cảnh
+python3 -I scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --run out/spec_gia_suc
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `frames.where` | Lọc frame: `desc_any`, `desc_all`, `location` (khớp chuỗi con, không phân biệt hoa thường), `max_objects`, `has_labels`, `min_road_m2` |
+| `frames.scenes`, `frames.length` | Số cảnh xin, số frame liên tiếp mỗi cảnh. Mỗi frame gốc chỉ dùng một lần; thiếu thì làm ít hơn và báo hụt |
+| `objects[].label`, `count` | Lớp trong kho hoặc tên mô hình 3D; một số hoặc `[nhỏ, lớn]` mỗi cảnh. Cảnh không đạt số nhỏ thì bị bỏ |
+| `objects[].where` | `zone`: `ego_lane`, `oncoming_lane`, `road`, `roadside`, `crossing`, `anywhere` (bỏ luật vị trí). `range`: khoảng cách tới xe. `side`: `left`, `right`, `any` |
+| `objects[].where.hidden_by` | `{"label": [lớp], "visible": [nhỏ, lớn]}`: chỉ đặt trong bóng (nhìn từ cảm biến) của một vật thật đứng yên thuộc các lớp đó (`moving` sai; bộ không có trường này thì nhận mọi hộp), quá mặt xa của vật che 0,2–3 m, nới 0,6 m mỗi mép; giữ vị trí có phần điểm còn thấy sau che khuất trong khoảng xin (mặc định 25–70%; sàn 25% của `fit` vẫn giữ) |
+| `objects[].heading` | `along`, `against`, `across`, `random`, hoặc góc radian |
+| `objects[].group.spacing` | Đặt cả nhóm: mỗi thành viên cách thành viên gần nhất trong khoảng này |
+| `objects[].motion` | `static`, `cross`, `along` kèm `speed` (m/giây): đi thẳng đều theo hướng đầu qua các frame của cảnh |
+| `weather` | Đúng tham số của màn Tạo lô. `objects` để trống thì lô chỉ áp thời tiết |
+
+Đã chạy trên `nusc_plus.json` (ngày 2026-12-04):
+
+| Bản mô tả | Xin | Được | Vật | Hợp lệ theo checker | Thời gian |
+|---|---|---|---|---|---|
+| `scenarios/gia-suc-qua-duong.json`: 2 đến 4 con trâu đi thành nhóm băng ngang đường, 1 m/giây, cảnh 8 frame | 12 cảnh | 12 cảnh, 96 frame, 27 con | 214 trên 216 lượt đặt | 96/96 frame | 51 giây |
+| `scenarios/mua-trong-pho.json`: mưa 25 mm/giờ có bụi nước, không chèn vật | 40 frame | 40 frame | 0 | không áp dụng | chưa đo |
+| `scenarios/tre-em-sau-xe-do.json`: một trẻ em (`pedestrian_child`) khuất sau ô tô, xe tải hoặc xe buýt đang đỗ, lộ 25–70%, chạy cắt ngang 2,5 m/giây, cảnh 6 frame | 20 cảnh | 3 cảnh trên `nusc_plus.json` (chỉ 10 scene, 60 đoạn); **20 cảnh, 120 frame** trên `nusc_tv06_extra.json` (85 scene, 510 đoạn) | 1 mỗi cảnh | thử nghiệm (preview) | 3,5 phút trên `nusc_tv06_extra` |
+
+Giới hạn:
+
+- Không có bản đồ (VF) thì làn xe là dải thẳng 3,5 m trước xe và vùng lái được là ước lượng hình học; báo cáo ghi rõ điều này.
+- Bộ không có vị trí xe theo frame (VF) chỉ làm được cảnh một frame; `frames.length > 1` hoặc `motion` bị từ chối kèm lý do.
+- Một vật đi qua nhiều frame bị bỏ nếu có frame trượt vì lý do khác che khuất. Ở bản mẫu gia súc, 15 trên 27 đoạn ứng viên đã thử bị bỏ vì vậy (vật khác đi cắt qua đường của con trâu, hoặc mép đường).
+- `heading: against` bỏ luật chiều làn cho riêng vật đó (trường `contra` của vị trí đặt tay); mọi luật khác vẫn giữ.
+- Hướng trục tiến của bộ VF (`-y`) nhận theo tên bộ dữ liệu; bộ khác ghi trường `forward` vào `dataset.json`.
+- `hidden_by` cho cảnh "trẻ em chạy ra từ sau xe đỗ" có tỉ lệ đặt được thấp: chỉ khoảng 26% ô trong bóng của xe đỗ cho đường chạy không đâm vào chính chiếc xe hay xe đỗ khác, kho chỉ có 17 mẫu trẻ em (`nusc_plus`). Bỏ cuộc sau 20 × (1 + số cảnh đã đạt) đoạn hỏng liên tiếp, nên bản mô tả hiếm nhưng làm được vẫn chạy hết ứng viên.
+
+### Dùng từ Claude Code hoặc Codex (MCP)
+
+`mcp_server.py` cho Claude Code hoặc Codex gọi Studio: người dùng gõ một câu như "Tạo cho tôi 1 bộ dataset với cảnh trâu bò đi qua đường", AI xem bộ dữ liệu, viết bản mô tả cảnh, thử, sửa, chạy lô, báo tiến độ và trả đường dẫn gói CVAT. Mọi thứ chạy trên máy; AI chỉ nhận số liệu tóm tắt (và ảnh nhìn từ trên xuống nếu tự xin), không nhận point cloud.
+
+Cần `uv` (nó tự cài thư viện `mcp` vào môi trường riêng của file, không đụng python của dự án):
+
+```sh
+claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py
+```
+
+Codex, thêm vào `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.lidar-scene-studio]
+command = "uv"
+args = ["run", "/đường/dẫn/n3-08c/mcp_server.py"]
+```
+
+Studio (`app.py`) chưa chạy thì MCP tự bật nó lên thành tiến trình riêng, nên lô vẫn chạy tiếp khi đóng phiên AI và hiện trong màn Kết quả. Python để chạy `app.py` phải có numpy và scipy; MCP tự tìm, hoặc đặt `STUDIO_PYTHON=/đường/dẫn/python3`. Nhật ký của lần tự bật ở `runs/app.log`.
+
+| Tool | Việc |
+|---|---|
+| `list_datasets`, `describe_dataset` | Các bộ dữ liệu; số vật nguồn mỗi lớp, mô hình 3D, có bản đồ, có vị trí xe, các từ trong mô tả scene |
+| `spec_reference` | Từ vựng của bản mô tả cảnh và các bản mẫu trong `scenarios/` |
+| `find_frames`, `describe_frame` | Frame khớp điều kiện; một frame bằng số (vật có sẵn, đường và chỗ trống phía trước, số ô mỗi vùng), tuỳ chọn kèm ảnh |
+| `preview_spec` | Biên dịch thử vài cảnh, trả lỗi hoặc vị trí đặt và lý do loại |
+| `start_dataset`, `get_status`, `list_runs` | Chạy lô; giai đoạn, phần trăm, chờ tối đa 50 giây mỗi lần hỏi; kết quả khi xong |
+| `export_dataset` | Gói CVAT 3D, báo cáo, `dataset_card.md`; trả đường dẫn trên máy |
+
+### Ô câu lệnh trong Studio (`assistant.py`)
+
+Màn **Tạo lô** có thẻ **Tạo từ câu lệnh**: gõ yêu cầu bằng lời, Claude đọc bộ dữ liệu đang chọn, viết bản mô tả cảnh, thử, sửa rồi nộp; bản mô tả nạp vào thẻ "Tạo từ bản mô tả cảnh" để người dùng xem, thử và bấm tạo lô (không có lô nào tự chạy). Cùng các công cụ với MCP, chạy ngay trong `app.py`; `assistant.py` gọi Claude Messages API bằng `urllib` (Studio chỉ dùng thư viện chuẩn), bật dự phòng phía server khi mô hình từ chối (`fallbacks: "default"`).
+
+```sh
+ANTHROPIC_API_KEY=... python3 app.py          # khoá chỉ đọc từ biến môi trường, không nhập ở trang
+STUDIO_MODEL=claude-opus-5-5 STUDIO_EFFORT=medium   # mặc định
+python3 assistant.py                           # tự kiểm vòng lặp công cụ với API giả, không gọi mạng
+```
+
+Không có khoá thì thẻ chỉ hiện cách dùng MCP. Mỗi lần phân tích tốn tiền API (vài lượt gọi, mỗi lượt gửi lại toàn bộ hội thoại; có bộ nhớ đệm prompt). Chưa thử với API thật: phần giao diện đã kiểm bằng API giả trả về một bản mô tả.
+
+Trong Studio, màn **Tạo lô** có thẻ **Tạo từ bản mô tả cảnh**: chọn một bản mẫu, sửa JSON nếu cần, bấm "Thử 2 cảnh" rồi "Tạo lô từ bản mô tả". Trang kết quả của lô hiện câu yêu cầu gốc, bảng yêu cầu so với thực tế và bản mô tả đã dùng. Mỗi lô kèm `dataset_card.md`.
+
+Năm bản mẫu (`scenarios/`), thử 3 cảnh đầu trên `nusc_plus.json` đều đặt đủ: gia súc qua đường (trâu đi nhóm, cảnh 8 frame), mưa trong phố (chỉ thời tiết), xe tải lật chắn làn trong sương, đám đông qua ngã tư trong sương, ô tô đi ngược chiều trên làn mình. Trên VF: bản gia súc bị từ chối vì VF không có vị trí xe theo frame; bản xe tải lật không đặt được vì kho VF chỉ có 7 xe tải; điều kiện lọc theo mô tả scene bị bỏ qua kèm ghi chú.
 
 ### Nguồn dữ liệu có thể mở rộng (tra cứu ngày 2026-12-02, chưa tải bộ nào)
 
@@ -140,6 +227,9 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 |---|---|---|
 | `adapters.py` | Đưa dữ liệu VF hoặc nuScenes về `dataset.json` | `python3 adapters.py vf ...` / `nusc ...` |
 | **`insert.py`** | **Tool chính**: chèn vật, hai chế độ `b0` và `p1`, ghi `manifest.jsonl` có provenance | `python3 insert.py --ds data/vf.json --out out/p1 --mode p1 --k 3` |
+| `mcp_server.py` | Cho Claude Code / Codex gọi Studio qua MCP | `claude mcp add lidar-scene-studio -- uv run $PWD/mcp_server.py` |
+| `assistant.py` | Ô câu lệnh trong Studio: vòng lặp công cụ Claude Messages API qua urllib | `python3 assistant.py` (tự kiểm, không gọi mạng) |
+| `scenespec.py` | Bản mô tả cảnh -> vị trí đặt tay: chọn frame, đặt theo vùng, theo nhóm, theo quỹ đạo, khuất sau vật đỗ | `python3 scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-duong.json --preview 3` |
 | `validate.py check` | Checker "scene hợp lệ" với mã E (chặn) và W (cảnh báo) | `python3 validate.py check --ds out/p1/dataset.json` |
 | `validate.py real` | Tỉ lệ cờ trên nhãn thật, tức mức báo nhầm nền của checker | `python3 validate.py real --ds data/vf.json` |
 | `validate.py traps` | Sinh scene bẫy có lỗi chèn sẵn + đáp án `MANIFEST.csv` | `python3 validate.py traps --ds out/p1/dataset.json --out out/traps` |
@@ -154,7 +244,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | `tools.py offroad` | Tỉ lệ vật có tâm nằm ngoài vùng lái được của bản đồ | `python3 tools.py offroad --ds out_nusc/b0/dataset.json --synthetic-only` |
 | **`app.py` + `app.html`** | **Ứng dụng web cho trọn quy trình** (xem mục "Dùng bằng giao diện") | `python3 app.py` rồi mở http://localhost:8932 |
 | `calib_rain.py` | So mưa mô phỏng với scene mưa thật của nuScenes, theo từng scene | `python3 calib_rain.py --ds data/nusc_tv06.json --out out_rain` |
-| `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
+| `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu, chó, dê, hươu dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
 | `test_selfcheck.py` | Tự kiểm hình học, z-buffer, thời tiết, bụi nước, quỹ đạo, vật lật, phép chiếu lên ảnh | `python3 test_selfcheck.py` |
 | `detcheck.py` | Phép thử không cần train: detector pretrained nuScenes có tìm ra vật chèn như tìm ra vật nguồn không | xem mục "Detector pretrained làm người chấm độc lập" |
 | `verify.py` | Độ chính xác khi **không có bản đồ** (bản web, bộ VF): chạy tool như thế trên nuScenes, chấm bằng bản đồ và lidarseg | xem mục "Khi không có bản đồ" |

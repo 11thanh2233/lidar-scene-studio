@@ -39,6 +39,8 @@ import core
 import insert
 import maps
 import mesh
+import scenespec
+import assistant
 import tools
 import validate
 import weather
@@ -54,7 +56,8 @@ QUICK_FILES = ("task.zip", "annotations.zip")
 MEM: dict = {}   # point cloud vừa tính, cho cvatio đọc qua đường dẫn "mem:<id frame>" mà không phải ghi ra đĩa
 core.READERS["mem"] = lambda key, fr: MEM[key]
 RUN_ID = re.compile(r"^[0-9]{4}-[0-9]{6}-(b0|p1)$")
-FILES = {"cvat/task.zip", "cvat/annotations.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png"}
+FILES = {"cvat/task.zip", "cvat/annotations.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png", "dataset_card.md"}
+SCENARIOS = ROOT / "scenarios"   # các bản mô tả cảnh mẫu (scenespec.py)
 REVIEW_FIELDS = ["reviewer", "scene", "verdict", "reasons", "seconds", "note"]
 COMPUTE = threading.Lock()   # trình duyệt mở nhiều kết nối nên server đa luồng; phép tính tương tác thì chạy lần lượt
 JOB = {"id": None, "stage": "", "done": 0, "total": 0}
@@ -76,10 +79,16 @@ def dataset_names() -> list[str]:
     return sorted(p.name for p in DATA.glob("*.json"))
 
 
-def get_ds(name: str) -> dict:
+def ds_path(name: str) -> Path:
+    """Đường dẫn của bộ dữ liệu; tên lạ thì báo lỗi dễ hiểu, không lộ đường dẫn trên máy."""
     if name not in dataset_names():
-        raise KeyError("dataset")
-    return cached(("ds", name), DATA / name, lambda: load_ds(DATA / name))
+        raise KeyError(f"Không có bộ dữ liệu “{name}”.")
+    return DATA / name
+
+
+def get_ds(name: str) -> dict:
+    p = ds_path(name)
+    return cached(("ds", name), p, lambda: load_ds(p))
 
 
 def ds_summary(name: str) -> dict:
@@ -90,15 +99,251 @@ def ds_summary(name: str) -> dict:
         return {"name": name, "frames": len(frames), "scenes": len({f.get("group") for f in frames}),
                 "labels": sum(classes.values()), "classes": classes.most_common(),
                 "has_map": bool(ds.get("map_root")), "has_seg": any(f.get("seg") for f in frames)}
-    return cached(("sum", name), DATA / name, make)
+    return cached(("sum", name), ds_path(name), make)
+
+
+def raw_bank(name: str) -> list[dict]:
+    """Kho vật đầy đủ, kể cả mẫu người dùng đã loại."""
+    def make():  # ponytail: bộ trên ~800 frame thì lấy thưa cho thử nhanh và đặt tay (đặt tay cần nhiều vật nguồn để khớp hướng); lô ngẫu nhiên luôn dùng kho đầy đủ
+        ds = get_ds(name)
+        every = max(1, len(ds["frames"]) // 400)
+        return insert.build_bank(ds, fids=insert.bank_frames(ds, every) if every > 1 else None)
+    return cached(("bank", name), ds_path(name), make)
+
+
+def exclude_path(name: str) -> Path:
+    return DATA / f"{name}.exclude"   # đuôi không phải .json nên không bị nhận nhầm là bộ dữ liệu
+
+
+def excluded(name: str) -> set[str]:
+    """Mã các mẫu người dùng đã loại khỏi kho (nhãn sai, điểm bẩn): mọi lần chèn sau đều bỏ qua."""
+    p = exclude_path(name)
+    return set(json.loads(p.read_text())) if p.is_file() else set()
 
 
 def get_bank(name: str):
-    def make():  # ponytail: bộ trên ~800 frame thì lấy thưa cho thử nhanh và đặt tay (đặt tay cần nhiều vật nguồn để khớp hướng); lô ngẫu nhiên luôn dùng kho đầy đủ
+    ex = excluded(name)
+    bank = [d for d in raw_bank(name) if d["id"] not in ex]
+    return bank, Counter(d["box"]["label"] for d in bank)
+
+
+def box_frame(d: dict, cap: int | None = None) -> np.ndarray:
+    """Điểm của mẫu trong hệ của hộp: x dọc chiều dài (đầu vật hướng +x), z tính từ đáy hộp, cột 4 = cường độ (0 nếu thiếu)."""
+    b, p = d["box"], d["pts"]
+    if cap and len(p) > cap:
+        p = p[np.random.default_rng(0).choice(len(p), cap, replace=False)]
+    c, s = math.cos(-b["yaw"]), math.sin(-b["yaw"])
+    u, v = p[:, 0] - b["x"], p[:, 1] - b["y"]
+    inten = p[:, 3] if p.shape[1] > 3 else np.zeros(len(p))
+    return np.column_stack([c * u - s * v, s * u + c * v, p[:, 2] - (b["z"] - b["height"] / 2), inten]).astype("<f4")
+
+
+def bank_card(d: dict, ex: set, cap: int | None) -> dict:
+    b = d["box"]
+    return {"id": d["id"], "label": b["label"], "group": d["group"], "n": len(d["pts"]),
+            "dist": round(math.hypot(b["x"], b["y"]), 1), "size": [round(float(b[k]), 2) for k in ("length", "width", "height")],
+            # hướng tới cảm biến trong hệ của hộp: cho biết cảm biến đã thấy mặt nào của vật
+            "sensor": round(insert.signed(math.atan2(-b["y"], -b["x"]) - b["yaw"]), 3),
+            "excluded": d["id"] in ex, "pts": base64.b64encode(box_frame(d, cap).tobytes()).decode()}
+
+
+def bank_list(q: dict) -> dict:
+    """Một trang của kho mẫu vật, kèm điểm thưa (≤ 400) để vẽ hình nhỏ."""
+    name, label, sort = q.get("dataset", [""])[0], q.get("label", [""])[0], q.get("sort", ["pts"])[0]
+    raw, ex = raw_bank(name), excluded(name)
+    keys = {"pts": lambda d: -len(d["pts"]), "dist": lambda d: math.hypot(d["box"]["x"], d["box"]["y"])}
+    if sort not in keys:
+        raise ValueError("sort")
+    items = sorted((d for d in raw if not label or d["box"]["label"] == label), key=keys[sort])
+    off, lim = int(num(q, "offset", 0, 0, 10 ** 7)), int(num(q, "limit", 24, 1, 60))
+    return {"total": len(items), "offset": off, "classes": Counter(d["box"]["label"] for d in raw).most_common(),
+            "excluded": sum(d["id"] in ex for d in raw), "items": [bank_card(d, ex, 400) for d in items[off:off + lim]]}
+
+
+def bank_item(name: str, sid: str) -> dict:
+    d = next((d for d in raw_bank(name) if d["id"] == sid), None)
+    if d is None:
+        raise KeyError("Không có mẫu này trong kho (bộ dữ liệu đã đổi?).")
+    b, p = d["box"], box_frame(d)
+    return {**bank_card(d, excluded(name), None), "frame": sid.split("#")[0], "vis": b.get("vis"),
+            "stats": {"z_top": round(float(p[:, 2].max()), 2), "z_bottom": round(float(p[:, 2].min()), 2),
+                      "intensity": round(float(p[:, 3].mean()), 1) if len(p) else None, "ground_gap": round(float(b["z"] - b["height"] / 2 - d["gz"]), 2)}}
+
+
+def bank_exclude(body: dict) -> dict:
+    name, sid = str(body.get("dataset", "")), str(body.get("id", ""))
+    if sid not in {d["id"] for d in raw_bank(name)}:
+        raise KeyError("Không có mẫu này trong kho.")
+    ex = excluded(name)
+    (ex.add if body.get("on") else ex.discard)(sid)
+    if ex:
+        exclude_path(name).write_text(json.dumps(sorted(ex)))
+    else:   # không còn mẫu nào bị loại: bỏ file, khỏi để lại file "[]"
+        exclude_path(name).unlink(missing_ok=True)
+    return {"id": sid, "excluded": sid in ex, "count": len(ex)}
+
+
+# ---------------------------------------------------------------- bản mô tả cảnh: số liệu cho AI đọc, thử, mẫu
+def ds_brief(name: str) -> dict:
+    """Thứ AI cần biết về một bộ dữ liệu trước khi viết bản mô tả cảnh. Dựng kho vật nên lần đầu mất chừng 15 giây."""
+    def make():
         ds = get_ds(name)
-        bank = insert.build_bank(ds, every=max(1, len(ds["frames"]) // 400))
-        return bank, Counter(d["box"]["label"] for d in bank)
-    return cached(("bank", name), DATA / name, make)
+        frames = list(ds["frames"].values())
+        words = Counter(w.strip().lower() for f in frames for w in str(f.get("desc", "")).split(",") if w.strip())
+        return {**ds_summary(name), "donors": dict(get_bank(name)[1].most_common()), "meshes": mesh.names(),
+                "has_pose": all("pose" in f for f in frames), "locations": sorted({f["location"] for f in frames if f.get("location")}),
+                "desc_words": [w for w, _ in words.most_common(80)]}
+    return cached(("brief", name), ds_path(name), make)
+
+
+def spec_bank(name: str, spec: dict) -> list:
+    """Kho vật cho một bản mô tả: bản chỉ dùng mô hình 3D thì không cần dựng kho."""
+    need = any(isinstance(o, dict) and o.get("label") not in mesh.names() for o in spec.get("objects") or [])
+    return get_bank(name)[0] if need else []
+
+
+def find_frames(name: str, where: dict, length: int, limit: int) -> dict:
+    ds = get_ds(name)
+    spec = {"frames": {"where": where, "length": length, "scenes": 1}}
+    errors = scenespec.validate_spec(spec, ds)
+    if errors:
+        return {"errors": errors}
+    segs = scenespec.candidates(spec, ds)
+    first = lambda fid: {"frame": fid, "group": ds["frames"][fid].get("group"), "desc": ds["frames"][fid].get("desc", ""),
+                         "location": ds["frames"][fid].get("location"), "labels": len(ds["frames"][fid]["boxes"])}
+    return {"errors": [], "matching_scenes": len(segs), "length": length, "scenes": [first(s[0]) for s in segs[:limit]]}
+
+
+def frame_brief(name: str, fid: str, image: bool = False) -> dict:
+    """Một frame bằng số: vật có sẵn, đường và chỗ trống theo 9 ô quanh trục xe, mỗi vùng theo nghĩa còn bao nhiêu ô."""
+    ds = get_ds(name)
+    fr = ds["frames"][fid]
+    pts = read_pts(ds, fr)
+    g = ground(ds, fr, pts, fr["boxes"])
+    fwd = scenespec.forward_yaw(ds)
+    c, s_ = math.cos(fwd), math.sin(fwd)
+    rel = lambda x, y: (x * c + y * s_, -x * s_ + y * c)   # (phía trước, bên trái) tính bằng mét
+    objs = sorted(({"label": b["label"], "ahead_m": round(rel(b["x"], b["y"])[0], 1), "left_m": round(rel(b["x"], b["y"])[1], 1),
+                    "dist_m": round(math.hypot(b["x"], b["y"]), 1), "heading_deg": round(math.degrees(insert.signed(b["yaw"] - fwd))),
+                    **({"moving": b["moving"]} if "moving" in b else {})} for b in fr["boxes"]), key=lambda o: o["dist_m"])
+    m = g.road.shape[0]
+    ax = (np.arange(m) + 0.5) * g.c - g.r
+    X, Y = np.meshgrid(ax, ax, indexing="ij")
+    A, L = rel(X, Y)
+    taken = np.zeros_like(g.road)
+    for b in fr["boxes"]:
+        taken |= np.hypot(X - b["x"], Y - b["y"]) < max(b["length"], b["width"]) / 2 + 0.5
+    grid = {}
+    for an, (a0, a1) in (("0-15m", (0, 15)), ("15-30m", (15, 30)), ("30-50m", (30, 50))):
+        for ln, (l0, l1) in (("left", (3, 15)), ("centre", (-3, 3)), ("right", (-15, -3))):
+            cell = g.road & (A >= a0) & (A < a1) & (L >= l0) & (L < l1)
+            grid[f"{an} {ln}"] = {"road_m2": int(cell.sum()), "free_m2": int((cell & ~taken).sum())}
+    drive = scenespec.drive_side({}, fr)
+    out = {"frame": fid, "group": fr.get("group"), "desc": fr.get("desc", ""), "location": fr.get("location"),
+           "has_map": bool(ds.get("map_root") and fr.get("pose")), "drive_side": drive, "road_m2": int(g.road.sum()),
+           "objects": objs[:60], "objects_total": len(objs), "road_ahead": grid,
+           "zone_cells": {z: int(len(scenespec.cells(z, g, fwd, drive=drive))) for z in scenespec.ZONES},
+           "note": "ahead_m > 0 is in front of the ego vehicle; left_m > 0 is to its left; heading_deg is relative to the ego heading."}
+    if image:
+        QUICK.mkdir(parents=True, exist_ok=True)
+        tools.render(ds, fid, fr, QUICK / "frame.png")
+        out["image_png"] = base64.b64encode((QUICK / "frame.png").read_bytes()).decode()
+    return out
+
+
+def spec_reference() -> dict:
+    return {"reference": scenespec.REFERENCE,
+            "scenarios": [{"file": f.name, "spec": json.loads(f.read_text())} for f in sorted(SCENARIOS.glob("*.json"))]}
+
+
+def spec_preview(body: dict) -> dict:
+    name, spec = body.get("dataset", ""), body.get("spec")
+    ds = get_ds(name)
+    errors = scenespec.validate_spec(spec, ds)
+    if errors:
+        return {"errors": errors}
+    res = scenespec.preview(spec, ds, spec_bank(name, spec), int(num(body, "scenes", 3, 1, 10)))
+    return {"errors": [], **res}
+
+
+PROMPT = {"busy": False, "log": [], "result": None, "error": None}   # ô câu lệnh: một yêu cầu một lúc, giao diện hỏi tiến độ
+
+
+def prompt_tool(dataset: str, name: str, inp: dict) -> dict:
+    """Công cụ cho Claude trong ô câu lệnh: cùng phép tính với MCP, bộ dữ liệu cố định theo lựa chọn của người dùng."""
+    if name == "describe_dataset":
+        return ds_brief(dataset)
+    if name == "spec_reference":
+        return spec_reference()
+    if name == "find_frames":
+        return find_frames(dataset, inp.get("where") or {}, int(num(inp, "length", 1, 1, 40)), int(num(inp, "limit", 10, 1, 50)))
+    if name == "describe_frame":
+        with COMPUTE:
+            return frame_brief(dataset, str(inp.get("frame", "")))
+    if name in ("preview_spec", "submit_spec"):
+        with COMPUTE:
+            res = spec_preview({"dataset": dataset, "spec": inp.get("spec"), "scenes": inp.get("scenes", 2 if name == "submit_spec" else 3)})
+        if res["errors"]:
+            return {"accepted": False, "errors": res["errors"]}
+        first = next(iter(res["manual"].items()), None)   # một frame mẫu là đủ để đọc; toàn bộ vị trí thì dài vô ích
+        out = {"report": res["report"], "weather": res["weather"], "sample_frame": first and {"frame": first[0], "placements": first[1]}}
+        if name == "submit_spec":
+            out["accepted"] = bool(res["report"]["scenes"]) or not (inp.get("spec") or {}).get("objects")
+            if not out["accepted"]:
+                out["why"] = "No scene could be placed; change the spec or explain to the user instead of submitting."
+        return out
+    raise KeyError(f"không có công cụ {name}")
+
+
+def run_prompt(body: dict) -> dict:
+    """POST /api/prompt: chạy vòng lặp Claude ở luồng nền; giao diện hỏi GET /api/prompt để lấy tiến độ và kết quả."""
+    dataset, prompt = str(body.get("dataset", "")), str(body.get("prompt", "")).strip()
+    if not assistant.available():
+        raise ValueError("Chưa đặt ANTHROPIC_API_KEY cho server Studio.")
+    get_ds(dataset)
+    if not 3 <= len(prompt) <= 2000:
+        raise ValueError("Câu lệnh cần 3 đến 2000 ký tự.")
+    if PROMPT["busy"]:
+        raise ValueError("Đang xử lý một câu lệnh khác.")
+    PROMPT.update(busy=True, log=[], result=None, error=None, prompt=prompt, dataset=dataset)
+
+    def work():
+        try:
+            res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=lambda t: PROMPT["log"].append(t))
+            if res.get("spec") is not None:
+                res["spec"].setdefault("prompt", prompt)
+            PROMPT["result"] = res
+        except Exception as e:   # lỗi mạng, khoá sai, lỗi lạ: báo nguyên văn cho người dùng
+            PROMPT["error"] = str(e)
+        finally:
+            PROMPT["busy"] = False
+    threading.Thread(target=work, daemon=True).start()
+    return prompt_state()
+
+
+def prompt_state() -> dict:
+    return {**PROMPT, "available": assistant.available(), **assistant.settings()}
+
+
+def write_card(meta: dict, d: Path):
+    """dataset_card.md: lô này được tạo từ câu lệnh nào, bản mô tả nào, ra bao nhiêu, giới hạn gì."""
+    r, s, spec = meta.get("spec_report", {}), meta.get("summary", {}), meta["spec"]
+    lines = [f"# {meta['name']}", "",
+             f"- Tạo lúc {meta['created']} bằng LiDAR Scene Studio (N3-08C), từ bộ dữ liệu `{meta['dataset']}`.",
+             f"- Yêu cầu gốc: {meta.get('prompt') or '(không ghi)'}",
+             f"- Xin {r.get('scenes_requested')} cảnh, được {r.get('scenes')} cảnh, {r.get('frames')} frame.",
+             "- Vật chèn (số vật khác nhau mỗi cảnh): " + (", ".join(f"{k} {v}" for k, v in r.get("per_scene", {}).items()) or "không có, lô chỉ áp thời tiết") + ".",
+             f"- Thời tiết: {json.dumps(meta['params']['weather'], ensure_ascii=False) if meta['params']['weather']['model'] != 'none' else 'trời quang'}.",
+             f"- Frame hợp lệ theo máy chấm (E1–E5): {s.get('valid_extended_txt')}; frame không có vật chèn: {s.get('empty', 0)}.",
+             "- Lý do loại khi tìm chỗ đặt: " + (", ".join(f"{k} {v}" for k, v in r.get("rejects", {}).items()) or "không có") + ".",
+             *[f"- Ghi chú: {n}" for n in r.get("notes", [])], "",
+             "## Giới hạn", "",
+             "- Vật chèn là điểm của vật thật cắt từ frame khác, hoặc điểm bắn tia vào mô hình 3D; cảnh nền là frame thật.",
+             "- Ảnh camera (nếu có trong gói) là ảnh gốc: vật chèn chỉ có trong point cloud.",
+             "- Mưa và sương là mô phỏng suy giảm tín hiệu, chưa kiểm chứng trên dữ liệu thời tiết thật ngoài một ngày mưa.",
+             *(["- Nguồn nuScenes: giấy phép CC BY-NC-SA 4.0 (phi thương mại, ghi công, chia sẻ tương tự)."] if "nusc" in meta["dataset"].lower() else []),
+             "", "## Bản mô tả cảnh", "", "```json", json.dumps(spec, ensure_ascii=False, indent=1), "```", ""]
+    (d / "dataset_card.md").write_text("\n".join(lines))
 
 
 # ---------------------------------------------------------------- hiển thị point cloud
@@ -177,7 +422,7 @@ def labels_arg(name: str, v) -> list[str]:
 
 
 def picks_arg(name: str, v) -> list[dict]:
-    """Các điểm đặt tay của một scene, toạ độ mét trong hệ cảm biến: [{x, y, label, yaw, free, pose, size, track}].
+    """Các điểm đặt tay của một scene, toạ độ mét trong hệ cảm biến: [{x, y, label, yaw, free, pose, size, track, contra}].
     free = cảnh tai nạn (bỏ luật vị trí); pose = side | roof (vật lật); size, track = cùng một vật qua nhiều frame."""
     try:
         out = []
@@ -186,6 +431,10 @@ def picks_arg(name: str, v) -> list[dict]:
                  "yaw": None if p.get("yaw") is None else float(p["yaw"])}   # yaw: radian, hệ cảm biến
             if p.get("free"):
                 q["free"] = True
+            if p.get("contra"):
+                q["contra"] = True
+            if p.get("donor"):
+                q["donor"] = str(p["donor"])[:120]   # mã mẫu trong kho: chỉ dùng đúng mẫu này
             if p.get("pose") in ("side", "roof"):
                 q["pose"] = p["pose"]
             if p.get("track") is not None:
@@ -201,6 +450,45 @@ def picks_arg(name: str, v) -> list[dict]:
         raise ValueError(f"Tối đa {MAX_PICKS} vị trí mỗi scene, mỗi vị trí trong ô ±{VIEW_M:.0f} m.")
     labels_arg(name, [p["label"] for p in out if p["label"] not in mesh.names()])  # lớp mô hình 3D không nằm trong dữ liệu
     return out
+
+
+def add_mesh(body: dict) -> dict:
+    """Nhập một mô hình 3D .obj (mét, trục x = hướng đầu, trục z = lên trên) thành lớp chèn được bằng Đặt tay và bản mô tả."""
+    name = re.sub(r"[^a-z0-9_-]", "", str(body.get("name", "")).lower().replace(" ", "_"))[:32]
+    if not name:
+        raise ValueError("Tên mô hình chỉ gồm chữ thường không dấu, số, gạch dưới, gạch nối.")
+    taken = {c for n in dataset_names() for c, _ in ds_summary(n)["classes"]}
+    if name in {t.lower() for t in taken}:   # trùng tên lớp thật thì mọi lần chèn lớp đó sẽ thành mô hình 3D
+        raise ValueError(f"'{name}' trùng một lớp có thật trong dữ liệu. Đặt tên khác.")
+    text = mesh.clean_obj(str(body.get("obj", "")))
+    mesh.DIR.mkdir(exist_ok=True)
+    (mesh.DIR / f"{name}.obj").write_text(text)
+    mesh.get.cache_clear()
+    V, _ = mesh.get(name)
+    return {"name": name, "size": [round(float(v), 2) for v in np.ptp(V, axis=0)], "meshes": mesh.names()}
+
+
+def place_zone(body: dict) -> dict:
+    """Đặt theo vùng: dùng bộ đặt vật của bản mô tả cảnh cho đúng frame đang xem; trả các vị trí đặt tay để người dùng sửa tiếp."""
+    name, fid = body.get("dataset", ""), body.get("scene", "")
+    ds = get_ds(name)
+    if fid not in ds["frames"]:
+        raise KeyError("scene")
+    o = body.get("object")
+    spec = {"frames": {"scenes": 1}, "objects": [o], "seed": int(num(body, "seed", 42, 0, 10 ** 6))}
+    errors = scenespec.validate_spec(spec, ds)
+    if errors:
+        raise ValueError(" ".join(errors))
+    spec = scenespec.normalize(spec, ds)
+    o = spec["objects"][0]
+    if o.get("motion", {}).get("type", "static") != "static":
+        raise ValueError("Đặt theo vùng chỉ đặt vật đứng yên trên frame đang xem; vật di chuyển thì dùng Quỹ đạo.")
+    existing = picks_arg(name, body.get("existing") or [])
+    ctx, why = scenespec.Ctx(spec, ds, spec_bank(name, spec)), Counter()
+    with scenespec._memo_ground(ctx):
+        got = scenespec.place_all(ctx, fid, o, existing, np.random.default_rng(spec["seed"]), why,
+                                  scenespec.drive_side(spec, ds["frames"][fid]))
+    return {"picks": got, "rejects": dict(why)}
 
 
 def make_trajectory(body: dict) -> dict:
@@ -219,11 +507,9 @@ def make_trajectory(body: dict) -> dict:
     base = picks_arg(name, [{"x": a[0], "y": a[1], "label": label, "free": body.get("free"), "pose": body.get("pose")}])[0]
     base["track"] = int(time.time() * 1000) % 10 ** 9
     if label and label not in mesh.names():  # cùng một vật thì hộp phải như nhau ở mọi frame: lấy kích thước của vật nguồn gần nhất về khoảng cách
-        r = math.hypot(*a)
-        same = [d["box"] for d in get_bank(name)[0] if d["box"]["label"] == label]
-        if same:
-            q = min(same, key=lambda q: abs(math.hypot(q["x"], q["y"]) - r))
-            base["size"] = [round(q[k], 3) for k in ("length", "width", "height")]
+        size = scenespec.donor_size(get_bank(name)[0], label, math.hypot(*a))
+        if size:
+            base["size"] = size
     keep = {k: {**base, **p} for k, p in pts.items() if max(abs(p["x"]), abs(p["y"])) <= VIEW_M}
     ts = [ds["frames"][k].get("ts") for k in pts]
     secs = ts[-1] - ts[0] if len(ts) > 1 and all(v is not None for v in ts) else None
@@ -277,6 +563,7 @@ def play(q: dict) -> dict:
             row["codes"], _ = validate.check_box(b, [o for j, o in enumerate(boxes) if j != i], g, obst, scene, {})
             row["pick"], row["dr"], row["spin"] = b.get("pick"), b.get("dr"), b.get("spin")
             row["free"], row["pose"], row["mesh"] = b.get("free"), b.get("pose"), b.get("mesh")
+            row["donor"] = None if b.get("mesh") else b.get("donor")   # mã mẫu nguồn trong kho, cho nút "Xem mẫu nguồn"
         rows.append(row)
     return {"before": pack(pts0, g, []), "after": pack(scene, g, [b for b in boxes if b.get("synthetic")]),
             "boxes": rows, "real_before": [geom3(b, g) for b in fr["boxes"]],
@@ -291,7 +578,7 @@ def play(q: dict) -> dict:
 # ---------------------------------------------------------------- lô
 def run_dir(rid: str) -> Path:
     if not RUN_ID.match(rid) or not (RUNS / rid / "meta.json").exists():
-        raise KeyError("run")
+        raise KeyError(f"Không có lô “{rid}”.")
     return RUNS / rid
 
 
@@ -323,18 +610,28 @@ def start_run(body: dict) -> dict:
     n_real = sum(f.get("source", "real") == "real" for f in ds["frames"].values())
     targets = int(num(body, "targets", 30, 1, 10 ** 6))
     manual = body.get("manual") or None   # {id scene: [{x, y, label}]}: lô đặt tay, chỉ gồm các scene này
+    spec = body.get("spec")               # bản mô tả cảnh (scenespec.py): job() biên dịch nó thành manual
+    if spec is not None:
+        errors = scenespec.validate_spec(spec, ds)
+        if errors:
+            raise ValueError("Bản mô tả cảnh có lỗi: " + " ".join(errors))
+        fs = spec.get("frames", {})
+        manual, mode, targets = None, "p1", int(fs.get("scenes", 30)) * int(fs.get("length", 1))
     if manual is not None:
         if not isinstance(manual, dict) or len(manual) > 500 or set(manual) - set(ds["frames"]):
             raise ValueError("Danh sách scene đặt tay không khớp bộ dữ liệu đang chọn.")
         manual = {fid: picks_arg(name, v) for fid, v in sorted(manual.items())}
         mode, targets = "p1", len(manual)
     rid = time.strftime("%m%d-%H%M%S") + "-" + mode
-    meta = {"id": rid, "name": str(body.get("name") or rid)[:60], "dataset": name, "status": "running",
+    meta = {"id": rid, "name": str(body.get("name") or (spec or {}).get("name") or rid)[:60], "dataset": name, "status": "running",
             "created": time.strftime("%Y-%m-%d %H:%M"), "has_map": bool(ds.get("map_root")),
             "params": {"mode": mode, "k": int(num(body, "k", 3, 1, 6)), "seed": int(num(body, "seed", 42, 0, 10 ** 6)),
                        "balance": bool(body.get("balance")), "targets": min(targets, n_real),
-                       "labels": [] if manual else labels_arg(name, body.get("labels")), "manual": manual,
-                       "traps": bool(body.get("traps")) and not manual, "weather": weather_args(body)}}
+                       "labels": [] if manual or spec is not None else labels_arg(name, body.get("labels")), "manual": manual,
+                       "traps": bool(body.get("traps")) and not manual and spec is None,
+                       "weather": scenespec.weather_of(spec) if spec is not None else weather_args(body)}}
+    if spec is not None:
+        meta.update(spec=spec, prompt=str(spec.get("prompt") or "")[:1000])
     (RUNS / rid).mkdir(parents=True)
     write_meta(meta)
     JOB.update(id=rid, stage="Dựng kho vật thể", done=0, total=0)
@@ -352,12 +649,22 @@ def job(meta: dict):
 
     try:
         ds = get_ds(meta["dataset"])
-        JOB["total"] = p["targets"] * (3 if model != "none" else 2)
         t0 = time.perf_counter()
+        if meta.get("spec"):   # bản mô tả cảnh -> vị trí đặt tay; từ đây lô đi đúng đường của lô đặt tay
+            JOB.update(stage="Biên dịch bản mô tả cảnh: chọn frame, tìm chỗ đặt", total=p["targets"])
+            res = scenespec.compile_spec(meta["spec"], ds, spec_bank(meta["dataset"], meta["spec"]), tick)
+            meta["spec_report"] = res["report"]
+            if not res["manual"]:
+                raise ValueError("Không cảnh nào đặt được theo bản mô tả. " + " ".join(res["report"]["notes"])
+                                 + " Lý do loại: " + json.dumps(res["report"]["rejects"], ensure_ascii=False))
+            p["manual"] = {fid: picks_arg(meta["dataset"], v) for fid, v in res["manual"].items()}
+            p["targets"] = len(p["manual"])
+            JOB["done"] = 0
+        JOB["total"] = p["targets"] * (3 if model != "none" else 2)
         JOB["stage"] = "Chèn vật thể (dựng kho vật trước, có thể mất 15 giây)"
-        if p.get("manual"):  # đặt tay: dùng đúng kho vật của màn Thử nhanh để lô khớp với bản xem trước
+        if p.get("manual") is not None:  # đặt tay: dùng đúng kho vật của màn Thử nhanh để lô khớp với bản xem trước
             with COMPUTE:
-                bank = get_bank(meta["dataset"])[0]
+                bank = spec_bank(meta["dataset"], meta["spec"]) if meta.get("spec") else get_bank(meta["dataset"])[0]
             kw = {"targets": list(p["manual"]), "picks": p["manual"], "bank": bank}
         else:
             kw = {"targets": p["targets"], "labels": p.get("labels")}
@@ -371,7 +678,7 @@ def job(meta: dict):
         fds = load_ds(final)
         rows, scenes = validate.check(fds, tick=tick)
         validate.write_rows(rows, d / "checks.csv")
-        meta["summary"] = validate.summarize(rows, scenes)
+        meta["summary"] = validate.summarize(rows, scenes, allow_empty=bool(meta.get("spec")))
         review = final
         if p["traps"]:
             JOB["stage"] = "Trộn scene bẫy cho người duyệt"
@@ -385,6 +692,8 @@ def job(meta: dict):
                            "imbalance": [round(before, 1), round(after, 1)]}
         meta.update(status="done", final=str(final.relative_to(d)), review=str(review.relative_to(d)),
                     seconds=round(time.perf_counter() - t0, 1))
+        if meta.get("spec"):
+            write_card(meta, d)
     except Exception as e:  # lỗi của lô phải hiện lên giao diện, không được nuốt
         meta.update(status="error", error=f"{type(e).__name__}: {e}")
         traceback.print_exc()
@@ -627,7 +936,7 @@ def export(rid: str, kind: str, cookie: str | None = None) -> dict:
     lines = [f"# Báo cáo lô {meta['name']}", "",
              f"- Dữ liệu: `{meta['dataset']}`, {p['targets']} scene đích, {p['k']} vật mỗi scene, seed {p['seed']}.",
              f"- Cách chèn: {p['mode'].upper()}" + (", ưu tiên lớp hiếm" if p["balance"] else "")
-             + (", đặt tay từng vị trí" if p.get("manual") else "")
+             + (", theo bản mô tả cảnh" if meta.get("spec") else ", đặt tay từng vị trí" if p.get("manual") else "")
              + (", chỉ các lớp " + ", ".join(p["labels"]) if p.get("labels") else "") + ".",
              f"- Thời tiết: {json.dumps(p['weather'], ensure_ascii=False) if p['weather']['model'] != 'none' else 'trời quang'}.",
              "", "## Máy chấm", "",
@@ -689,7 +998,10 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST":
                 if self.headers.get("Content-Type") != "application/json":  # form của trang khác không gửi được kiểu này
                     return self.send(415, {"error": "cần application/json"})
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+                size = int(self.headers.get("Content-Length", 0) or 0)
+                if size > 8 * 1024 * 1024:   # lớn nhất là file .obj 5 MB gói trong JSON
+                    return self.send(413, {"error": "yêu cầu quá 8 MB"})
+                body = json.loads(self.rfile.read(size) or b"{}")
             a = parts[1:]
             if method == "GET" and a == ["datasets"]:
                 return self.send(200, [ds_summary(n) for n in dataset_names()])
@@ -703,6 +1015,33 @@ class Handler(BaseHTTPRequestHandler):
                     out.append({"id": fid, "name": f"{fr.get('group') or fid} · khung {seen[fr.get('group')]} · {len(fr['boxes'])} nhãn"})
                 return self.send(200, {"frames": out, "flip": ds.get("name", "").startswith("vf"), "meshes": mesh.names(),
                                        "sequence": all("pose" in f for f in ds["frames"].values())})
+            if method == "GET" and a == ["datasets", "brief"]:
+                return self.send(200, ds_brief(q.get("dataset", [""])[0]))
+            if method == "POST" and a == ["frames", "find"]:
+                return self.send(200, find_frames(body.get("dataset", ""), body.get("where") or {},
+                                                  int(num(body, "length", 1, 1, 40)), int(num(body, "limit", 20, 1, 100))))
+            if method == "GET" and a == ["frames", "describe"]:
+                with COMPUTE:
+                    return self.send(200, frame_brief(q.get("dataset", [""])[0], q.get("frame", [""])[0], q.get("image", ["0"])[0] == "1"))
+            if method == "GET" and a == ["spec", "reference"]:
+                return self.send(200, spec_reference())
+            if method == "POST" and a == ["spec", "preview"]:
+                return self.send(200, spec_preview(body))
+            if method == "GET" and a == ["bank"]:
+                with COMPUTE:
+                    return self.send(200, bank_list(q))
+            if method == "GET" and a == ["bank", "item"]:
+                with COMPUTE:
+                    return self.send(200, bank_item(q.get("dataset", [""])[0], q.get("id", [""])[0]))
+            if method == "POST" and a == ["bank", "exclude"]:
+                return self.send(200, bank_exclude(body))
+            if a == ["prompt"]:
+                return self.send(200, run_prompt(body) if method == "POST" else prompt_state())
+            if method == "POST" and a == ["meshes"]:
+                return self.send(200, add_mesh(body))
+            if method == "POST" and a == ["place"]:
+                with COMPUTE:
+                    return self.send(200, place_zone(body))
             if method == "POST" and a == ["trajectory"]:
                 with COMPUTE:
                     return self.send(200, make_trajectory(body))

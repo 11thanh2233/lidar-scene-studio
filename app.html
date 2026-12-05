@@ -77,6 +77,19 @@ ol.objs button[aria-pressed=true] { border-color: var(--fg); }
 ol.picks { margin: 0; padding: 0; list-style: none; display: grid; gap: .4rem; }
 ol.picks li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: .4rem; padding: .3rem .3rem .3rem .7rem; }
 ol.picks li > span { flex: 1 1 14rem; display: grid; }
+/* vòng xoay khi đang tải: <progress> không có value là bất định, trình đọc màn hình hiểu là đang bận; hiện sau 300 ms để thao tác nhanh không nháy */
+progress.spin { display: none; position: absolute; inset: 0; margin: auto; z-index: 2; inline-size: 2.75rem; block-size: 2.75rem; appearance: none; border: 0; border-radius: 50%;
+  background: conic-gradient(var(--ok) 0 30%, transparent 0) var(--line);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px));
+  animation: spin-in 150ms 300ms both, spin 1s linear infinite; }
+progress.spin::-webkit-progress-bar, progress.spin::-webkit-progress-value { display: none; background: none; }
+progress.spin::-moz-progress-bar { display: none; background: none; }
+[aria-busy=true] progress.spin { display: block; }
+#bk-list, #f-bk-view { position: relative; }
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes spin-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { progress.spin { animation-duration: 150ms, 6s; } }
+@media (forced-colors: active) { progress.spin { forced-color-adjust: none; background: conic-gradient(CanvasText 0 30%, Canvas 0); } }
 canvas.orbit { cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 canvas.pick { cursor: crosshair; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .tag { font-weight: 600; }
@@ -86,8 +99,23 @@ kbd { border: 1px solid var(--line); border-radius: .25rem; padding: 0 .3rem; fo
 dialog { border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); color: var(--fg); padding: 1.25rem; max-inline-size: min(28rem, 92vw); }
 dialog h1 { font-size: 1.1rem; margin-block-end: .5rem; }
 dialog:modal { overscroll-behavior: contain; }
+textarea.code, pre.code { font: .85rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre.code { margin: 0; padding: .6rem .7rem; background: var(--bg); border: 1px solid var(--line); border-radius: .4rem; overflow: auto; max-block-size: 22rem; }
+details > summary { cursor: pointer; font-weight: 600; }
+details[open] > summary { margin-block-end: .5rem; }
+blockquote.prompt { margin: 0; padding: .4rem .8rem; border-inline-start: 3px solid var(--ok); background: var(--bg); }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(0 0 0 / .45); }
 :focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
+dialog.wide { inline-size: 100%; max-inline-size: min(66rem, 96vw); max-block-size: 92vh; }
+.bank-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; }
+.bank-grid button { inline-size: 100%; block-size: auto; display: grid; gap: .3rem; padding: .4rem; text-align: start; justify-content: stretch; }
+.bank-grid button span { font-size: .85rem; }
+.bank-grid button[data-off] canvas { opacity: .35; }
+.bank-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(15rem, 1fr); gap: 1rem; align-items: start; }
+@media (width < 48rem) { .bank-detail { grid-template-columns: 1fr; } }
+dl.stats { display: grid; gap: .1rem; margin: 0; }
+dl.stats dt { color: var(--muted); font-size: .85rem; }
+dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -124,6 +152,34 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
 <section class="view" id="v-tao-lo" aria-labelledby="t-tao-lo" hidden>
   <h2 id="t-tao-lo">Tạo lô dữ liệu tổng hợp</h2>
   <p class="muted">Một lô = chèn vật vào nhiều scene, tuỳ chọn thêm thời tiết, rồi máy tự chấm scene hợp lệ. Lô lưu trên máy để xem lại và duyệt.</p>
+  <section class="card" id="ai-card" aria-labelledby="t-ai" hidden>
+    <h3 id="t-ai">Tạo từ câu lệnh</h3>
+    <form id="f-ai" style="display: grid; gap: .6rem;" hidden>
+      <p class="muted" style="margin: 0;">Gõ yêu cầu bằng lời. Claude (<span id="ai-model"></span>) đọc bộ dữ liệu đang chọn, viết bản mô tả cảnh, thử vài cảnh rồi sửa tới khi đặt được. Bản mô tả hiện ở khung "Tạo từ bản mô tả cảnh" ngay dưới để bạn xem, sửa, thử rồi mới tạo lô; không lô nào được tạo tự động.</p>
+      <div><label class="top-l" for="ai-text">Câu lệnh</label><textarea id="ai-text" rows="3" maxlength="2000" required placeholder="ví dụ: Tạo 20 cảnh có trẻ em chạy ra từ sau xe đang đỗ"></textarea></div>
+      <div class="row"><button type="submit" class="primary" id="ai-go">Phân tích câu lệnh</button><p class="muted" id="ai-msg" role="status" style="margin: 0;"></p></div>
+      <blockquote class="prompt" id="ai-answer" hidden></blockquote>
+    </form>
+    <div id="ai-off" hidden>
+      <p class="muted">Ô câu lệnh cần khoá Claude API: tắt Studio rồi chạy lại với biến môi trường <code>ANTHROPIC_API_KEY</code> (tuỳ chọn <code>STUDIO_MODEL</code>, <code>STUDIO_EFFORT</code>). Khoá chỉ đọc từ biến môi trường của server, không nhập ở trang này.</p>
+      <p class="muted">Hoặc dùng Claude Code hay Codex qua MCP, không cần khoá riêng: chạy <code>claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py</code> rồi gõ câu lệnh trong Claude Code (hướng dẫn đủ ở README.md, mục MCP).</p>
+    </div>
+  </section>
+  <form class="card" id="f-spec">
+    <h3>Tạo từ bản mô tả cảnh</h3>
+    <p class="muted">Bản mô tả cảnh nói cảnh cần gì (vật gì, bao nhiêu, ở vùng nào so với xe, đứng yên hay di chuyển, thời tiết gì); máy tự chọn frame và tìm chỗ đặt. Chọn một mẫu, sửa nếu cần, rồi tạo lô. Claude hoặc Codex nối qua MCP cũng viết đúng loại bản mô tả này.</p>
+    <div class="grid">
+      <div><label class="top-l" for="s-pick">Mẫu cảnh</label><select id="s-pick"></select></div>
+      <div><label class="top-l" for="s-name">Tên lô</label><input type="text" id="s-name" maxlength="60" autocomplete="off"></div>
+    </div>
+    <details id="s-more"><summary>Sửa bản mô tả (JSON)</summary>
+      <label class="top-l" for="s-json">Bản mô tả cảnh</label>
+      <textarea id="s-json" class="code" rows="16" spellcheck="false" aria-describedby="s-help"></textarea>
+      <p class="muted" id="s-help">Từ vựng đầy đủ ở mục "Bản mô tả cảnh" trong README.md. Lỗi (lớp không có, vùng sai tên…) hiện ở dưới khi thử.</p>
+    </details>
+    <div class="row"><button type="button" id="s-try">Thử 2 cảnh</button><button type="submit" class="primary" id="s-go">Tạo lô từ bản mô tả</button>
+      <p class="muted" id="s-msg" role="status"></p></div>
+  </form>
   <form class="card" id="f-run">
     <div class="grid">
       <div><label class="top-l" for="r-name">Tên lô</label><input type="text" id="r-name" name="name" maxlength="60" placeholder="ví dụ: P1 thử lần 1" autocomplete="off"></div>
@@ -191,17 +247,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
       <p class="muted">Phóng to, thu nhỏ: hai nút trên; hoặc giữ Ctrl (⌘ trên Mac) rồi lăn chuột; hoặc chụm hai ngón trên bàn di chuột. Hình phóng về phía con trỏ.</p>
       <p class="muted cam3" hidden>Kéo chuột trên hình để xoay góc nhìn, hoặc dùng ba thanh trượt. Bấm một vật trong danh sách để tới gần nó. Độ cao vẽ so với mặt đất tại chỗ: vật lơ lửng hiện rõ khe hở dưới đáy khối. Vật có nhãn dựng từ chính các điểm trong hộp: xám là vật thật, có màu là vật chèn. Nhà và cây không dựng.</p>
     </form>
-    <div class="views">
+    <div class="views" id="rv-views">
       <figure><figcaption>Scene gốc</figcaption><canvas id="rv-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
-      <figure><figcaption>Scene cần duyệt</figcaption><canvas id="rv-c1" role="img" aria-label="Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+      <figure style="position: relative;"><figcaption>Scene cần duyệt</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="rv-c1" role="img" aria-label="Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
     </div>
     <div class="cols">
       <div class="card"><h3>Vật cần xem</h3><p class="muted">Bấm vào một vật để phóng tới chỗ nó; bấm lần nữa để về toàn cảnh.</p><ol class="objs" id="rv-list"></ol></div>
       <form class="card" id="rv-form">
         <fieldset><legend>Kết luận (bắt buộc)</legend><div class="opts">
-          <div class="opt"><input type="radio" name="verdict" id="rv-v1" value="hop_le" required><label for="rv-v1">Hợp lệ <kbd>1</kbd></label></div>
-          <div class="opt"><input type="radio" name="verdict" id="rv-v2" value="khong_hop_le"><label for="rv-v2">Không hợp lệ <kbd>2</kbd></label></div>
-          <div class="opt"><input type="radio" name="verdict" id="rv-v3" value="khong_chac"><label for="rv-v3">Không chắc <kbd>3</kbd></label></div></div></fieldset>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd1" value="hop_le" required><label for="rv-vd1">Hợp lệ <kbd>1</kbd></label></div>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd2" value="khong_hop_le"><label for="rv-vd2">Không hợp lệ <kbd>2</kbd></label></div>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd3" value="khong_chac"><label for="rv-vd3">Không chắc <kbd>3</kbd></label></div></div></fieldset>
         <fieldset><legend>Nếu không hợp lệ: vì sao?</legend><div class="opts" id="rv-reasons"></div></fieldset>
         <div><label class="top-l" for="rv-note">Ghi chú (không bắt buộc)</label><textarea id="rv-note" name="note" rows="2" maxlength="300"></textarea></div>
         <div class="row"><button type="submit" class="primary">Lưu và sang scene tiếp</button><button type="button" id="rv-back">Scene trước</button></div>
@@ -232,7 +288,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
       <div id="p-f-wet" hidden><label class="top-l" for="p-wet">Độ ướt mặt đường: <output id="p-o-wet"></output></label><input type="range" id="p-wet" name="wet" min="0" max="1" step="0.1" value="1"></div>
     <div id="p-f-p" hidden><label class="top-l" for="p-p">Tỉ lệ điểm bị bỏ: <output id="p-o-p"></output></label><input type="range" id="p-p" name="p" min="0.1" max="0.8" step="0.1" value="0.3"></div>
     <div><label class="top-l" for="p-seed">Hạt giống ngẫu nhiên</label><input type="number" id="p-seed" name="seed" min="0" max="999999" value="42" inputmode="numeric"></div>
-    <div><button type="button" id="p-reroll">Thử vị trí khác</button></div></div></form>
+    <div class="row"><button type="button" id="p-reroll">Thử vị trí khác</button><button type="button" id="p-bank">Kho mẫu vật</button></div>
+    <div><label class="top-l" for="p-obj">Nhập mô hình 3D (.obj; đơn vị mét, trục x là hướng đầu, trục z hướng lên)</label><input type="file" id="p-obj" accept=".obj">
+      <p class="muted" id="p-obj-msg" role="status" style="margin: .3rem 0 0;"></p></div></div></form>
   <p id="p-status" role="status" class="muted"></p>
   <form class="card" id="f-view" aria-labelledby="t-view">
     <div class="grid">
@@ -248,9 +306,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
     <p class="muted">Phóng to, thu nhỏ: hai nút trên; hoặc giữ Ctrl (⌘ trên Mac) rồi lăn chuột; hoặc chụm hai ngón trên bàn di chuột. Hình phóng về phía con trỏ.</p>
     <p class="muted cam3" hidden>Kéo chuột trên hình để xoay góc nhìn, hoặc dùng ba thanh trượt. Ở chế độ Đặt tay: bấm để đặt vật, giữ Shift rồi kéo để đặt kèm hướng. Độ cao vẽ so với mặt đất tại chỗ, nên mặt đường hiện ra phẳng. Khối low poly: mỗi vật có nhãn dựng từ chính các điểm LiDAR trong hộp của nó (gom thành ô vuông nhỏ), kèm hình mờ theo lớp làm khung; xám là vật có nhãn thật, xanh là vật chèn đạt, cam là vật chèn có lỗi. Mặt đường, vỉa hè tô nền; vạch chia làn nét đứt, dải phân cách nét liền, vạch qua đường mảng sáng (lấy từ bản đồ); gờ thấp không có nhãn (con lươn, bó vỉa, rào thấp) là khối thấp màu nhạt. Nhà và cây không dựng, cột cam có dấu ✗ là vị trí không đặt được.</p>
   </form>
-  <div class="views">
+  <div class="views" id="p-views">
     <figure><figcaption>Scene gốc</figcaption><canvas id="p-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
-    <figure><figcaption id="p-cap">Sau khi chèn</figcaption><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+    <figure style="position: relative;"><figcaption id="p-cap">Sau khi chèn</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
   </div>
   <div class="card" id="p-export-card">
     <h3 id="t-p-export">Xuất sang CVAT</h3>
@@ -268,6 +326,20 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
       <div style="inline-size: 8rem;"><label class="top-l" for="pk-y">y (m)</label><input type="number" id="pk-y" name="y" min="-60" max="60" step="0.1" required></div>
       <div style="inline-size: 13rem;"><label class="top-l" for="pk-yaw">Hướng (°), bỏ trống = tự do</label><input type="number" id="pk-yaw" name="yaw" min="0" max="359" step="1" inputmode="numeric"></div>
       <button type="submit">Thêm vị trí</button>
+    </form>
+    <form class="row" id="f-zone" aria-labelledby="t-zone" style="align-items: end;">
+      <h3 id="t-zone" style="inline-size: 100%;">Đặt theo vùng</h3>
+      <p class="muted" style="inline-size: 100%;">Máy tự tìm chỗ hợp lệ cho lớp đang chọn ở ô "Lớp vật chèn" trong vùng bạn chọn (cùng bộ đặt vật của bản mô tả cảnh), rồi thêm thành các vị trí đặt tay bên dưới để bạn xoay hoặc bỏ từng vị trí.</p>
+      <div style="inline-size: 6rem;"><label class="top-l" for="z-count">Số lượng</label><input type="number" id="z-count" min="1" max="12" value="3" inputmode="numeric" required></div>
+      <div><label class="top-l" for="z-zone">Vùng</label><select id="z-zone" style="inline-size: auto;"><option value="crossing">Cắt ngang phía trước xe</option><option value="ego_lane">Làn của xe mình</option>
+        <option value="oncoming_lane">Làn ngược chiều</option><option value="roadside">Lề đường</option><option value="road">Bất kỳ chỗ nào trên đường</option></select></div>
+      <div><label class="top-l" for="z-heading">Hướng</label><select id="z-heading" style="inline-size: auto;"><option value="auto">Tự chọn theo lớp</option><option value="along">Dọc làn</option>
+        <option value="against">Ngược chiều làn</option><option value="across">Cắt ngang đường</option><option value="random">Ngẫu nhiên</option></select></div>
+      <div style="inline-size: 6rem;"><label class="top-l" for="z-near">Từ (m)</label><input type="number" id="z-near" min="0" max="59" value="6" inputmode="numeric" required></div>
+      <div style="inline-size: 6rem;"><label class="top-l" for="z-far">Đến (m)</label><input type="number" id="z-far" min="1" max="60" value="30" inputmode="numeric" required></div>
+      <div class="opt"><input type="checkbox" id="z-group"><label for="z-group">Đi thành nhóm (cách nhau 1,5–3 m)</label></div>
+      <button type="submit">Đặt theo vùng</button>
+      <p class="muted" id="z-msg" role="status" style="inline-size: 100%; margin: 0;"></p>
     </form>
     <fieldset><legend>Áp cho các vị trí và quỹ đạo thêm sau đây</legend><div class="opts" style="align-items: end;">
       <div class="opt"><input type="checkbox" id="pk-free"><label for="pk-free">Cảnh tai nạn: bỏ luật vị trí (được chồng lên vật khác, ra ngoài đường, ngược chiều, đè vật cản)</label></div>
@@ -305,6 +377,44 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: r
 </div>
 </main>
 
+<dialog id="bank" class="wide" closedby="any" aria-labelledby="bank-title">
+  <div class="row" style="justify-content: space-between;">
+    <h1 id="bank-title">Kho mẫu vật</h1>
+    <form method="dialog"><button>Đóng</button></form>
+  </div>
+  <p class="muted">Mỗi mẫu là các điểm LiDAR của một vật thật đã gán nhãn; khi chèn, máy chép đúng các điểm này sang chỗ mới. Hình nhìn ngang từ hông vật, ngang tầm vật, để thấy dáng và chiều cao; đầu vật quay sang phải (mũi tên liền), vạch nét đứt chỉ phía cảm biến đã quét, tức là mặt vật có điểm. Mở một mẫu để xoay góc nhìn.</p>
+  <div id="bk-list">
+    <progress class="spin" aria-label="Đang tải"></progress>
+    <form class="row" id="f-bank" style="align-items: end; margin-block-end: .75rem;">
+      <div><label class="top-l" for="bk-label">Lớp</label><select id="bk-label" style="inline-size: auto;"></select></div>
+      <div><label class="top-l" for="bk-sort">Sắp xếp</label><select id="bk-sort" style="inline-size: auto;"><option value="pts">Nhiều điểm trước</option><option value="dist">Gần cảm biến trước</option></select></div>
+      <div class="row"><button type="button" id="bk-prev">Trang trước</button><button type="button" id="bk-next">Trang sau</button></div>
+      <p class="muted" id="bk-msg" role="status" style="margin: 0;"></p>
+    </form>
+    <ul class="bank-grid" id="bk-grid"></ul>
+  </div>
+  <div id="bk-detail" hidden>
+    <button type="button" id="bk-back" style="margin-block-end: .75rem;">Về danh sách</button>
+    <div class="bank-detail">
+      <form id="f-bk-view" style="display: grid; gap: .5rem;">
+        <progress class="spin" aria-label="Đang tải"></progress>
+        <canvas id="bk-c" class="orbit" role="img" aria-label="Điểm của mẫu trong không gian 3D"></canvas>
+        <div><label class="top-l" for="bk-az">Xoay: <output id="bk-o-az"></output></label><input type="range" id="bk-az" min="-180" max="180" step="1" value="0"></div>
+        <div><label class="top-l" for="bk-pitch">Độ cao góc nhìn: <output id="bk-o-pitch"></output></label><input type="range" id="bk-pitch" min="0" max="90" step="1" value="0"></div>
+        <fieldset><legend>Tô màu điểm</legend><div class="opts">
+          <div class="opt"><input type="radio" name="bk-color" id="bk-ch" value="h" checked><label for="bk-ch">Theo độ cao</label></div>
+          <div class="opt"><input type="radio" name="bk-color" id="bk-ci" value="i"><label for="bk-ci">Theo cường độ phản xạ</label></div></div></fieldset>
+      </form>
+      <div style="display: grid; gap: .75rem;">
+        <h2 id="bk-name" style="margin: 0; font-size: 1.05rem;"></h2>
+        <dl class="stats" id="bk-stats"></dl>
+        <div class="row"><button type="button" class="primary" id="bk-use">Đặt bằng mẫu này</button><button type="button" id="bk-off"></button></div>
+        <p class="muted" id="bk-act-msg" role="status"></p>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlg" aria-labelledby="dlg-title">
   <h1 id="dlg-title">Xoá lô này?</h1>
   <p id="dlg-text" class="muted"></p>
@@ -328,11 +438,14 @@ const CODE = { E1_overlap: "chồng lên vật khác", E2_off_road: "không nằ
 const REASONS = [["chong", "Chồng / đè lên vật khác"], ["ngoai_duong", "Không nằm trên mặt đường"], ["lo_lung", "Lơ lửng hoặc chìm"],
   ["xuyen", "Xuyên tường, cây, xe khác"], ["khong_diem", "Hộp không có điểm"], ["khac", "Lý do khác"]];
 const WHY = { no_donor: "kho không có vật nguồn lớp này ở khoảng cách tương tự", no_yaw: "kho không có vật nguồn lớp này nhìn từ góc đó ở khoảng cách tương tự", off_road: "nằm ngoài vùng đặt được của lớp này (xem nền tô màu)", overlap: "chồng lên vật khác hoặc xe",
-  occupied: "chỗ đó có vật cản", occluded: "bị che khuất gần hết", dz: "mặt đất chênh quá 0,5 m", wrong_way: "ngược chiều làn" };
+  occupied: "chỗ đó có vật cản", donor_unfit: "mẫu đã chọn không dùng được ở scene này (cùng scene nguồn, hoặc đã bị loại khỏi kho)", occluded: "bị che khuất gần hết", dz: "mặt đất chênh quá 0,5 m", wrong_way: "ngược chiều làn",
+  no_cell: "vùng yêu cầu không còn ô trống", path_off_road: "đường đi của vật ra khỏi mặt đường",
+  ego_path: "xe mang cảm biến sẽ chạy qua chỗ vật", too_many: "frame đã đủ 12 vật", out_of_view: "ra ngoài tầm ±60 m" };
 const LETTER = (i) => String.fromCharCode(65 + i);
 const WX = { none: "Trời quang", fog: "Sương", rain: "Mưa", naive: "Bỏ điểm đều" };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
 
+const busy = (id, on) => $(id).setAttribute("aria-busy", on);   // hiện vòng xoay trong khung có id này
 async function api(path, body) {
   const r = await fetch("/api/" + path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({ error: "Server trả lời không đọc được." }));
@@ -554,7 +667,7 @@ function viewer(c0, c1, list) {
         [...e, ...w, ...(b.codes || []).filter((c) => c.startsWith("I"))].map((c) => el("span", { className: "muted", textContent: `${c}: ${CODE[c] || ""}` })));
       btn.setAttribute("aria-pressed", String(i === v.focus));
       btn.addEventListener("click", () => { v.focus = v.focus === i ? -1 : i; v.show(v.data); });
-      return el("li", {}, btn);
+      return el("li", {}, btn, b.donor ? el("button", { type: "button", textContent: "Xem mẫu nguồn", style: "inline-size: auto; margin-block-start: .25rem;", onclick: () => openBank(b.donor) }) : null);
     }));
     if (!syn.length) list.append(el("li", { className: "muted", textContent: "Scene này không có vật chèn nào." }));
     v.render();
@@ -647,7 +760,7 @@ function pickDataset(name) { current = name; store.set("n3.dataset", name); rend
 $("dataset").addEventListener("change", (e) => pickDataset(e.target.value));
 
 /* ---------- 2. Tạo lô ---------- */
-const how = (p) => p.mode.toUpperCase() + (p.manual ? ", đặt tay" : "") + (p.balance ? ", lớp hiếm" : "") + (p.labels && p.labels.length ? ", chỉ " + p.labels.join(" + ") : "");
+const how = (p, r) => r && r.spec ? "theo bản mô tả cảnh" : p.mode.toUpperCase() + (p.manual ? ", đặt tay" : "") + (p.balance ? ", lớp hiếm" : "") + (p.labels && p.labels.length ? ", chỉ " + p.labels.join(" + ") : "");
 function renderRuns() {
   $("runs-empty").hidden = runs.length > 0; $("runs-wrap").hidden = runs.length === 0;
   $("runs-rows").replaceChildren(...runs.map((r) => {
@@ -659,7 +772,7 @@ function renderRuns() {
         el("a", { className: "btn", href: "#duyet", textContent: "Duyệt", onclick: () => { $("rv-run").value = r.id; } }));
     }
     if (r.status !== "running") acts.append(el("button", { type: "button", className: "danger", textContent: "Xoá", onclick: () => askDelete(r) }));
-    return el("tr", {}, el("td", { textContent: r.name }), el("td", { textContent: r.dataset }), el("td", { textContent: how(p) }),
+    return el("tr", {}, el("td", { textContent: r.name }), el("td", { textContent: r.dataset }), el("td", { textContent: how(p, r) }),
       el("td", { textContent: WX[p.weather.model] }), el("td", { className: "n", textContent: p.targets }),
       el("td", { textContent: s ? s.valid_official_txt : "" }), el("td", { textContent: status }), el("td", {}, acts));
   }));
@@ -680,6 +793,39 @@ $("f-run").addEventListener("submit", async (e) => {
   $("r-go").disabled = true; $("r-msg").textContent = "";
   try { await api("runs", body); await loadRuns(); pollJob(); } catch (err) { $("r-msg").textContent = "Không tạo được lô: " + err.message; $("r-go").disabled = false; }
 });
+/* bản mô tả cảnh: chọn mẫu, sửa, thử, tạo lô */
+let scenarios = [];
+const specOf = () => { try { return JSON.parse($("s-json").value); } catch (e) { throw new Error("JSON không đọc được: " + e.message); } };
+function pickScenario() {
+  const sc = scenarios[$("s-pick").selectedIndex];
+  if (!sc) return;
+  $("s-json").value = JSON.stringify(sc.spec, null, 1); $("s-name").value = sc.spec.name || ""; $("s-msg").textContent = sc.spec.prompt ? `Yêu cầu gốc: ${sc.spec.prompt}` : "";
+}
+async function loadScenarios() {
+  try { scenarios = (await api("spec/reference")).scenarios; } catch { scenarios = []; }
+  $("s-pick").replaceChildren(...scenarios.map((x) => new Option(x.spec.name || x.file, x.file)));
+  $("f-spec").hidden = !scenarios.length; pickScenario();
+}
+$("s-pick").addEventListener("change", pickScenario);
+const lines = (r) => [`Được ${r.scenes}/${r.scenes_requested} cảnh, ${r.frames} frame.`,
+  Object.keys(r.per_scene).length ? "Mỗi cảnh: " + Object.entries(r.per_scene).map(([k, v]) => `${k} ${v}`).join(", ") + "." : "Không chèn vật (chỉ thời tiết).",
+  ...r.notes].join(" ");
+$("s-try").addEventListener("click", async () => {
+  $("s-try").disabled = true; $("s-msg").textContent = "Đang thử trên 2 cảnh đầu…";
+  try {
+    const out = await api("spec/preview", { dataset: current, spec: specOf(), scenes: 2 });
+    $("s-msg").textContent = out.errors.length ? "Bản mô tả có lỗi: " + out.errors.join(" ") : lines(out.report)
+      + (Object.keys(out.report.rejects).length ? " Lý do loại khi tìm chỗ: " + Object.entries(out.report.rejects).map(([k, v]) => `${WHY[k] || k} (${v})`).join(", ") + "." : "");
+    if (out.errors.length) $("s-more").open = true;
+  } catch (err) { $("s-msg").textContent = err.message; }
+  $("s-try").disabled = false;
+});
+$("f-spec").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("s-msg").textContent = "";
+  try { await api("runs", { dataset: current, spec: specOf(), name: $("s-name").value.trim() || undefined }); await loadRuns(); pollJob(); $("s-msg").textContent = "Đã bắt đầu lô. Tiến độ hiện ở thẻ bên dưới."; }
+  catch (err) { $("s-msg").textContent = "Không tạo được lô: " + err.message; $("s-more").open = /lỗi|JSON/.test(err.message); }
+});
+
 let polling = false;
 async function pollJob() {
   if (polling) return; polling = true;
@@ -687,7 +833,7 @@ async function pollJob() {
   for (;;) {
     let j; try { j = await api("job"); } catch { break; }
     const on = !!j.id;
-    $("r-prog").hidden = !on; $("r-go").disabled = on;
+    $("r-prog").hidden = !on; $("r-go").disabled = on; $("s-go").disabled = on;
     $("job").textContent = on ? "Đang tạo lô: " + j.stage : "";
     if (!on) break;
     sawJob = true;
@@ -712,13 +858,30 @@ async function renderResults() {
 function resultCard(r) {
   const s = r.summary, p = r.params, ins = r.insert, card = el("div", { className: "card" });
   const kv = (label, big, small) => el("div", {}, el("p", { className: "muted", textContent: label }), el("p", { className: "big", textContent: big }), small ? el("p", { className: "muted", textContent: small }) : null);
-  const pct = (k) => Math.round(100 * k / Math.max(s.scenes, 1)) + "%";
+  const pct = (k) => s.scenes ? Math.round(100 * k / s.scenes) + "%" : "không áp dụng";
   card.append(el("h3", { textContent: r.name }),
-    el("p", { className: "muted", textContent: `${r.dataset} · ${how(p)} · ${p.manual ? "" : p.k + " vật/scene · "}${WX[p.weather.model]} · tạo lúc ${r.created}` }),
+    el("p", { className: "muted", textContent: `${r.dataset} · ${how(p, r)} · ${p.manual || r.spec ? "" : p.k + " vật/scene · "}${WX[p.weather.model]} · tạo lúc ${r.created}` }));
+  if (r.spec) {
+    const rep = r.spec_report || {}, req = (o) => Array.isArray(o.count) ? o.count.join("–") : (o.count ?? 1);
+    if (r.prompt) card.append(el("blockquote", { className: "prompt", textContent: r.prompt }));
+    card.append(el("h3", { textContent: "Yêu cầu so với thực tế" }), el("div", { className: "tablewrap" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...["Mục", "Yêu cầu", "Thực tế"].map((t) => el("th", { scope: "col", textContent: t })))),
+      el("tbody", {},
+        el("tr", {}, el("td", { textContent: "Cảnh" }), el("td", { textContent: `${rep.scenes_requested} cảnh × ${r.spec.frames?.length || 1} frame` }),
+          el("td", { textContent: `${rep.scenes} cảnh, ${rep.frames} frame` + (rep.short ? ` (hụt ${rep.short})` : "") })),
+        ...(r.spec.objects || []).map((o) => el("tr", {}, el("td", { textContent: o.label }),
+          el("td", { textContent: `${req(o)} mỗi cảnh · ${o.where?.zone || "road"}${o.where?.range ? ` ${o.where.range[0]}–${o.where.range[1]} m` : ""}${o.motion && o.motion.type !== "static" ? ` · ${o.motion.type} ${o.motion.speed} m/giây` : ""}` }),
+          el("td", { textContent: `trung bình ${rep.per_scene?.[o.label] ?? 0} mỗi cảnh` })))))));
+    const rj = Object.entries(rep.rejects || {});
+    if (rj.length) card.append(el("p", { className: "muted", textContent: "Lý do loại khi tìm chỗ đặt: " + rj.map(([k, v]) => `${WHY[k] || k} (${v})`).join(", ") + "." }));
+    for (const n of rep.notes || []) card.append(el("p", { className: "muted", textContent: n }));
+    card.append(el("details", {}, el("summary", { textContent: "Bản mô tả cảnh" }), el("pre", { className: "code", textContent: JSON.stringify(r.spec, null, 1) })));
+  }
+  card.append(
     el("div", { className: "kv" },
       kv("Scene hợp lệ (tiêu chí của đề)", pct(s.valid_official), s.valid_official_txt),
       kv("Scene hợp lệ (mở rộng)", pct(s.valid_extended), s.valid_extended_txt),
-      kv("Vật đã chèn", fmt(s.objects), `trên ${s.scenes} scene`),
+      kv("Vật đã chèn", fmt(s.objects), `trên ${s.scenes} scene` + (s.empty ? `, ${s.empty} frame không có vật` : "")),
       kv("Tốc độ chèn", fmt(ins.scenes_per_hour_machine), "scene mỗi giờ máy")));
   if (!r.has_map) card.append(el("p", { className: "muted", textContent: "Bộ dữ liệu này không có bản đồ đường: \"nằm trên mặt đường\" là ước lượng hình học." }));
   const codes = Object.entries(s.codes);
@@ -779,9 +942,10 @@ async function showReview() {
   form.reset();
   if (s.review) { form.elements.verdict.value = s.review.verdict; s.review.reasons.split(" ").filter(Boolean).forEach((k) => { const c = $("rv-r-" + k); if (c) c.checked = true; }); form.elements.note.value = s.review.note; }
   $("rv-title").textContent = `Scene ${rvI + 1}/${rvScenes.length}` + (s.review ? " (đã duyệt, đang sửa)" : "");
-  $("rv-msg").textContent = "Đang tải scene…";
+  $("rv-msg").textContent = "Đang tải scene…"; busy("rv-views", true);
   try { const res = await api(`runs/${rvRun}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`); rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res); $("rv-msg").textContent = ""; }
   catch (e) { $("rv-msg").textContent = "Không tải được scene: " + e.message; }
+  busy("rv-views", false);
   $("rv-title").focus(); rvShown = performance.now();
 }
 $("rv-form").addEventListener("submit", async (e) => {
@@ -795,7 +959,7 @@ $("rv-form").addEventListener("submit", async (e) => {
 $("rv-back").addEventListener("click", () => { if (rvI > 0) { rvI -= 1; showReview(); } });
 document.addEventListener("keydown", (e) => {
   if (location.hash !== "#duyet" || $("rv-body").hidden || (e.target instanceof Element && e.target.matches("textarea, input[type=text], select")) || e.metaKey || e.ctrlKey || e.altKey) return;
-  const id = { 1: "rv-v1", 2: "rv-v2", 3: "rv-v3" }[e.key];
+  const id = { 1: "rv-vd1", 2: "rv-vd2", 3: "rv-vd3" }[e.key];   // không dùng rv-v2/rv-v3: đó là nút xem 2D/3D
   if (id) { $(id).checked = true; $(id).focus(); }
 });
 
@@ -831,8 +995,9 @@ function addPick(x, y, yaw, end) {
   if (Math.max(Math.abs(x), Math.abs(y)) > 60) { $("p-save-msg").textContent = "Điểm đó nằm ngoài ô ±60 m quanh xe, không đặt được."; return; }
   if (myPicks().length >= 12) { $("p-save-msg").textContent = "Mỗi scene tối đa 12 vị trí. Bỏ bớt một vị trí rồi thêm lại."; return; }
   const r1 = (v) => Math.round(v * 10) / 10;
-  setPicks([...myPicks(), { x: r1(x), y: r1(y), label: $("p-label").value, yaw: yaw == null ? null : Math.round(yaw * 1000) / 1000,
-    ...($("pk-free").checked ? { free: true } : {}), ...($("pk-pose").value ? { pose: $("pk-pose").value } : {}) }]);
+  const use = bankUse; bankUse = null;   // mẫu chọn từ Kho mẫu vật chỉ áp cho một lần đặt
+  setPicks([...myPicks(), { x: r1(x), y: r1(y), label: use ? use.label : $("p-label").value, yaw: yaw == null ? null : Math.round(yaw * 1000) / 1000,
+    ...(use ? { donor: use.id } : {}), ...($("pk-free").checked ? { free: true } : {}), ...($("pk-pose").value ? { pose: $("pk-pose").value } : {}) }]);
 }
 function playFields() {
   weatherFields("p-");
@@ -903,7 +1068,7 @@ function renderPicks(log, boxes) {
       + (r.tried ? ` (đã thử ${r.tried} vật nguồn)` : r.why.no_donor && r.nearest != null ? ` (vật nguồn gần nhất lệch ${r.nearest.toLocaleString("vi")} m)` : "")
       + (r.why.no_yaw && r.yaw_near != null ? `. Hướng gần nhất kho có vật nguồn: ${toDeg(r.yaw_near)}°` : "");
     const turn = (deg) => () => setPicks(myPicks().map((q) => q === p ? { ...p, yaw: Math.round(((p.yaw ?? (n < 0 ? 0 : syn[n].yaw)) + deg * Math.PI / 180) * 1000) / 1000 } : q));
-    return el("li", {}, el("span", {}, el("span", { className: "tag", textContent: `${LETTER(i)}. ${p.label || "lớp bất kỳ"} tại (${p.x.toLocaleString("vi")}; ${p.y.toLocaleString("vi")}) m, cách xe ${Math.hypot(p.x, p.y).toFixed(1).replace(".", ",")} m, ${p.yaw == null ? "hướng tự do" : "hướng " + toDeg(p.yaw) + "°"}${p.free ? ", cảnh tai nạn" : ""}${p.pose === "side" ? ", nằm nghiêng" : p.pose === "roof" ? ", lật ngửa" : ""}${p.track != null ? ", thuộc một quỹ đạo" : ""}` }),
+    return el("li", {}, el("span", {}, el("span", { className: "tag", textContent: `${LETTER(i)}. ${p.label || "lớp bất kỳ"} tại (${p.x.toLocaleString("vi")}; ${p.y.toLocaleString("vi")}) m, cách xe ${Math.hypot(p.x, p.y).toFixed(1).replace(".", ",")} m, ${p.yaw == null ? "hướng tự do" : "hướng " + toDeg(p.yaw) + "°"}${p.free ? ", cảnh tai nạn" : ""}${p.pose === "side" ? ", nằm nghiêng" : p.pose === "roof" ? ", lật ngửa" : ""}${p.track != null ? ", thuộc một quỹ đạo" : ""}${p.donor ? ", dùng mẫu chọn sẵn " + p.donor.split("#").pop() : ""}` }),
       el("span", { className: "muted", textContent: status })), el("div", { className: "row" }, el("button", { type: "button", textContent: "Xoay trái 15°", onclick: turn(15) }), el("button", { type: "button", textContent: "Xoay phải 15°", onclick: turn(-15) }),
         el("button", { type: "button", textContent: "Bỏ " + LETTER(i), onclick: () => setPicks(myPicks().filter((q) => q !== p)) }),
         p.track == null ? null : el("button", { type: "button", textContent: "Bỏ cả quỹ đạo", onclick: () => {
@@ -918,7 +1083,7 @@ function renderPicks(log, boxes) {
 async function initPlay() {
   if (!current) return;
   if (playLoaded !== current) {
-    $("p-status").textContent = "Đang tải danh sách scene…";
+    $("p-status").textContent = "Đang tải danh sách scene…"; busy("p-views", true);
     try {
       const r = await api("frames?dataset=" + encodeURIComponent(current)); flip = r.flip; $("p-scene").replaceChildren(...r.frames.map((f) => new Option(f.name, f.id)));
       $("p-label").replaceChildren(new Option("Mọi lớp", ""), ...(datasets.find((d) => d.name === current) || { classes: [] }).classes.map(([c, n]) => new Option(`${c} (${fmt(n)} nhãn)`, c)),
@@ -928,7 +1093,7 @@ async function initPlay() {
       try { picks = JSON.parse(store.get("n3.picks." + current, "{}")) || {}; } catch { picks = {}; }
       playLoaded = current;
     }
-    catch (e) { $("p-status").textContent = e.message; return; }
+    catch (e) { $("p-status").textContent = e.message; busy("p-views", false); return; }
   } else flip = current.startsWith("vf");
   playFields(); runPlay();
 }
@@ -937,7 +1102,7 @@ async function runPlay() {
   const manual = playMode() === "manual";
   if (manual) q.set("picks", JSON.stringify(myPicks()));
   pv.pins = manual ? myPicks() : [];
-  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)";
+  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)"; busy("p-views", true);
   try {
     const res = await api("play?" + q); if (my !== playTicket) return;
     pv.blocks = res.blocks ? atob(res.blocks) : ""; pv.marks = res.marks; if (manual) pv.pins = myPicks().map((p, i) => ({ ...p, fail: !!res.picks[i] && !res.picks[i].placed }));
@@ -950,6 +1115,7 @@ async function runPlay() {
       st.desc ? `Mô tả scene: ${st.desc}.` : "", `Thời gian chạy: ${st.ms} ms.`].filter(Boolean).join(" ");
     $("p-status").textContent = "";
   } catch (e) { if (my === playTicket) $("p-status").textContent = "Lỗi: " + e.message; }
+  finally { if (my === playTicket) busy("p-views", false); }
 }
 const schedulePlay = () => { clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };
 $("f-play").addEventListener("submit", (e) => e.preventDefault());
@@ -973,8 +1139,207 @@ $("p-save").addEventListener("click", async () => {
   try { await api("runs", body); await loadRuns(); pollJob(); $("p-save-msg").replaceChildren(`Đang tạo lô từ ${n} scene đặt tay. `, el("a", { href: "#tao-lo", textContent: "Xem ở bước 2." })); }
   catch (err) { $("p-save-msg").textContent = "Không tạo được lô: " + err.message; }
 });
+$("f-zone").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const label = $("p-label").value, room = 12 - myPicks().length, near = Number($("z-near").value), far = Number($("z-far").value);
+  if (!label) { $("z-msg").textContent = "Chọn một lớp cụ thể ở ô \"Lớp vật chèn\"."; return; }
+  if (room < 1) { $("z-msg").textContent = "Scene này đã đủ 12 vị trí. Bỏ bớt rồi đặt lại."; return; }
+  if (!(near < far)) { $("z-msg").textContent = "Khoảng cách \"Từ\" phải nhỏ hơn \"Đến\"."; return; }
+  const o = { label, count: Math.min(room, Number($("z-count").value)), where: { zone: $("z-zone").value, range: [near, far] } };
+  if ($("z-heading").value !== "auto") o.heading = $("z-heading").value;
+  if ($("z-group").checked && o.count > 1) o.group = { spacing: [1.5, 3] };
+  if ($("pk-pose").value) o.pose = $("pk-pose").value;
+  $("z-msg").textContent = "Đang tìm chỗ…";
+  try {
+    const r = await api("place", { dataset: current, scene: $("p-scene").value, object: o, existing: myPicks(), seed: Number($("p-seed").value) });
+    const r1 = (v) => Math.round(v * 10) / 10;
+    if (r.picks.length) setPicks([...myPicks(), ...r.picks.map((p) => ({ ...p, x: r1(p.x), y: r1(p.y), yaw: p.yaw == null ? null : Math.round(p.yaw * 1000) / 1000 }))]);
+    const why = Object.entries(r.rejects).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => WHY[k] || k).join("; ");
+    $("z-msg").textContent = r.picks.length ? `Đã thêm ${r.picks.length} vị trí ${label}.` + (r.picks.length < o.count ? ` Thiếu ${o.count - r.picks.length}: ${why}.` : "")
+      : `Không tìm được chỗ đặt ${label} trong vùng này` + (why ? `: ${why}.` : ".") + " Thử vùng khác, khoảng cách khác, hoặc đổi hạt giống.";
+  } catch (err) { $("z-msg").textContent = "Lỗi: " + err.message; }
+});
+$("p-obj").addEventListener("change", async (e) => {
+  e.stopPropagation();   // không chạy lại Thử nhanh khi chỉ chọn file
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { $("p-obj-msg").textContent = "File quá 5 MB."; e.target.value = ""; return; }
+  $("p-obj-msg").textContent = "Đang nhập…";
+  try {
+    const r = await api("meshes", { name: f.name.replace(/\.obj$/i, ""), obj: await f.text() });
+    playLoaded = null; await initPlay();
+    $("p-obj-msg").textContent = `Đã nhập mô hình "${r.name}" (${r.size.map((v) => v.toLocaleString("vi")).join(" × ")} m). Chọn nó ở ô "Lớp vật chèn" trong chế độ Đặt tay, hoặc gọi theo tên trong bản mô tả cảnh.`;
+  } catch (err) { $("p-obj-msg").textContent = "Không nhập được: " + err.message; }
+  e.target.value = "";
+});
 $("p-reroll").addEventListener("click", () => { $("p-seed").value = Math.floor(Math.random() * 1e6); schedulePlay(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { rv.render(); pv.render(); });
+
+/* ---------- kho mẫu vật ---------- */
+let bankUse = null;   // {id, label}: mẫu sẽ dùng cho lần đặt tay kế tiếp
+const bk = { offset: 0, limit: 24, total: 0, item: null, drag: null, stale: false };
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const ramp = (t) => { const a = rgbOf(css("--pt")), b = rgbOf(css("--ok")), k = Math.min(1, Math.max(0, t)); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join()})`; };
+/* Vẽ một mẫu trong hệ của hộp (x dọc thân, đầu vật +x; z từ đáy hộp). three = false: nhìn từ trên xuống, đầu vật sang phải. */
+function drawSample(canvas, d, o) {
+  const dpr = window.devicePixelRatio || 1, size = Math.round(canvas.clientWidth * dpr);
+  if (!size) return;
+  if (canvas.width !== size) { canvas.width = size; canvas.height = size; }
+  const ctx = canvas.getContext("2d"), p = d.data ??= decode(d.pts), [L, W, H] = d.size, three = !!o.three;
+  const ca = Math.cos(o.az || 0), sa = Math.sin(o.az || 0), cp = Math.cos(o.pitch || 0), sp = Math.sin(o.pitch || 0);
+  const s = size / (1.7 * Math.max(L, W, three ? H : 0, 0.6)), zc = H / 2;
+  const to = (x, y, z) => { if (!three) return [size / 2 + s * x, size / 2 - s * y, -z];
+    const u = x * ca - y * sa, v = x * sa + y * ca; return [size / 2 + s * u, size / 2 - s * ((z - zc) * cp + v * sp), v * cp - (z - zc) * sp]; };
+  const line = (pts, dash) => { ctx.setLineDash(dash ? [4 * dpr, 3 * dpr] : []); ctx.beginPath(); pts.forEach((q, i) => { const r = to(...q); i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1]); }); ctx.stroke(); };
+  ctx.clearRect(0, 0, size, size);
+  const idx = Array.from({ length: p.length / 4 }, (_, i) => i), byI = o.color === "i";
+  let top = 1e-6; if (byI) for (const i of idx) top = Math.max(top, p[i * 4 + 3]);
+  const depth = idx.map((i) => to(p[i * 4], p[i * 4 + 1], p[i * 4 + 2])[2]);
+  idx.sort((a, b) => depth[b] - depth[a]);   // xa trước, gần sau
+  const px = Math.max(2 * dpr, Math.min(4 * dpr, s * 0.05));
+  for (const i of idx) { const q = to(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]); ctx.fillStyle = ramp(byI ? p[i * 4 + 3] / top : p[i * 4 + 2] / H); ctx.fillRect(q[0] - px / 2, q[1] - px / 2, px, px); }
+  const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v]) => [u * L / 2, v * W / 2]);
+  ctx.lineWidth = dpr; ctx.strokeStyle = css("--fg");
+  line([...c, c[0]].map(([x, y]) => [x, y, 0]));
+  if (three) { line([...c, c[0]].map(([x, y]) => [x, y, H])); for (const [x, y] of c) line([[x, y, 0], [x, y, H]]); }
+  const zh = three ? H / 2 : 0, r0 = Math.max(L, W) / 2;
+  ctx.lineWidth = 2 * dpr; line([[0, 0, zh], [L / 2 + 0.35 * r0, 0, zh]]);   // hướng đầu vật
+  line([[L / 2 + 0.2 * r0, 0.12 * r0, zh], [L / 2 + 0.35 * r0, 0, zh], [L / 2 + 0.2 * r0, -0.12 * r0, zh]]);
+  ctx.strokeStyle = css("--muted"); ctx.lineWidth = dpr;
+  const sc = Math.cos(d.sensor), ss = Math.sin(d.sensor);
+  line([[sc * r0 * 1.05, ss * r0 * 1.05, zh], [sc * r0 * 1.6, ss * r0 * 1.6, zh]], true);   // phía cảm biến
+  ctx.setLineDash([]);
+}
+const sampleText = (d) => `${d.label}, ${fmt(d.n)} điểm, cách cảm biến ${String(d.dist).replace(".", ",")} m`;
+async function bankPage() {
+  $("bk-msg").textContent = "Đang tải…"; busy("bk-list", true);
+  try {
+    const q = new URLSearchParams({ dataset: current, label: $("bk-label").value, sort: $("bk-sort").value, offset: bk.offset, limit: bk.limit });
+    const r = await api("bank?" + q);
+    if (!$("bk-label").options.length || $("bk-label").dataset.ds !== current) {
+      $("bk-label").replaceChildren(new Option("Mọi lớp", ""), ...r.classes.map(([c, n]) => new Option(`${c} (${fmt(n)})`, c))); $("bk-label").dataset.ds = current;
+    }
+    bk.total = r.total; bk.stale = false;
+    const page = Math.floor(bk.offset / bk.limit) + 1, pages = Math.max(1, Math.ceil(r.total / bk.limit));
+    $("bk-msg").textContent = `${fmt(r.total)} mẫu · trang ${page}/${pages}` + (r.excluded ? ` · ${fmt(r.excluded)} mẫu đã loại (vẫn hiện, mờ đi)` : "");
+    $("bk-prev").disabled = bk.offset === 0; $("bk-next").disabled = bk.offset + bk.limit >= r.total;
+    $("bk-grid").replaceChildren(...r.items.map((d) => {
+      const cv = el("canvas", { role: "img", ariaLabel: "Mẫu nhìn ngang từ hông vật" });
+      const b = el("button", { type: "button", onclick: () => bankItem(d.id) }, cv, el("span", { textContent: sampleText(d) + (d.excluded ? " · đã loại" : "") }));
+      if (d.excluded) b.dataset.off = "";
+      requestAnimationFrame(() => drawSample(cv, d, { three: true }));   // az = pitch = 0: nhìn ngang từ hông
+      return el("li", {}, b);
+    }));
+    if (!r.items.length) $("bk-grid").append(el("li", { className: "empty", textContent: "Không có mẫu nào khớp bộ lọc." }));
+  } catch (e) { $("bk-msg").textContent = "Lỗi: " + e.message; }
+  busy("bk-list", false);
+}
+function bankView() {
+  const az = Number($("bk-az").value), pitch = Number($("bk-pitch").value);
+  $("bk-o-az").textContent = az + "°"; $("bk-o-pitch").textContent = pitch + "°";
+  if (bk.item) drawSample($("bk-c"), bk.item, { three: true, az: az * Math.PI / 180, pitch: pitch * Math.PI / 180, color: $("bk-ci").checked ? "i" : "h" });
+}
+async function bankItem(id) {
+  $("bk-list").hidden = true; $("bk-detail").hidden = false; $("bk-act-msg").textContent = ""; $("bk-name").textContent = "Đang tải mẫu…"; $("bk-stats").replaceChildren(); busy("f-bk-view", true);
+  try {
+    const d = bk.item = await api(`bank/item?dataset=${encodeURIComponent(current)}&id=${encodeURIComponent(id)}`), st = d.stats;
+    $("bk-name").textContent = sampleText(d);
+    const deg = (r) => Math.round(r * 180 / Math.PI) + "°";
+    const rows = [["Mã mẫu", d.id], ["Scene nguồn", d.group || d.frame], ["Kích thước hộp (dài × rộng × cao)", d.size.map((v) => v.toLocaleString("vi")).join(" × ") + " m"],
+      ["Cảm biến thấy vật từ", `${deg(d.sensor)} so với đầu vật (0° = nhìn thẳng vào đầu, 180° = nhìn từ đuôi)`],
+      ["Điểm cao nhất / thấp nhất", `${st.z_top.toLocaleString("vi")} / ${st.z_bottom.toLocaleString("vi")} m tính từ đáy hộp`],
+      ["Đáy hộp so với mặt đất", st.ground_gap.toLocaleString("vi") + " m"], ["Cường độ phản xạ trung bình", st.intensity == null ? "không có" : st.intensity.toLocaleString("vi")],
+      ...(d.vis != null ? [["Mức lộ (nuScenes, 1–4)", String(d.vis)]] : []), ["Trạng thái", d.excluded ? "đã loại khỏi kho: các lần chèn sau không dùng" : "đang dùng"]];
+    $("bk-stats").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
+    $("bk-off").textContent = d.excluded ? "Đưa lại vào kho" : "Loại khỏi kho";
+    $("bk-use").disabled = d.excluded;
+    $("bk-c").setAttribute("aria-label", `Điểm của mẫu ${sampleText(d)} trong không gian 3D; hộp nhãn vẽ khung, vạch liền là hướng đầu vật, vạch nét đứt là phía cảm biến`);
+    requestAnimationFrame(bankView);
+  } catch (e) { $("bk-name").textContent = "Lỗi: " + e.message; }
+  busy("f-bk-view", false);
+}
+function openBank(id) {
+  if (!current) return;
+  if ($("bk-label").dataset.ds !== current) { bk.offset = 0; $("bk-label").replaceChildren(); }
+  $("bank").showModal();
+  if (id) bankItem(id); else { $("bk-detail").hidden = true; $("bk-list").hidden = false; bankPage(); }
+}
+if (!("closedBy" in HTMLDialogElement.prototype)) $("bank").addEventListener("click", (e) => {   // closedby="any" chưa có trên Safari
+  if (e.target !== $("bank")) return;
+  const r = $("bank").getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $("bank").close();
+});
+$("p-bank").addEventListener("click", () => openBank());
+$("bk-back").addEventListener("click", () => { $("bk-detail").hidden = true; $("bk-list").hidden = false; if (bk.stale || !$("bk-grid").children.length) bankPage(); });
+$("bk-prev").addEventListener("click", () => { bk.offset = Math.max(0, bk.offset - bk.limit); bankPage(); });
+$("bk-next").addEventListener("click", () => { bk.offset += bk.limit; bankPage(); });
+$("f-bank").addEventListener("change", () => { bk.offset = 0; bankPage(); });
+$("f-bank").addEventListener("submit", (e) => e.preventDefault());
+$("f-bk-view").addEventListener("input", bankView);
+$("f-bk-view").addEventListener("submit", (e) => e.preventDefault());
+$("bk-c").addEventListener("pointerdown", (e) => { bk.drag = { x: e.clientX, y: e.clientY, az: Number($("bk-az").value), pitch: Number($("bk-pitch").value) }; $("bk-c").setPointerCapture(e.pointerId); });
+$("bk-c").addEventListener("pointermove", (e) => {
+  if (!bk.drag) return;
+  const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  $("bk-az").value = ((Math.round(bk.drag.az - (e.clientX - bk.drag.x) / 2) + 540) % 360) - 180; $("bk-pitch").value = lim(Math.round(bk.drag.pitch + (e.clientY - bk.drag.y) / 2), 0, 90);
+  bankView();
+});
+for (const ev of ["pointerup", "pointercancel"]) $("bk-c").addEventListener(ev, () => { bk.drag = null; });
+$("bk-off").addEventListener("click", async () => {
+  const d = bk.item; if (!d) return;
+  try {
+    const r = await api("bank/exclude", { dataset: current, id: d.id, on: !d.excluded });
+    bk.stale = true; await bankItem(d.id);
+    $("bk-act-msg").textContent = r.excluded ? `Đã loại mẫu khỏi kho. Kho hiện loại ${fmt(r.count)} mẫu; ghi trong data/${current}.exclude.` : "Đã đưa mẫu trở lại kho.";
+    if (playMode() !== "none") schedulePlay();
+  } catch (e) { $("bk-act-msg").textContent = "Lỗi: " + e.message; }
+});
+$("bk-use").addEventListener("click", () => {
+  const d = bk.item; if (!d) return;
+  bankUse = { id: d.id, label: d.label };
+  $("bank").close();
+  if (playMode() !== "manual") { $("p-manual").checked = true; playFields(); schedulePlay(); }
+  $("p-save-msg").textContent = `Bấm vào bản đồ để đặt mẫu ${d.label} ${d.id.split("#").pop()} (${fmt(d.n)} điểm). Giữ chuột và kéo để chọn luôn hướng. Mẫu ở gần hơn chỗ đặt thì máy bỏ bớt điểm cho đúng mật độ; mẫu ở xa hơn thì giữ nguyên số điểm.`;
+  $("p-picks-card").scrollIntoView({ block: "nearest" });
+});
+
+/* ---------- ô câu lệnh (Claude API, chạy trên server Studio) ---------- */
+async function aiShow(st) {
+  if (st.error) { $("ai-msg").textContent = "Lỗi: " + st.error; return; }
+  const r = st.result; if (!r) return;
+  $("ai-answer").hidden = false; $("ai-answer").textContent = r.message;
+  if (!r.spec) { $("ai-msg").textContent = `Claude không nộp bản mô tả (${r.turns} lượt).`; return; }
+  ($("s-pick").querySelector('option[value="__ai"]') || $("s-pick").appendChild(new Option("Từ câu lệnh (Claude)", "__ai"))).selected = true;
+  $("s-json").value = JSON.stringify(r.spec, null, 1); $("s-name").value = (r.spec.name || st.prompt || "").slice(0, 60); $("s-more").open = true;
+  $("s-msg").textContent = (st.dataset !== current ? `Bản mô tả viết cho ${st.dataset}, không phải bộ đang chọn. ` : "") + "Từ câu lệnh: " + lines(r.preview.report);
+  $("ai-msg").textContent = `Xong sau ${r.turns} lượt. Bản mô tả đã nạp vào khung bên dưới.`;
+  $("f-spec").scrollIntoView({ block: "nearest" });
+}
+async function aiPoll() {
+  $("ai-go").disabled = true;
+  try {
+    for (;;) {
+      const st = await api("prompt");
+      $("ai-msg").textContent = st.log.at(-1) || "Đang bắt đầu…";
+      if (!st.busy) { await aiShow(st); break; }
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+  } catch (e) { $("ai-msg").textContent = "Lỗi: " + e.message; }
+  $("ai-go").disabled = false;
+}
+async function aiInit() {
+  try {
+    const st = await api("prompt");
+    $("ai-card").hidden = false; $("f-ai").hidden = !st.available; $("ai-off").hidden = st.available;
+    $("ai-model").textContent = `${st.model}, mức suy nghĩ ${st.effort}`;
+    if (st.busy) aiPoll();
+  } catch { $("ai-card").hidden = true; }
+}
+$("f-ai").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("ai-answer").hidden = true;
+  try { await api("prompt", { dataset: current, prompt: $("ai-text").value }); aiPoll(); }
+  catch (err) { $("ai-msg").textContent = "Lỗi: " + err.message; }
+});
 
 /* ---------- điều hướng ---------- */
 const VIEWS = ["du-lieu", "tao-lo", "ket-qua", "duyet", "thu-nhanh"];
@@ -989,7 +1354,7 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 (async () => {
-  try { datasets = await api("datasets"); renderDatasets(); await loadRuns(); weatherFields("r-"); playFields(); route(); pollJob(); }
+  try { datasets = await api("datasets"); renderDatasets(); await loadRuns(); loadScenarios(); aiInit(); weatherFields("r-"); playFields(); route(); pollJob(); }
   catch (e) { document.querySelector("main").prepend(el("p", { className: "err", textContent: "Không kết nối được server: " + e.message })); }
 })();
 </script>

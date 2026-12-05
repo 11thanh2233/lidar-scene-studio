@@ -81,7 +81,7 @@ const EN = {
   wRate: "Rain rate", wSpray: "Tyre spray behind moving vehicles", wWet: "Road wetness", wVis: "Visibility", wDrop: "Share of points dropped",
   rulesTitle: "Placement rules", roadOpt: "Only allow placement on the drivable area (estimated from the point cloud)",
   dispPoints: "Point cloud", colorBy: "Colour by", cHeight: "Height above ground", cInt: "Intensity", cFlat: "Single colour", pointSize: "Point size",
-  dispOver: "Overlays", showReal: "Existing label boxes", showRings: "10 m range rings", showMini: "Top-down minimap", uiTitle: "Interface", theme: "Colour mode", progress: "Progress",
+  dispOver: "Overlays", showReal: "Existing label boxes", showRings: "10 m range rings", showMini: "Top-down minimap", uiTitle: "Interface", theme: "Colour mode", progress: "Progress", loading: "Loading",
   dsOpened: "Open dataset", dsClasses: "Labels by class", openOther: "Open other data", close: "Close",
   exportTitle: "Export to CVAT", reviewTitle: "Review each inserted object", thFrame: "Frame", thObj: "Object", thPos: "Position", thState: "Check result", onlyEdited: "Export only frames with inserted objects", build: "Build export bundle",
   howTitle: "How to import into CVAT", how1: "Create a new task. In the labels section open the Raw tab and paste the label spec (the button below copies it).",
@@ -198,9 +198,11 @@ worker.onmessage = ({ data: m }) => {
   const p = waiting.get(m.id);
   waiting.delete(m.id);
   if (--busy === 0) { $("bar").hidden = true; paintMsg(); }
+  setBusy();
   m.ok ? p.ok(m.result) : p.no(new Error(m.error));
 };
-const call = (op, args) => new Promise((ok, no) => { const id = ++seq; busy += 1; waiting.set(id, { ok, no }); worker.postMessage({ id, op, args }); });
+const setBusy = () => { for (const e of [$("drop"), $("viewport")]) e.setAttribute("aria-busy", busy > 0); };   // hiện vòng xoay ở vùng mở dữ liệu và khung 3D
+const call = (op, args) => new Promise((ok, no) => { const id = ++seq; busy += 1; setBusy(); waiting.set(id, { ok, no }); worker.postMessage({ id, op, args }); });
 function engineChip() {
   $("engine").textContent = t(S.engine === "ready" ? "engineReady" : S.engine === "fail" ? "engineFail" : "engineLoading");
   $("engine-dot").dataset.state = S.engine;

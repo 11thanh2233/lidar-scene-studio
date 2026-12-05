@@ -19,7 +19,10 @@ from pathlib import Path
 import numpy as np
 
 DIR = Path(__file__).resolve().parent / "meshes"
-BUILTIN = {"cow": (2.3, 0.75, 1.45, False), "buffalo": (2.6, 0.95, 1.55, True)}  # dài, rộng, cao (m), có sừng
+BUILTIN = {"cow": (2.3, 0.75, 1.45, False), "buffalo": (2.6, 0.95, 1.55, True),   # dài, rộng, cao (m), có sừng
+           "dog": (0.9, 0.3, 0.6, False), "goat": (1.2, 0.4, 0.85, False), "deer": (1.8, 0.5, 1.4, False)}
+# ponytail: mọi con dùng chung một khung bốn chân, chỉ khác kích thước; cần dáng riêng (chân hươu dài) thì đặt file .obj
+MAX_OBJ = 5 * 1024 * 1024   # file .obj người dùng nhập: tối đa 5 MB, 200 nghìn đỉnh, 400 nghìn mặt
 NOISE_M = 0.015   # nhiễu khoảng cách dọc tia
 MAX_RAYS = 20000  # ponytail: vật sát cảm biến chiếm góc rất rộng; cắt số tia để phép giao tia–tam giác không phình bộ nhớ
 
@@ -79,6 +82,42 @@ def load_obj(path: Path):
         raise ValueError(f"{path}: không đọc được đỉnh hoặc mặt nào")
     V = np.array(V)
     return V - [(V[:, 0].min() + V[:, 0].max()) / 2, (V[:, 1].min() + V[:, 1].max()) / 2, V[:, 2].min()], np.array(F)
+
+
+def clean_obj(text: str) -> str:
+    """Kiểm một file .obj người dùng gửi lên rồi trả bản chỉ còn dòng v và f (bỏ vật liệu, texture, lệnh lạ).
+    Từ chối: quá lớn, số không hữu hạn, chỉ số mặt sai, kích thước ngoài 0,1–20 m."""
+    if len(text.encode()) > MAX_OBJ:
+        raise ValueError("File .obj quá 5 MB.")
+    V, F, out = [], 0, []
+    for line in text.splitlines():
+        p = line.split()
+        if p[:1] == ["v"]:
+            try:
+                v = [float(x) for x in p[1:4]]
+            except ValueError:
+                raise ValueError(f"Dòng đỉnh hỏng: {line[:60]}") from None
+            if len(v) != 3 or not all(map(math.isfinite, v)):
+                raise ValueError(f"Dòng đỉnh hỏng: {line[:60]}")
+            V.append(v)
+            out.append("v %r %r %r" % tuple(v))
+        elif p[:1] == ["f"]:
+            try:
+                idx = [int(t.split("/")[0]) for t in p[1:]]
+            except ValueError:
+                raise ValueError(f"Dòng mặt hỏng: {line[:60]}") from None
+            if len(idx) < 3 or not all(-len(V) <= i <= len(V) and i != 0 for i in idx):
+                raise ValueError(f"Dòng mặt trỏ tới đỉnh không có: {line[:60]}")
+            F += len(idx) - 2
+            out.append("f " + " ".join(str(i) for i in idx))
+    if not V or not F:
+        raise ValueError("Không đọc được đỉnh hoặc mặt nào (cần dòng 'v x y z' và 'f a b c').")
+    if len(V) > 200_000 or F > 400_000:
+        raise ValueError("Mô hình quá chi tiết: tối đa 200 nghìn đỉnh và 400 nghìn mặt.")
+    ext = np.ptp(np.array(V), axis=0)
+    if ext.max() > 20 or ext.max() < 0.1:
+        raise ValueError(f"Kích thước {ext.round(2).tolist()} m nằm ngoài 0,1–20 m. File phải tính bằng mét.")
+    return "\n".join(out) + "\n"
 
 
 def names() -> list[str]:
@@ -181,6 +220,18 @@ def demo():
     b, p = far["box"], far["pts"]
     assert 20 < len(p) < len(near["pts"]) and p.shape[1] == 5
     assert np.all(np.abs(p[:, 2] - b["z"]) <= b["height"] / 2 + 0.05) and np.all(np.hypot(p[:, 0] - 12, p[:, 1]) < 1.4)
+    for k in ("dog", "goat", "deer"):
+        assert np.allclose(np.ptp(get(k)[0], axis=0), BUILTIN[k][:3])
+    # nhập .obj: chỉ giữ v và f; file bẩn bị từ chối
+    cube = "mtllib x.mtl\no c\n" + "".join(f"v {x} {y} {z}\n" for x in (0, 1) for y in (0, 1) for z in (0, 1)) + "usemtl m\nf 1 2 4 3\nf 5/1 6/1 8/1\n"
+    clean = clean_obj(cube)
+    assert clean.count("\nv ") + clean.startswith("v ") == 8 and "mtl" not in clean and clean.count("f ") == 2
+    for bad in ("v 0 0 0\n", "v 0 0 nan\nv 1 1 1\nv 0 1 0\nf 1 2 3\n", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n", "v 0 0 0\nv 90 0 0\nv 0 1 0\nf 1 2 3\n"):
+        try:
+            clean_obj(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
     print("OK")
 
 
