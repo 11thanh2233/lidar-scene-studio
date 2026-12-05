@@ -342,7 +342,8 @@ def _wx(wx: dict | None) -> dict | None:
         return None
     c = lambda k, d, lo, hi: min(max(float(wx.get(k, d)), lo), hi)
     return {"model": wx["model"], "v": c("v", 50, 20, 600), "rate": c("rate", 25, 1, 200), "p": c("p", 0.3, 0.05, 0.9),
-            "wet": c("wet", 1, 0, 1), "spray": c("spray", 0, 0, 1)}
+            "wet": c("wet", 1, 0, 1), "spray": c("spray", 0, 0, 1),
+            "rings": c("rings", 2, 0, 16), "sector": c("sector", 30, 0, 180), "ghosts": c("ghosts", 300, 0, 5000)}
 
 
 def compute(fid: str, picks: list, wx: dict | None = None, seed: int = 42, tick=None):

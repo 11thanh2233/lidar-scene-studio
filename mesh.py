@@ -46,6 +46,37 @@ def _box(lo, hi):
     return v, np.array(f)
 
 
+def _prism(poly, z0, z1):
+    """Lăng trụ đứng: đa giác lồi poly (n×2) kéo từ z0 lên z1."""
+    P, n = np.asarray(poly, float), len(poly)
+    V = np.vstack([np.column_stack([P, np.full(n, z0)]), np.column_stack([P, np.full(n, z1)])])
+    F = [(i, (i + 1) % n, n + (i + 1) % n) for i in range(n)] + [(i, n + (i + 1) % n, n + i) for i in range(n)]
+    F += [(0, i + 1, i) for i in range(1, n - 1)] + [(n, n + i, n + i + 1) for i in range(1, n - 1)]
+    return V, np.array(F)
+
+
+def _circle(r, k=12):
+    a = np.linspace(0, 2 * math.pi, k, endpoint=False)
+    return np.column_stack([r * np.cos(a), r * np.sin(a)])
+
+
+def _log(x0, x1, y, r):
+    """Khúc gỗ tròn nằm ngang dọc trục x, bán kính r, chạm đất."""
+    V, F = _prism(_circle(r, 8), x0, x1)
+    return V[:, [2, 0, 1]] + [0, y, r], F
+
+
+def _join(parts):
+    """Gộp các khối thành một lưới; gốc ở mặt đất, giữa vật theo x và y."""
+    V, F, n = [], [], 0
+    for v, f in parts:
+        V.append(v)
+        F.append(f + n)
+        n += len(v)
+    V = np.vstack(V)
+    return V - [(V[:, 0].min() + V[:, 0].max()) / 2, (V[:, 1].min() + V[:, 1].max()) / 2, V[:, 2].min()], np.vstack(F)
+
+
 def quadruped(length: float, width: float, height: float, horns: bool = False):
     """Con vật bốn chân dựng từ ellipsoid (thân, cổ, đầu) và hộp (chân, sừng). Trả (đỉnh, tam giác); gốc ở mặt đất, giữa thân."""
     parts = [_ellipsoid((0, 0, 0.64), (0.40, 0.50, 0.26)),            # thân (toạ độ chuẩn hoá: dài, rộng, cao = 1)
@@ -57,14 +88,27 @@ def quadruped(length: float, width: float, height: float, horns: bool = False):
     if horns:
         for sy in (-1, 1):
             parts.append(_box((0.44, sy * 0.18, 0.88), (0.50, sy * 0.50, 0.93)))           # sừng ngang
-    V, F, n = [], [], 0
-    for v, f in parts:
-        V.append(v)
-        F.append(f + n)
-        n += len(v)
-    V, F = np.vstack(V), np.vstack(F)
-    V = (V - [(V[:, 0].min() + V[:, 0].max()) / 2, 0, V[:, 2].min()]) / (np.ptp(V, axis=0)) * [length, width, height]
-    return V, F
+    V, F = _join(parts)
+    return V / np.ptp(V, axis=0) * [length, width, height], F
+
+
+# Vật rơi trên đường và xe đặc trưng giao thông Việt Nam: hình học thô, kích thước theo vật thật thường gặp (m).
+# ponytail: chưa khớp với điểm quét thật của các vật này (không bộ LiDAR công khai nào có nhãn riêng cho chúng).
+SHAPES = {
+    "tire": lambda: _prism(_circle(0.33), 0, 0.22),                                    # lốp xe nằm trên đường
+    "cargo_box": lambda: _box((-0.3, -0.25, 0), (0.3, 0.25, 0.45)),                    # thùng hàng rơi
+    "branch": lambda: _join([_log(-1.5, 1.5, 0, 0.09), _box((-0.9, 0, 0.05), (-0.84, 0.8, 0.12)),
+                             _box((0.2, -0.7, 0.05), (0.26, 0, 0.12)), _box((0.9, 0, 0.05), (0.96, 0.6, 0.1))]),   # cành cây gãy
+    "vendor_cart": lambda: _join([_box((-0.8, -0.4, 0.55), (0.8, 0.4, 0.95)),          # xe đẩy hàng rong: thùng
+                                  *[_box((sx - 0.04, sy - 0.04, 0), (sx + 0.04, sy + 0.04, 0.55)) for sx in (-0.7, 0.7) for sy in (-0.33, 0.33)],
+                                  _box((-0.75, -0.02, 0.95), (-0.7, 0.02, 1.85)), _box((0.7, -0.02, 0.95), (0.75, 0.02, 1.85)),   # cột
+                                  _box((-0.95, -0.55, 1.85), (0.95, 0.55, 1.9)),                                                  # mái che
+                                  _box((-1.15, -0.3, 0.85), (-0.8, -0.27, 0.9)), _box((-1.15, 0.27, 0.85), (-0.8, 0.3, 0.9))]),  # tay đẩy
+    "motorcycle_cargo": lambda: _join([_box((0.55, -0.05, 0), (1.05, 0.05, 0.6)), _box((-0.85, -0.05, 0), (-0.35, 0.05, 0.6)),  # hai bánh
+                                       _box((-0.45, -0.18, 0.35), (0.7, 0.18, 0.75)),                                          # thân xe
+                                       _ellipsoid((0.05, 0, 1.15), (0.22, 0.2, 0.4), 6), _ellipsoid((0.1, 0, 1.65), (0.12, 0.11, 0.13), 6),  # người lái
+                                       _box((-1.0, -0.7, 0.75), (-0.15, 0.7, 1.85))]),                                         # kiện hàng rộng hơn xe
+}
 
 
 def load_obj(path: Path):
@@ -121,7 +165,7 @@ def clean_obj(text: str) -> str:
 
 
 def names() -> list[str]:
-    return sorted(set(BUILTIN) | {p.stem for p in DIR.glob("*.obj")})
+    return sorted(set(BUILTIN) | set(SHAPES) | {p.stem for p in DIR.glob("*.obj")})
 
 
 @lru_cache(maxsize=16)
@@ -130,6 +174,8 @@ def get(name: str):
         return load_obj(DIR / f"{name}.obj")
     if name in BUILTIN:
         return quadruped(*BUILTIN[name])
+    if name in SHAPES:
+        return _join([SHAPES[name]()])
     raise KeyError(name)
 
 
@@ -222,6 +268,15 @@ def demo():
     assert np.all(np.abs(p[:, 2] - b["z"]) <= b["height"] / 2 + 0.05) and np.all(np.hypot(p[:, 0] - 12, p[:, 1]) < 1.4)
     for k in ("dog", "goat", "deer"):
         assert np.allclose(np.ptp(get(k)[0], axis=0), BUILTIN[k][:3])
+    # vật rơi, xe hàng rong, xe máy chở hàng: đứng trên mặt đất, giữa vật ở gốc, cỡ đúng như ghi; kiện hàng rộng hơn thân xe máy
+    size = {k: np.ptp(get(k)[0], axis=0).round(2).tolist() for k in SHAPES}
+    assert size["tire"][2] == 0.22 and size["cargo_box"] == [0.6, 0.5, 0.45] and size["branch"][0] == 3.0
+    assert size["vendor_cart"] == [2.1, 1.1, 1.9] and size["motorcycle_cargo"] == [2.05, 1.4, 1.85]
+    for k in SHAPES:
+        V, F = get(k)
+        assert abs(V[:, 2].min()) < 1e-9 and np.allclose(V[:, :2].min(0), -V[:, :2].max(0)) and F.max() < len(V)
+    box = donor("cargo_box", scene, 8.0, 0.0, 0.0, -1.8, rng)
+    assert len(box["pts"]) and np.all(np.abs(box["pts"][:, 0] - 8) < 0.5)
     # nhập .obj: chỉ giữ v và f; file bẩn bị từ chối
     cube = "mtllib x.mtl\no c\n" + "".join(f"v {x} {y} {z}\n" for x in (0, 1) for y in (0, 1) for z in (0, 1)) + "usemtl m\nf 1 2 4 3\nf 5/1 6/1 8/1\n"
     clean = clean_obj(cube)

@@ -80,14 +80,15 @@ Giới hạn của bản web: không có bản đồ nên "trên vùng lái đư
 
 ## Tình huống hiếm
 
-Bốn tính năng cho ca hiếm, đều nằm ở màn **Thử nhanh**, chế độ **Đặt tay**, và lưu được thành lô:
+Các tính năng cho ca hiếm, đều nằm ở màn **Thử nhanh**, chế độ **Đặt tay**, và lưu được thành lô (rẽ và quay đầu thì qua bản mô tả cảnh):
 
 | Tính năng | Cách dùng | Cách làm | Giới hạn |
 |---|---|---|---|
-| **Quỹ đạo qua nhiều frame** | Nhập điểm đầu, điểm cuối, số frame; hoặc đánh dấu "Kéo trên bản đồ để vẽ quỹ đạo" rồi kéo | `insert.trajectory`: vật đi thẳng đều trong hệ toàn cục, đổi về hệ cảm biến của từng frame theo pose và thời điểm, nên chuyển động của xe đã được bù. Cả quỹ đạo dùng chung một mã `track` và một kích thước hộp; đẩy sang CVAT thành một track | Chỉ đi thẳng, tốc độ đều. Mỗi frame có thể lấy một vật nguồn khác nhau (trừ lớp mô hình 3D). Cần pose từng frame (bộ VF không có) |
-| **Vật từ mô hình 3D** | Chọn lớp `cow`, `buffalo`, `dog`, `goat`, `deer` (hoặc mô hình đã nhập) ở ô "Lớp vật chèn" | `mesh.py`: bắn lại chùm tia của chính scene đích (góc ngẩng từng vòng quét, bước góc phương vị) vào lưới tam giác. Che khuất và bóng xử lý như vật khác. Đặt file `meshes/<tên lớp>.obj` (mét, trục x = đầu, z = lên) để thêm lớp hoặc thay mô hình dựng sẵn | Mô hình dựng sẵn là hình học thô (ellipsoid + hộp), đủ cho LiDAR 32 tia. Vật đứng yên tư thế, không cử động chân. Độ phản xạ là ước lượng |
+| **Quỹ đạo qua nhiều frame** | Nhập điểm đầu, điểm cuối, số frame; hoặc đánh dấu "Kéo trên bản đồ để vẽ quỹ đạo" rồi kéo | `insert.trajectory`: vật đi thẳng đều trong hệ toàn cục, đổi về hệ cảm biến của từng frame theo pose và thời điểm, nên chuyển động của xe đã được bù. Cả quỹ đạo dùng chung một mã `track` và một kích thước hộp; đẩy sang CVAT thành một track | Đặt tay chỉ đi thẳng, tốc độ đều; rẽ theo cung tròn thì qua bản mô tả cảnh (`motion.type = turn`, xem dưới). Mỗi frame có thể lấy một vật nguồn khác nhau (trừ lớp mô hình 3D). Cần pose từng frame (bộ VF không có) |
+| **Vật từ mô hình 3D** | Chọn lớp `cow`, `buffalo`, `dog`, `goat`, `deer`; vật rơi `tire`, `cargo_box`, `branch`; xe kiểu Việt Nam `vendor_cart` (xe đẩy hàng rong), `motorcycle_cargo` (xe máy chở kiện hàng rộng 1,4 m) (hoặc mô hình đã nhập) ở ô "Lớp vật chèn" | `mesh.py`: bắn lại chùm tia của chính scene đích (góc ngẩng từng vòng quét, bước góc phương vị) vào lưới tam giác. Che khuất và bóng xử lý như vật khác. Đặt file `meshes/<tên lớp>.obj` (mét, trục x = đầu, z = lên) để thêm lớp hoặc thay mô hình dựng sẵn | Mô hình dựng sẵn là hình học thô (ellipsoid, hộp, lăng trụ), đủ cho LiDAR 32 tia. Vật đứng yên tư thế, không cử động chân. Độ phản xạ là ước lượng. Vật rơi và xe kiểu Việt Nam chưa khớp với điểm quét thật vì không bộ LiDAR công khai nào có nhãn riêng cho chúng. Vật thấp (lốp nằm 0,22 m, cành cây 0,18 m) ở xa chỉ trúng 1–2 vòng quét |
 | **Cảnh tai nạn** | Đánh dấu "Cảnh tai nạn: bỏ luật vị trí", chọn "Tư thế của vật" | `free`: bỏ kiểm tra trên đường, chồng vật, vật cản, chiều làn, chênh mặt đất; hướng nào cũng nhận. Vẫn giữ bám mặt đất, che khuất, không đè xe mang cảm biến. Tư thế nằm nghiêng / lật ngửa: xoay điểm quanh trục dọc thân (`insert.tip`), hộp đổi chỗ rộng ↔ cao | Điểm của vật lật là mặt cảm biến từng thấy khi vật đứng thẳng, chỉ xoay đi. Không có xe móp. Máy chấm gắn mã `I_free` và miễn E1, E2, E4, W8 cho các vật này |
 | **Mưa to và bụi nước** | Thanh "Cường độ mưa" (5–150 mm/giờ) và "Bụi nước sau xe đang chạy" | Bụi nước (`weather.spray_points`): tia nào của scene xuyên qua khối bụi sau đuôi xe đang chạy thì có xác suất dội lại sớm từ trong khối đó. Xe đang chạy lấy từ thuộc tính `vehicle.moving` của nuScenes | Mưa mới khớp một ngày mưa ở Boston; trên 30 mm/giờ là ngoại suy. Khối bụi là hình hộp với tham số ước lượng, chưa khớp dữ liệu thật |
+| **Lỗi cảm biến** | Ô "Thời tiết" chọn "Lỗi cảm biến", chỉnh số vòng quét chết, góc bị che kín, số điểm ma | `weather.sensor_fault`: bỏ hẳn điểm của vài vòng quét (theo cột ring; bộ không có ring thì chia theo góc ngẩng 1,33°), bỏ mọi điểm trong một góc phương vị ngẫu nhiên (bùn, lá trên kính), thêm điểm ma mượn hướng tia có thật ở khoảng cách ngẫu nhiên trước bề mặt thật. Nhãn còn 0 điểm bị bỏ như với thời tiết | Không phải thời tiết và chưa khớp với dữ liệu lỗi thật: dùng làm phép thử chịu lỗi cho detector, không báo như mô phỏng đã kiểm chứng. Không gộp được với mưa/sương trong cùng một lô |
 
 Thêm lớp hiếm có sẵn trong nuScenes (trẻ em, mảnh vỡ, xe đẩy, động vật, xe ưu tiên) bằng một bộ dữ liệu riêng, để `nusc.json` giữ 10 lớp và số liệu ở mục 3 không đổi:
 
@@ -120,8 +121,8 @@ python3 -I scenespec.py --ds data/nusc_plus.json --spec scenarios/gia-suc-qua-du
 | `objects[].where.hidden_by` | `{"label": [lớp], "visible": [nhỏ, lớn]}`: chỉ đặt trong bóng (nhìn từ cảm biến) của một vật thật đứng yên thuộc các lớp đó (`moving` sai; bộ không có trường này thì nhận mọi hộp), quá mặt xa của vật che 0,2–3 m, nới 0,6 m mỗi mép; giữ vị trí có phần điểm còn thấy sau che khuất trong khoảng xin (mặc định 25–70%; sàn 25% của `fit` vẫn giữ) |
 | `objects[].heading` | `along`, `against`, `across`, `random`, hoặc góc radian |
 | `objects[].group.spacing` | Đặt cả nhóm: mỗi thành viên cách thành viên gần nhất trong khoảng này |
-| `objects[].motion` | `static`, `cross`, `along` kèm `speed` (m/giây): đi thẳng đều theo hướng đầu qua các frame của cảnh |
-| `weather` | Đúng tham số của màn Tạo lô. `objects` để trống thì lô chỉ áp thời tiết |
+| `objects[].motion` | `static`, `cross`, `along` kèm `speed` (m/giây): đi thẳng đều theo hướng đầu qua các frame của cảnh. `turn` kèm `speed` và `angle` (radian, dương = rẽ trái, 3,14 = quay đầu): đi trên cung tròn, hướng đầu xoay đều cả đoạn; vật đang rẽ đi qua nhiều làn nên được bỏ luật chiều làn (như `contra`), mọi luật khác giữ, cả đường đi phải nằm trên đường |
+| `weather` | Đúng tham số của màn Tạo lô, thêm `model: sensor` với `rings`, `sector`, `ghosts`. `objects` để trống thì lô chỉ áp thời tiết |
 
 Đã chạy trên `nusc_plus.json` (ngày 2026-12-04):
 
@@ -139,6 +140,44 @@ Giới hạn:
 - `heading: against` bỏ luật chiều làn cho riêng vật đó (trường `contra` của vị trí đặt tay); mọi luật khác vẫn giữ.
 - Hướng trục tiến của bộ VF (`-y`) nhận theo tên bộ dữ liệu; bộ khác ghi trường `forward` vào `dataset.json`.
 - `hidden_by` cho cảnh "trẻ em chạy ra từ sau xe đỗ" có tỉ lệ đặt được thấp: chỉ khoảng 26% ô trong bóng của xe đỗ cho đường chạy không đâm vào chính chiếc xe hay xe đỗ khác, kho chỉ có 17 mẫu trẻ em (`nusc_plus`). Bỏ cuộc sau 20 × (1 + số cảnh đã đạt) đoạn hỏng liên tiếp, nên bản mô tả hiếm nhưng làm được vẫn chạy hết ứng viên.
+- Vật rơi thấp chỉ đặt được ở gần: trên một frame nuScenes, lốp nằm (cao 0,22 m) nhận 22 điểm ở 8 m, 7 điểm ở 16 m, 0 điểm từ 20 m; thùng hàng 0,45 m còn 5 điểm ở 20 m. Dưới 5 điểm thì `fit` loại (lý do ghi là `occluded`). Hai bản mẫu vật rơi vì thế đặt trong 6–18 m.
+- `motion.type = turn` cần chỗ: quay đầu 3 m/giây qua 6 frame là cung 7,5 m, bán kính 2,4 m, nên đường phải rộng khoảng 2 làn; cả đường đi phải nằm trên đường (`path_off_road`).
+
+### Độ hiếm đo bằng số (`rarity.py`)
+
+Tên cảnh nói "hiếm" chưa chứng minh được gì. `rarity.py` chia mọi vật thành ô **lớp × khoảng cách × hướng so với làn × mức lộ × tư thế**, đếm tần suất của từng ô trên dữ liệu thật, rồi xem vật chèn (chỉ vật thuộc scene hợp lệ, E1–E5) rơi vào ô hiếm tới đâu. Ô hiếm = ô chiếm dưới 0,1% số vật thật (14 trên 14.217 nhãn của `nusc_plus.json`), kể cả ô dữ liệu thật không có vật nào. Cột "bỏ lớp" tính lại khi bỏ cột lớp: lớp mới (trâu) luôn "hiếm", cột này cho biết **tình huống** của nó có hiếm không.
+
+```sh
+python3 -I rarity.py --real data/nusc_plus.json --gen out/spec_gia_suc/ins/dataset.json --checks out/spec_gia_suc/checks.csv --out out/spec_gia_suc/rarity.md
+```
+
+Đo trên nuScenes mini (ngày 2026-12-04, mọi lô đều 100% scene hợp lệ E1–E5):
+
+| Lô | Vật chèn | Trong ô hiếm | Trong ô hiếm, bỏ lớp |
+|---|---|---|---|
+| Nhãn thật (mốc) | 14.217 | 6,9% | 0,8% |
+| P1 ngẫu nhiên, 404 frame × 3 vật | 1.204 | 29,2% | 0,5% |
+| Trâu qua đường (`gia-suc-qua-duong`, 12 cảnh × 8 frame) | 214 | 100% | 0% |
+| Trẻ em sau xe đỗ (`tre-em-sau-xe-do`, 3 cảnh × 6 frame) | 15 | 80% | 0% |
+| Ô tô ngược chiều trên làn mình (`xe-nguoc-chieu`, 30 cảnh) | 30 | 53,3% | 23,3% |
+| Xe máy đi dày đặc (`xe-may-day-dac`, 30 cảnh, 7 xe mỗi cảnh) | 210 | 52,4% | 0% |
+| Ô tô quay đầu (`xe-quay-dau`, xin 20 được 13 cảnh × 6 frame) | 77 | 15,6% | 0% |
+
+Đọc bảng:
+
+- Phần lớn "độ hiếm" hiện nay đến từ **lớp** (trâu, trẻ em, lớp mô hình 3D), không đến từ **tình huống**. Bỏ cột lớp thì trâu và trẻ em rơi vào đúng các ô phổ biến của dữ liệu thật (10–20 m, ngoài làn, lộ gần hết, đứng).
+- Bản mẫu duy nhất hiếm cả về tình huống là ô tô ngược chiều (23% vật nằm trong ô hiếm khi bỏ lớp).
+- P1 ngẫu nhiên có 29% vật trong ô hiếm chỉ vì ghép lớp hiếm với khoảng cách lạ; về tình huống thì còn phổ biến hơn dữ liệu thật (0,5% so với 0,8%).
+
+Giới hạn:
+
+- Mức lộ của vật thật là `visibility` của nuScenes (đo trên 6 camera), của vật chèn là phần điểm LiDAR còn thấy sau che khuất. Cùng thang 4 mức nhưng khác cảm biến.
+- Hướng so với làn lấy từ đa giác `lane` của bản đồ, tính thô như `core.wrong_way`. Bản đồ nuScenes không vẽ làn trong ngã tư, nên 75% nhãn thật và phần lớn vật băng qua đường rơi vào "ngoài làn". Cột này chưa phân biệt được "băng ngang ở ngã tư".
+- Trẻ em sau xe đỗ chỉ lộ 25–70% ở frame đầu; qua 6 frame em chạy ra nên 73% lượt nhìn thấy là lộ 80–100%.
+- Bộ không có bản đồ (VF) thì cột hướng là "?" cho mọi vật.
+- Đo theo từng vật ở từng frame: chưa thấy được độ hiếm của **cả cảnh** (7 xe máy sát nhau) hay của **chuyển động** (một xe đang quay đầu). Hai bản mẫu đó vì thế ra 0% khi bỏ lớp dù tình huống hiếm thật.
+- Ô tô quay đầu: nửa sau cung quay ngược chiều làn nên checker gắn cảnh báo W8 cho 4 lượt (chỉ là cảnh báo; vật đang rẽ được bỏ luật chiều làn lúc đặt).
+- Ngưỡng 0,1% và cách chia ô là lựa chọn của nhóm, chưa hỏi mentor.
 
 ### Dùng từ Claude Code hoặc Codex (MCP)
 
@@ -183,7 +222,7 @@ Không có khoá thì thẻ chỉ hiện cách dùng MCP. Mỗi lần phân tíc
 
 Trong Studio, màn **Tạo lô** có thẻ **Tạo từ bản mô tả cảnh**: chọn một bản mẫu, sửa JSON nếu cần, bấm "Thử 2 cảnh" rồi "Tạo lô từ bản mô tả". Trang kết quả của lô hiện câu yêu cầu gốc, bảng yêu cầu so với thực tế và bản mô tả đã dùng. Mỗi lô kèm `dataset_card.md`.
 
-Năm bản mẫu (`scenarios/`), thử 3 cảnh đầu trên `nusc_plus.json` đều đặt đủ: gia súc qua đường (trâu đi nhóm, cảnh 8 frame), mưa trong phố (chỉ thời tiết), xe tải lật chắn làn trong sương, đám đông qua ngã tư trong sương, ô tô đi ngược chiều trên làn mình. Trên VF: bản gia súc bị từ chối vì VF không có vị trí xe theo frame; bản xe tải lật không đặt được vì kho VF chỉ có 7 xe tải; điều kiện lọc theo mô tả scene bị bỏ qua kèm ghi chú.
+Năm bản mẫu (`scenarios/`), thử 3 cảnh đầu trên `nusc_plus.json` đều đặt đủ: gia súc qua đường (trâu đi nhóm, cảnh 8 frame), mưa trong phố (chỉ thời tiết), xe tải lật chắn làn trong sương, đám đông qua ngã tư trong sương, ô tô đi ngược chiều trên làn mình. Sáu bản mẫu thêm sau, cũng đặt đủ 3/3 cảnh thử: xe máy đi dày đặc (5–10 chiếc theo nhóm), xe hàng rong ở mép đường cùng xe máy chở hàng cồng kềnh, vật rơi trên làn (lốp, thùng hàng), cành cây gãy chắn làn sau mưa, ô tô quay đầu ngay trước xe (cảnh 6 frame), lỗi cảm biến (chỉ áp lỗi, không chèn vật). Bản "xe ngược chiều rẽ trái cắt ngang" đã thử và bỏ: 0/3 cảnh trên mini, phần lớn vị trí ở làn ngược chiều trượt luật trên đường hoặc đường rẽ ra khỏi đường. Trên VF: bản gia súc bị từ chối vì VF không có vị trí xe theo frame; bản xe tải lật không đặt được vì kho VF chỉ có 7 xe tải; điều kiện lọc theo mô tả scene bị bỏ qua kèm ghi chú.
 
 ### Nguồn dữ liệu có thể mở rộng (tra cứu ngày 2026-12-02, chưa tải bộ nào)
 
@@ -244,7 +283,8 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | `tools.py offroad` | Tỉ lệ vật có tâm nằm ngoài vùng lái được của bản đồ | `python3 tools.py offroad --ds out_nusc/b0/dataset.json --synthetic-only` |
 | **`app.py` + `app.html`** | **Ứng dụng web cho trọn quy trình** (xem mục "Dùng bằng giao diện") | `python3 app.py` rồi mở http://localhost:8932 |
 | `calib_rain.py` | So mưa mô phỏng với scene mưa thật của nuScenes, theo từng scene | `python3 calib_rain.py --ds data/nusc_tv06.json --out out_rain` |
-| `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu, chó, dê, hươu dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
+| `mesh.py` | Vật nguồn từ mô hình 3D (bò, trâu, chó, dê, hươu, lốp, thùng hàng, cành cây, xe hàng rong, xe máy chở hàng dựng sẵn, hoặc `meshes/*.obj`): bắn chùm tia của scene vào lưới tam giác | `python3 mesh.py` (tự kiểm) |
+| `rarity.py` | Độ hiếm của vật chèn so với dữ liệu thật: ô lớp × khoảng cách × hướng so với làn × mức lộ × tư thế | `python3 -I rarity.py --real data/nusc_plus.json --gen runs/<lô>/ins/dataset.json --checks runs/<lô>/checks.csv` |
 | `test_selfcheck.py` | Tự kiểm hình học, z-buffer, thời tiết, bụi nước, quỹ đạo, vật lật, phép chiếu lên ảnh | `python3 test_selfcheck.py` |
 | `detcheck.py` | Phép thử không cần train: detector pretrained nuScenes có tìm ra vật chèn như tìm ra vật nguồn không | xem mục "Detector pretrained làm người chấm độc lập" |
 | `verify.py` | Độ chính xác khi **không có bản đồ** (bản web, bộ VF): chạy tool như thế trên nuScenes, chấm bằng bản đồ và lidarseg | xem mục "Khi không có bản đồ" |

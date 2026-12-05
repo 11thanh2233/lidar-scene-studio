@@ -102,6 +102,16 @@ def demo():
     assert np.allclose(wet[moved, 1] / wet[moved, 0], wall[moved, 1] / wall[moved, 0])  # vẫn nằm trên tia cũ
     assert spray_points(wall, [dict(car, moving=False)], np.random.default_rng(2), 1.0)[1] == 0
 
+    # lỗi cảm biến: vòng chết mất sạch điểm, góc bị che không còn điểm nào, điểm ma nằm trên tia cũ và gần hơn bề mặt thật
+    ringed = np.column_stack([flat_scene(20000), rng.integers(0, 32, 20000)]).astype(np.float32)
+    out, prm = simulate(ringed, [], "sensor", np.random.default_rng(3), rings=4, sector=60, ghosts=500)
+    real, ghost = out[:-500], out[-500:]
+    assert len(prm["dead_rings"]) == 4 and not np.isin(real[:, 4], prm["dead_rings"]).any()
+    az = np.degrees(np.arctan2(real[:, 1], real[:, 0]))
+    assert np.abs((az - prm["sector_at_deg"] + 180) % 360 - 180).min() > 30
+    assert (np.linalg.norm(ghost[:, :3], axis=1) >= 1.5 - 1e-4).all() and (ghost[:, 3] == real[:, 3].min()).all()
+    assert simulate(ringed, [], "sensor", rng)[0].shape == ringed.shape   # tham số 0: không đổi gì
+
     # quaternion nuScenes (w, x, y, z): xoay 90° quanh z đưa trục x thành trục y
     R = quat_R([math.cos(math.pi / 4), 0, 0, math.sin(math.pi / 4)])
     assert np.allclose(R @ [1, 0, 0], [0, 1, 0]) and np.allclose(R @ R.T, np.eye(3))
