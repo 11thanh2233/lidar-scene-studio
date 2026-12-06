@@ -166,6 +166,20 @@ def demo():
     web = Path(__file__).resolve().parent / "web" / "py"
     stale = sorted(f.name for f in web.glob("*.py") if f.read_bytes() != (web.parent.parent / f.name).read_bytes())
     assert not stale, f"web/py lệch với nhân: {stale}. Chạy: sh web/sync.sh"
+
+    # nhật ký MCP: dòng ghi dở bị bỏ qua, thống kê theo tool và phiên, mới nhất trước
+    import json, tempfile
+    from app import mcp_log
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "mcp_calls.jsonl"
+        rec = lambda **k: json.dumps({"session": "s1", "client": "cc 1", "ts": "t", **k})
+        f.write_text("\n".join([rec(method="initialize", ok=True, ms=0), rec(method="tools/call", tool="a", ok=True, ms=10),
+                                rec(method="tools/call", tool="a", ok=False, ms=30), rec(method="tools/call", tool="b", ok=True, ms=5), '{"cut']))
+        log = mcp_log(500, f)
+        assert [e["method"] for e in log["entries"]] == ["tools/call"] * 3 + ["initialize"]
+        assert log["tools"][0] == {"tool": "a", "calls": 2, "errors": 1, "max_ms": 30, "last": "t", "avg_ms": 20}, log["tools"]
+        assert log["sessions"][0]["calls"] == 3 and log["sessions"][0]["errors"] == 1
+        assert len(mcp_log(2, f)["entries"]) == 1   # 2 dòng cuối, một dòng hỏng
     print("OK")
 
 

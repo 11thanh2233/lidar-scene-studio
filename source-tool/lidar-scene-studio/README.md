@@ -199,6 +199,8 @@ args = ["run", "/đường/dẫn/n3-08c/mcp_server.py"]
 
 Studio (`app.py`) chưa chạy thì MCP tự bật nó lên thành tiến trình riêng, nên lô vẫn chạy tiếp khi đóng phiên AI và hiện trong màn Kết quả. Python để chạy `app.py` phải có numpy và scipy; MCP tự tìm, hoặc đặt `STUDIO_PYTHON=/đường/dẫn/python3`. Nhật ký của lần tự bật ở `runs/app.log`.
 
+Mọi lời gọi MCP (bắt tay, tool nào, tham số, thời gian, lỗi, kết quả rút gọn, các lời gọi HTTP xuống Studio) ghi vào `runs/mcp_calls.jsonl`, mỗi message một dòng JSON, quá 5 MB thì đổi thành `.jsonl.1`. Xem ở màn **Nhật ký MCP** của Studio (`/#mcp`): thống kê theo tool, lọc theo phiên, tool, chỉ lỗi, tự cập nhật mỗi 2 giây.
+
 | Tool | Việc |
 |---|---|
 | `list_datasets`, `describe_dataset` | Các bộ dữ liệu; số vật nguồn mỗi lớp, mô hình 3D, có bản đồ, có vị trí xe, các từ trong mô tả scene |

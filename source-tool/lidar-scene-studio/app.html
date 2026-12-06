@@ -117,6 +117,15 @@ dl.stats { display: grid; gap: .1rem; margin: 0; }
 dl.stats dt { color: var(--muted); font-size: .85rem; }
 dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
+ol.calls { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+ol.calls details { border: 1px solid var(--line); border-radius: .4rem; padding: .45rem .7rem; }
+ol.calls details[data-err] { border-inline-start: 3px solid var(--bad); }
+ol.calls summary { font-weight: 400; }
+ol.calls summary span { margin-inline-end: .9rem; }
+ol.calls summary .t { font-variant-numeric: tabular-nums; color: var(--muted); }
+ol.calls summary code { font-weight: 600; }
+ol.calls .body { display: grid; gap: .5rem; margin-block-start: .5rem; }
+td code, .calls code { font: .88rem ui-monospace, SFMono-Regular, Menlo, monospace; }
 </style>
 </head>
 <body>
@@ -131,6 +140,7 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
   <a href="#ket-qua">3. Kết quả</a>
   <a href="#duyet">4. Duyệt</a>
   <a href="#thu-nhanh">Thử nhanh</a>
+  <a href="#mcp">Nhật ký MCP</a>
 </nav>
 <main>
 
@@ -382,6 +392,25 @@ dl.stats dd { margin: 0 0 .45rem; overflow-wrap: anywhere; }
   <span>Khung nét đứt: nhãn bị bỏ vì hết điểm</span>
   <span>Vạch trong khung vật chèn: hướng đầu vật</span>
 </div>
+<section class="view" id="v-mcp" aria-labelledby="t-mcp" hidden>
+  <h2 id="t-mcp">Nhật ký MCP</h2>
+  <p class="muted">Mọi lời gọi từ Claude Code hoặc Codex qua <code>mcp_server.py</code>: tool nào, tham số gì, chạy bao lâu, trả về gì và các lời gọi HTTP xuống Studio. File: <code id="mcp-file"></code></p>
+  <div class="card"><div class="kv" id="mcp-kv"></div></div>
+  <div class="card"><h3 id="t-mcp-tools">Theo tool</h3>
+    <div class="tablewrap" tabindex="0" role="region" aria-labelledby="t-mcp-tools"><table>
+      <thead><tr><th>Tool</th><th class="n">Lần gọi</th><th class="n">Lỗi</th><th class="n">Trung bình (ms)</th><th class="n">Chậm nhất (ms)</th><th>Lần cuối</th></tr></thead>
+      <tbody id="mcp-tools"></tbody></table></div></div>
+  <div class="card"><h3 id="t-mcp-list">Dòng thời gian</h3>
+    <search><div class="grid">
+      <div><label class="top-l" for="mcp-session">Phiên</label><select id="mcp-session"></select></div>
+      <div><label class="top-l" for="mcp-tool">Tool</label><select id="mcp-tool"></select></div>
+      <div class="opt"><input type="checkbox" id="mcp-err"><label for="mcp-err">Chỉ lời gọi lỗi</label></div>
+      <div class="opt"><input type="checkbox" id="mcp-hs"><label for="mcp-hs">Hiện bắt tay (initialize, tools/list)</label></div>
+      <div class="opt"><input type="checkbox" id="mcp-live" checked><label for="mcp-live">Tự cập nhật mỗi 2 giây</label></div>
+    </div></search>
+    <p class="muted" id="mcp-msg" role="status"></p>
+    <ol class="calls" id="mcp-list" aria-labelledby="t-mcp-list"></ol></div>
+</section>
 </main>
 
 <dialog id="bank" class="wide" closedby="any" aria-labelledby="bank-title">
@@ -1372,8 +1401,85 @@ $("f-ai").addEventListener("submit", async (e) => {
   catch (err) { $("ai-msg").textContent = "Lỗi: " + err.message; }
 });
 
+/* ---------- Nhật ký MCP ---------- */
+const mcp = { data: null, sig: "", timer: 0 };
+const hms = (ts) => (ts || "").slice(11, 19);
+const day = (ts) => (ts || "").slice(0, 10);
+const pretty = (v) => typeof v === "string" ? v : JSON.stringify(v, null, 1);
+const codeBlock = (label, text) => {
+  const pre = el("pre", { className: "code", tabIndex: 0 }, el("code", { textContent: text }));
+  pre.setAttribute("role", "region"); pre.setAttribute("aria-label", label);
+  return [el("p", { className: "muted", textContent: label }), pre];
+};
+function fillSelect(sel, opts, all) {   // giữ lựa chọn cũ qua mỗi lần cập nhật
+  const keep = sel.value;
+  sel.replaceChildren(new Option(all, ""), ...opts.map(([v, t]) => new Option(t, v)));
+  sel.value = opts.some(([v]) => v === keep) ? keep : "";
+}
+function mcpEntry(e) {
+  const name = e.method === "tools/call" ? e.tool : e.method;
+  const http = e.http || [];
+  const d = el("details", {}, el("summary", {},
+    el("span", { className: "t", textContent: hms(e.ts) }), el("span", {}, el("code", { textContent: name })),
+    el("span", { textContent: e.ok ? "OK" : "Lỗi" }), el("span", { className: "t", textContent: fmt(e.ms ?? 0) + " ms" }),
+    http.length ? el("span", { className: "t", textContent: http.length + " lời gọi HTTP" }) : null,
+    el("span", { className: "muted", textContent: e.client || "" })));
+  d.dataset.key = `${e.session}|${e.id}|${e.ts}|${e.method}`;
+  if (!e.ok) d.dataset.err = "";
+  const body = el("div", { className: "body" });
+  if (e.error) body.append(el("p", { className: "err", textContent: e.error }));
+  if (e.args !== undefined) body.append(...codeBlock("Tham số", pretty(e.args)));
+  if (http.length) body.append(el("p", { className: "muted", textContent: "Lời gọi xuống Studio" }),
+    el("div", { className: "tablewrap" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...["Phương thức", "Đường dẫn", "Mã", "Byte", "ms"].map((t, i) => el("th", { className: i > 1 ? "n" : "", textContent: t })))),
+      el("tbody", {}, ...http.map((h) => el("tr", {}, el("td", { textContent: h.m }), el("td", {}, el("code", { textContent: "/api/" + h.path })),
+        el("td", { className: "n", textContent: h.status ?? "không nối được" }), el("td", { className: "n", textContent: h.bytes == null ? "" : fmt(h.bytes) }),
+        el("td", { className: "n", textContent: fmt(h.ms) })))))));
+  if (e.result) body.append(...codeBlock(`Kết quả (${fmt(e.result.bytes)} byte${e.result.images ? `, ${e.result.images} ảnh` : ""}, 1500 ký tự đầu)`, e.result.preview || "(trống)"));
+  body.append(el("p", { className: "muted", textContent: `Phiên ${e.session} · mã yêu cầu ${e.id ?? "không có (thông báo)"} · ${day(e.ts)}` }));
+  d.append(body);
+  return d;
+}
+function renderMcp() {
+  const L = mcp.data; if (!L) return;
+  $("mcp-file").textContent = L.file;
+  const calls = L.entries.filter((e) => e.method === "tools/call");
+  const errs = calls.filter((e) => !e.ok).length;
+  $("mcp-kv").replaceChildren(...[["Phiên", L.sessions.length], ["Lời gọi tool", calls.length], ["Lỗi", errs],
+    ["Trung bình", calls.length ? fmt(Math.round(calls.reduce((a, e) => a + (e.ms || 0), 0) / calls.length)) + " ms" : "–"]]
+    .map(([k, v]) => el("div", {}, el("p", { className: "muted", textContent: k }), el("p", { className: "big", textContent: typeof v === "number" ? fmt(v) : v }))));
+  $("mcp-tools").replaceChildren(...(L.tools.length ? L.tools.map((t) => el("tr", {}, el("td", {}, el("code", { textContent: t.tool })),
+    el("td", { className: "n", textContent: fmt(t.calls) }), el("td", { className: "n", textContent: fmt(t.errors) }),
+    el("td", { className: "n", textContent: fmt(t.avg_ms) }), el("td", { className: "n", textContent: fmt(t.max_ms) }),
+    el("td", { textContent: `${day(t.last)} ${hms(t.last)}` }))) : [el("tr", {}, el("td", { colSpan: 6, className: "muted", textContent: "Chưa có lời gọi tool nào." }))]));
+  fillSelect($("mcp-session"), L.sessions.map((s) => [s.session, `${day(s.first)} ${hms(s.first)}–${hms(s.last)} · ${s.client || "client không rõ"} · ${s.calls} lời gọi`]), "Mọi phiên");
+  fillSelect($("mcp-tool"), L.tools.map((t) => [t.tool, t.tool]), "Mọi tool");
+  const ses = $("mcp-session").value, tool = $("mcp-tool").value, onlyErr = $("mcp-err").checked, hs = $("mcp-hs").checked;
+  const shown = L.entries.filter((e) => (!ses || e.session === ses) && (!tool || e.tool === tool) && (!onlyErr || !e.ok)
+    && (hs || e.method === "tools/call" || !e.ok));
+  const open = new Set([...$("mcp-list").querySelectorAll("details[open]")].map((d) => d.dataset.key));
+  $("mcp-list").replaceChildren(...shown.map((e) => { const d = mcpEntry(e); d.open = open.has(d.dataset.key); return el("li", {}, d); }));
+  if (!L.entries.length) $("mcp-list").replaceChildren(el("li", { className: "empty", textContent:
+    "Chưa có lời gọi MCP nào. Đăng ký bằng: claude mcp add lidar-scene-studio -- uv run <đường dẫn>/mcp_server.py, rồi gọi tool từ Claude Code." }));
+  $("mcp-msg").textContent = `Đang hiện ${fmt(shown.length)} / ${fmt(L.entries.length)} dòng gần nhất.`;
+}
+async function loadMcp() {
+  try {
+    const L = await api("mcp/log?limit=500");
+    const sig = L.entries.length + "|" + (L.entries[0] ? L.entries[0].ts + L.entries[0].id + L.entries[0].method : "");
+    if (sig === mcp.sig && mcp.data) return;   // không đổi thì không vẽ lại, để không mất chỗ đang đọc
+    mcp.sig = sig; mcp.data = L; renderMcp();
+  } catch (e) { $("mcp-msg").textContent = "Lỗi: " + e.message; }
+}
+function mcpLive() {
+  clearInterval(mcp.timer);
+  if (location.hash === "#mcp" && $("mcp-live").checked) mcp.timer = setInterval(() => { if (!document.hidden) loadMcp(); }, 2000);
+}
+for (const id of ["mcp-session", "mcp-tool", "mcp-err", "mcp-hs"]) $(id).addEventListener("change", renderMcp);
+$("mcp-live").addEventListener("change", mcpLive);
+
 /* ---------- điều hướng ---------- */
-const VIEWS = ["du-lieu", "tao-lo", "ket-qua", "duyet", "thu-nhanh"];
+const VIEWS = ["du-lieu", "tao-lo", "ket-qua", "duyet", "thu-nhanh", "mcp"];
 function route() {
   const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "du-lieu";
   for (const v of VIEWS) $("v-" + v).hidden = v !== name;
@@ -1382,6 +1488,8 @@ function route() {
   if (name === "ket-qua") renderResults();
   if (name === "thu-nhanh") initPlay();
   if (name === "duyet") rv.render();
+  if (name === "mcp") loadMcp();
+  mcpLive();
 }
 window.addEventListener("hashchange", route);
 (async () => {
