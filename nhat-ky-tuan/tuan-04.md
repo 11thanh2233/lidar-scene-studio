@@ -17,9 +17,9 @@
 |---|---|---|
 | TRẦN QUANG NAM | Lead / Dev | Điều phối, chốt phạm vi dự án và mốc tiến độ; Bản web LiDAR Scene Studio, scene-spec + MCP, kho mẫu vật, thí nghiệm train detector có/không dữ liệu chèn |
 | VÕ DUY THÀNH | Dev / Reviewer | Định nghĩa scene hợp lệ, `verify.py`, xử lý bờ vỉa hè, ca hiếm, thí nghiệm thời tiết |
-| LÊ VĨNH KHẢI | Annotator / Reviewer | *(cần bổ sung)* |
-| BÙI ANH DŨNG | Annotator / Reviewer | *(cần bổ sung)* |
-| NGUYỄN MINH HIẾU | Annotator / Reviewer | *(cần bổ sung)* |
+| LÊ VĨNH KHẢI | Dev | Dataset cảnh hiếm nhóm A: người và động vật bất ngờ (#12); review nhóm C |
+| BÙI ANH DŨNG | Dev | Dataset cảnh hiếm nhóm B: vật cản trên làn (#13); review nhóm A |
+| NGUYỄN MINH HIẾU | Dev | Dataset cảnh hiếm nhóm C: xe nguy hiểm, thời tiết, lỗi cảm biến (#14); review nhóm B |
 
 ## Công việc
 
@@ -36,6 +36,17 @@
 | 9 | Thí nghiệm train detector có/không dữ liệu chèn trẻ em và trâu bò (2 nhánh × 3 seed) | TRẦN QUANG NAM |  | ✅ 100% | Trâu: AP 0 → 0,919 trên tập thử chèn |
 | 10 | Thí nghiệm thời tiết: gói A/W, thử trên mưa thật nuScenes | VÕ DUY THÀNH |  | 🟡 80% | Đã có số trên trainval06, chưa kiểm chứng trên gói khác |
 | 11 | Gộp mọi nhánh vào `main`, chuyển source vào `source-tool/` (giữ nguyên lịch sử commit) | TRẦN QUANG NAM |  | ✅ 100% | 06/12 |
+| 12 | Dataset cảnh hiếm nhóm A: [trẻ em sau xe đỗ](../source-tool/lidar-scene-studio/scenarios/tre-em-sau-xe-do.json), [gia súc qua đường](../source-tool/lidar-scene-studio/scenarios/gia-suc-qua-duong.json), [đám đông qua ngã tư trong sương](../source-tool/lidar-scene-studio/scenarios/dam-dong-qua-nga-tu-suong.json), [xe máy dày đặc](../source-tool/lidar-scene-studio/scenarios/xe-may-day-dac.json) | LÊ VĨNH KHẢI | BÙI ANH DŨNG | ⬜ 0% | |
+| 13 | Dataset cảnh hiếm nhóm B: [vật rơi trên làn](../source-tool/lidar-scene-studio/scenarios/vat-roi-tren-lan.json), [cành cây gãy chắn đường](../source-tool/lidar-scene-studio/scenarios/cay-gay-chan-duong.json), [xe tải lật chắn làn](../source-tool/lidar-scene-studio/scenarios/xe-lat-chan-lan.json), [hàng rong và xe chở hàng cồng kềnh](../source-tool/lidar-scene-studio/scenarios/hang-rong-va-xe-cho-hang.json) | BÙI ANH DŨNG | NGUYỄN MINH HIẾU | ⬜ 0% | |
+| 14 | Dataset cảnh hiếm nhóm C: [xe ngược chiều](../source-tool/lidar-scene-studio/scenarios/xe-nguoc-chieu.json), [ô tô quay đầu phía trước](../source-tool/lidar-scene-studio/scenarios/xe-quay-dau.json), [mưa to trong phố](../source-tool/lidar-scene-studio/scenarios/mua-trong-pho.json), [lỗi cảm biến](../source-tool/lidar-scene-studio/scenarios/loi-cam-bien.json) | NGUYỄN MINH HIẾU | LÊ VĨNH KHẢI | ⬜ 0% | |
+
+**Yêu cầu chung cho #12–#14** (mỗi kịch bản là một dataset riêng):
+
+1. Chạy bằng `scenespec.py` (hoặc MCP `lidar-scene-studio`) trên `data/nusc_tv06_extra.json`; bộ `nusc_plus.json` chỉ có 10 scene nên ít cảnh đặt được.
+2. Mục tiêu 20 cảnh mỗi kịch bản. Thử `--preview 3` trước, đọc lý do bị từ chối rồi chỉnh spec.
+3. Ghi lại: số cảnh yêu cầu / đạt, tỉ lệ scene hợp lệ (E1–E5), thời gian chạy.
+4. Xuất sang CVAT 3D; reviewer duyệt bằng filter `origin == synthetic`, trả lại cảnh sai kèm lý do.
+5. Edge case gặp khi duyệt ghi vào [`problem-backlog.md`](../problem-backlog.md).
 
 Mức hoàn thành: ✅ xong · 🟡 đang làm (ghi %) · ⛔ bị chặn (ghi lý do) · ⬜ chưa bắt đầu
 
