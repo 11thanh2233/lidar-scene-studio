@@ -58,6 +58,7 @@ core.READERS["mem"] = lambda key, fr: MEM[key]
 RUN_ID = re.compile(r"^[0-9]{4}-[0-9]{6}-(b0|p1)$")
 FILES = {"cvat/task.zip", "cvat/annotations.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png", "dataset_card.md"}
 SCENARIOS = ROOT / "scenarios"   # các bản mô tả cảnh mẫu (scenespec.py)
+MCP_LOG = RUNS / "mcp_calls.jsonl"   # mcp_server.py ghi, màn Nhật ký MCP đọc
 REVIEW_FIELDS = ["reviewer", "scene", "verdict", "reasons", "seconds", "note"]
 COMPUTE = threading.Lock()   # trình duyệt mở nhiều kết nối nên server đa luồng; phép tính tương tác thì chạy lần lượt
 JOB = {"id": None, "stage": "", "done": 0, "total": 0}
@@ -957,6 +958,36 @@ def export(rid: str, kind: str, cookie: str | None = None) -> dict:
     return {"message": "Đã tạo báo cáo.", "files": ["REPORT.md"]}
 
 
+def mcp_log(limit: int, path: Path | None = None) -> dict:
+    """GET /api/mcp/log: các dòng cuối của nhật ký MCP (mới nhất trước), thống kê theo tool và theo phiên."""
+    path = path or MCP_LOG
+    # ponytail: đọc cả file mỗi lần hỏi; mcp_server.py giữ file dưới 5 MB nên vẫn nhanh
+    lines = path.read_text(encoding="utf-8").splitlines()[-limit:] if path.exists() else []
+    rows = []
+    for ln in lines:
+        try:
+            rows.append(json.loads(ln))
+        except ValueError:   # dòng đang ghi dở
+            continue
+    tools, sessions = {}, {}
+    for r in rows:
+        s = sessions.setdefault(r.get("session"), {"session": r.get("session"), "client": r.get("client"), "first": r.get("ts"), "calls": 0, "errors": 0})
+        s["last"], s["client"] = r.get("ts"), r.get("client") or s["client"]
+        if r.get("method") != "tools/call":
+            continue
+        t = tools.setdefault(r.get("tool"), {"tool": r.get("tool"), "calls": 0, "errors": 0, "ms": 0, "max_ms": 0})
+        t["calls"], s["calls"] = t["calls"] + 1, s["calls"] + 1
+        t["errors"] += not r.get("ok")
+        s["errors"] += not r.get("ok")
+        t["ms"] += r.get("ms") or 0
+        t["max_ms"] = max(t["max_ms"], r.get("ms") or 0)
+        t["last"] = r.get("ts")
+    for t in tools.values():
+        t["avg_ms"] = round(t.pop("ms") / t["calls"])
+    return {"file": str(path), "entries": rows[::-1], "tools": sorted(tools.values(), key=lambda t: -t["calls"]),
+            "sessions": sorted(sessions.values(), key=lambda s: s.get("last") or "", reverse=True)}
+
+
 def delete_run(rid: str) -> dict:
     d = run_dir(rid)
     if JOB["id"] == rid:
@@ -1024,6 +1055,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and a == ["frames", "describe"]:
                 with COMPUTE:
                     return self.send(200, frame_brief(q.get("dataset", [""])[0], q.get("frame", [""])[0], q.get("image", ["0"])[0] == "1"))
+            if method == "GET" and a == ["mcp", "log"]:
+                return self.send(200, mcp_log(int(num(q, "limit", 500, 1, 5000))))
             if method == "GET" and a == ["spec", "reference"]:
                 return self.send(200, spec_reference())
             if method == "POST" and a == ["spec", "preview"]:

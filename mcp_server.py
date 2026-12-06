@@ -15,11 +15,15 @@ Point cloud không rời máy: AI chỉ nhận số liệu tóm tắt (và ảnh
   #   args = ["run", "/đường/dẫn/n3-08c/mcp_server.py"]
 
 Biến môi trường: STUDIO_PYTHON (python có numpy/scipy để chạy app.py, mặc định python3), STUDIO_PORT (mặc định 8932).
+
+Nhật ký: mỗi message từ client (initialize, tools/list, tools/call...) thành một dòng JSON trong runs/mcp_calls.jsonl:
+tool nào, tham số, bao lâu, lỗi gì, trả về gì (rút gọn) và các lời gọi HTTP xuống app.py. Xem ở Studio, màn Nhật ký MCP.
 """
 from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import json
 import os
 import shutil
@@ -33,6 +37,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from mcp.server.context import CallNext, ServerRequestContext
 from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -57,7 +62,78 @@ To turn a request such as "make a dataset of cattle crossing the road in the rai
 If part of the request cannot be expressed (no such class or model, no ego pose for motion, weather not supported),
 say so plainly instead of dropping it silently."""
 
-mcp = MCPServer("lidar-scene-studio", instructions=INSTRUCTIONS)
+# ---------------------------------------------------------------- nhật ký
+LOG = ROOT / "runs" / "mcp_calls.jsonl"
+LOG_MAX = 5_000_000   # quá cỡ này thì đổi tên thành .jsonl.1 (đè bản cũ) và ghi file mới
+SESSION = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"   # stdio: một tiến trình là một phiên
+CLIENT: dict = {}
+HTTP: contextvars.ContextVar[list | None] = contextvars.ContextVar("http", default=None)   # lời gọi HTTP của message đang xử lý
+QUIET = {"ping"}
+
+
+def _clip(v: Any, n: int = 4000) -> Any:
+    """Giữ nguyên nếu ngắn; dài quá thì thành chuỗi JSON cắt bớt để một dòng nhật ký không phình."""
+    s = json.dumps(v, ensure_ascii=False, default=str)
+    return v if len(s) <= n else s[:n] + "…"
+
+
+def _summary(r: Any) -> dict:
+    """r là kết quả đã ở dạng gửi đi (dict: content, isError), vì SDK tuần tự hoá ngay trong chuỗi middleware."""
+    r = r if isinstance(r, dict) else {}
+    content = r.get("content") or []
+    text = "".join(c.get("text", "") for c in content if c.get("type") == "text")
+    return {"is_error": bool(r.get("isError")), "bytes": len(text.encode()),
+            "images": sum(c.get("type") == "image" for c in content), "preview": text[:1500]}
+
+
+def _write(rec: dict) -> None:
+    try:
+        LOG.parent.mkdir(exist_ok=True)
+        if LOG.exists() and LOG.stat().st_size > LOG_MAX:
+            LOG.replace(LOG.with_suffix(".jsonl.1"))
+        with LOG.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+    except OSError:   # nhật ký hỏng không được làm hỏng lời gọi tool
+        pass
+
+
+class CallLog:
+    """Middleware của SDK: bọc mọi message vào, kể cả lỗi tham số và tool không tồn tại, nên không phải sửa từng tool."""
+
+    async def __call__(self, ctx: ServerRequestContext, call_next: CallNext):
+        if ctx.method in QUIET:
+            return await call_next(ctx)
+        p = dict(ctx.params or {})
+        if ctx.method == "initialize":
+            CLIENT.update(p.get("clientInfo") or {})
+        rec: dict = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "session": SESSION,
+                     "client": " ".join(str(CLIENT[k]) for k in ("name", "version") if CLIENT.get(k)) or None,
+                     "method": ctx.method, "id": ctx.request_id}
+        if ctx.method == "tools/call":
+            rec.update(tool=p.get("name"), args=_clip(p.get("arguments") or {}))
+        elif ctx.method == "initialize":
+            rec["args"] = {"client": p.get("clientInfo"), "protocol": p.get("protocolVersion")}
+        calls: list = []
+        token, t0 = HTTP.set(calls), time.monotonic()
+        try:
+            r = await call_next(ctx)
+            rec["ok"] = True
+            if ctx.method == "tools/call":
+                rec["result"] = _summary(r)
+                rec["ok"] = not rec["result"]["is_error"]
+                if not rec["ok"]:
+                    rec["error"] = rec["result"]["preview"][:1000]
+            return r
+        except BaseException as e:   # CancelledError cũng ghi, rồi ném tiếp
+            rec.update(ok=False, error=f"{type(e).__name__}: {e}"[:1000])
+            raise
+        finally:
+            HTTP.reset(token)
+            rec.update(ms=round(1000 * (time.monotonic() - t0)), http=calls)
+            _write(rec)
+
+
+mcp = MCPServer("lidar-scene-studio", instructions=INSTRUCTIONS, middleware=[CallLog()])
 
 
 # ---------------------------------------------------------------- HTTP tới app.py
@@ -92,10 +168,13 @@ def ensure_app() -> None:
         return
     (ROOT / "runs").mkdir(exist_ok=True)
     log = (ROOT / "runs" / "app.log").open("ab")
+    t0 = time.monotonic()
     subprocess.Popen([studio_python(), "-I", str(ROOT / "app.py")], cwd=ROOT,
                      stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     for _ in range(60):
         if _up():
+            if (calls := HTTP.get()) is not None:
+                calls.append({"m": "START", "path": "app.py", "status": "ok", "ms": round(1000 * (time.monotonic() - t0))})
             return
         time.sleep(0.5)
     raise ToolError(f"Could not start LiDAR Scene Studio (app.py) on port {PORT}. See {ROOT / 'runs' / 'app.log'}.")
@@ -106,15 +185,23 @@ def _call(method: str, path: str, body: dict | None = None, timeout: float = 600
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(BASE + path, data=data, method=method,
                                  headers={"Content-Type": "application/json"} if data is not None else {})
+    t0, status, size = time.monotonic(), None, 0
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
+            raw = r.read()
+            status, size = r.status, len(raw)
+            return json.loads(raw)
     except urllib.error.HTTPError as e:
+        status = e.code
         try:
             msg = json.loads(e.read()).get("error", "")
         except ValueError:
             msg = ""
         raise ToolError(f"Studio refused the request ({e.code}): {msg or e.reason}") from None
+    finally:
+        if (calls := HTTP.get()) is not None:   # to_thread chép context, nên đây vẫn là danh sách của message đang chạy
+            calls.append({"m": method, "path": path.split("?")[0], "status": status, "bytes": size,
+                          "ms": round(1000 * (time.monotonic() - t0))})
 
 
 async def call(method: str, path: str, body: dict | None = None, timeout: float = 600) -> Any:
