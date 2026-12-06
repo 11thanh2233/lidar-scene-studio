@@ -1,0 +1,298 @@
+"""weather.py — mô phỏng mưa / sương trên point cloud thật hoặc đã chèn vật, rồi đếm lại điểm cho mọi nhãn.
+
+Ba mô hình, cùng giao diện, để so baseline -> pilot:
+  naive  đúng câu chữ của đề: bỏ ngẫu nhiên ĐỀU p% số điểm + nhiễu Gauss (baseline; thực chất là lỗi mật độ cảm biến)
+  sensor lỗi cảm biến, không phải thời tiết: vòng quét chết, góc bị che kín, điểm ma do nhiễu chéo (sensor_fault)
+  fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + điểm tán xạ ngược gần cảm biến
+  rain   cùng cơ chế với α theo cường độ mưa (mm/h) + mặt đường ướt (khớp với mưa thật nuScenes) + điểm giọt mưa gần
+
+Cơ chế chung (phụ thuộc KHOẢNG CÁCH và ĐỘ PHẢN XẠ, không bỏ đều):
+  công suất nhận P ∝ ρ·exp(-2αR)/R². Một điểm đã có trong trời quang nghĩa là P ≥ P_min. Giả định vật phản xạ
+  kém nhất (ρ_min) ở tầm xa nhất (R_max) vừa đủ ngưỡng, suy ra biên độ dư m = (ρ/ρ_min)·(R_max/R)².
+  Trong thời tiết xấu điểm còn lại khi m·exp(-2αR) ≥ 1.
+
+  python weather.py apply  --ds out/p1/dataset.json --out out/p1_fog50 --model fog --v 50
+  python weather.py apply  --ds out/p1/dataset.json --out out/p1_rain25 --model rain --rate 25
+  python weather.py stress --ds data/vf.json --out out/stress      # đường cong "nhãn sống sót" theo mức thời tiết
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # để chạy được với python3 -I
+
+import argparse
+import csv
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from core import META_KEYS, MIN_PTS, VEHICLES, VERSION, Ground, in_box, load_ds, read_pts, recount, rng_m, save_ds
+
+RHO_MIN = 0.05  # ponytail: độ phản xạ nhỏ nhất còn thấy ở R_max. Núm hiệu chỉnh: khớp với mưa thật nuScenes rồi sửa.
+
+
+def rain_alpha(rate: float, model: str = "lisa") -> float:
+    """Hệ số tắt dần (1/m) theo cường độ mưa (mm/h).
+
+    Hai nguồn lệch nhau ~25 lần, nên KHÔNG chọn bằng mắt:
+      lisa   ~1,5e-3 ở 10 mm/h (lý thuyết Mie trên phân bố Marshall–Palmer) -> 3,8e-4·R^0,6
+      goodin 0,01·R^0,6 (Goodin 2019: exp(-0,02·R^0,6·z) là suy giảm hai chiều)
+    Mặc định lisa vì đo đạc buồng mưa cho thấy mưa 905 nm ảnh hưởng nhẹ. Hiệu chỉnh bằng --alpha-scale.
+    """
+    return (3.8e-4 if model == "lisa" else 0.01) * rate ** 0.6
+
+
+# Mặt đường ướt, khớp với 56 scene mưa so với 29 scene khô của nuScenes trainval06 (Boston, 18/09/2018; calib_rain.py):
+# mặt đất mất 6% số điểm ở 5–10 m, 39% ở 10–15 m, 55% ở 15–20 m, 63–68% ở 20–30 m; intensity trung vị còn 13%.
+WET_LMAX, WET_R0, WET_S = 0.60, 6.0, 8.0  # tỉ lệ mất tối đa, khoảng cách bắt đầu mất (m), độ dài đặc trưng (m)
+WET_DIM = 0.87                             # mức giảm intensity của mặt đường còn lại
+
+
+def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
+    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1.0)
+    rank = np.argsort(np.argsort(pts[:, 3])) / max(len(pts) - 1, 1)  # hạng intensity: không phụ thuộc thang đo cảm biến
+    m = (RHO_MIN + (1 - RHO_MIN) * rank) / RHO_MIN * (np.percentile(R, 99.5) / R) ** 2
+    if ground is not None and ground.any():
+        # Mặt đất bị quét ở góc sượt: cos(góc tới) ∝ 1/R nên P ∝ 1/R³, mốc là tầm xa nhất còn thấy mặt đất.
+        rho = (RHO_MIN + (1 - RHO_MIN) * rank) / RHO_MIN
+        m = np.where(ground, rho * (np.percentile(R[ground], 99.5) / R) ** 3, m)
+    return m
+
+
+def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.15, clutter=0):
+    """Trả point cloud mới. scatter = tỉ lệ điểm mất biến thành điểm tán xạ gần; clutter = số điểm giọt mưa.
+
+    wet ∈ [0, 1] = độ ướt mặt đường; 1 tái hiện ngày mưa của nuScenes. Mặt đường ướt phản xạ gương nên điểm mặt đất
+    mất dần theo khoảng cách (góc tới càng sượt càng mất), điểm tối mất trước, điểm còn lại tối đi.
+    """
+    pts = pts.copy()
+    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1e-6)
+    t = np.exp(-2 * alpha * R)
+    snr = margin(pts, ground) * t
+    lost = snr < 1
+    if ground is not None and wet > 0 and ground.any():
+        rxy = np.hypot(pts[:, 0], pts[:, 1])
+        p_lose = WET_LMAX * wet * (1 - np.exp(-np.maximum(rxy - WET_R0, 0) / WET_S))
+        # ponytail: thứ tự mất = nửa theo hạng intensity trong các điểm mặt đất, nửa ngẫu nhiên
+        gi = pts[ground, 3]
+        u = np.ones(len(pts))
+        mix = 0.5 * np.argsort(np.argsort(gi)) / max(len(gi) - 1, 1) + 0.5 * rng.random(len(gi))
+        u[ground] = np.argsort(np.argsort(mix)) / max(len(gi) - 1, 1)  # xếp hạng lại để u phân bố đều trên [0, 1]
+        lost |= ground & (u < p_lose)
+    # nhiễu khoảng cách tăng khi SNR giảm (LISA: σ ∝ 1/sqrt(SNR)), bão hoà 2 cm
+    pts[:, :3] *= (1 + rng.normal(0, 0.02, len(pts)) / np.sqrt(np.maximum(snr, 1)) / R)[:, None]
+    pts[:, 3] *= t
+    if ground is not None and wet > 0:
+        pts[ground, 3] *= 1 - WET_DIM * wet
+    near = lost & (rng.random(len(pts)) < scatter)
+    # điểm tán xạ ngược: cùng tia, kéo về gần cảm biến. ponytail: phân bố mũ với trung bình 1/(2α), cắt 1,5 m–R.
+    r_new = np.clip(rng.exponential(1 / (2 * alpha), near.sum()), 1.5, R[near])
+    pts[near, :3] *= (r_new / R[near])[:, None]
+    pts[near, 3] = pts[:, 3].min()
+    out = pts[~lost | near]
+    if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–8 m
+        src = pts[rng.integers(0, len(pts), clutter)].copy()
+        r = np.linalg.norm(src[:, :3], axis=1)
+        src[:, :3] *= (rng.uniform(1.5, 8, clutter) / np.maximum(r, 1e-6))[:, None]
+        src[:, 3] = pts[:, 3].min()
+        out = np.vstack([out, src])
+    return out
+
+
+# ponytail: bụi nước là khối hộp sau đuôi xe với mật độ giảm dần, chưa khớp dữ liệu thật (SemanticSpray là nguồn để khớp).
+SPRAY_LEN, SPRAY_H, SPRAY_SIDE = 7.0, 1.3, 0.3   # dài sau đuôi xe, cao từ đáy hộp, rộng thêm mỗi bên (m)
+SPRAY_SIGMA, SPRAY_FADE = 0.35, 3.0              # hệ số tán xạ (1/m) khi spray = 1; độ dài giảm mật độ sau đuôi xe (m)
+
+
+def spray_points(pts, boxes, rng, strength: float):
+    """Bụi nước sau xe đang chạy trên đường ướt. Trả (points, số điểm bụi).
+
+    Không thêm tia mới: tia nào của scene xuyên qua khối bụi sau đuôi xe thì có xác suất dội lại sớm từ trong khối đó
+    (điểm trượt dọc tia về gần cảm biến, intensity thấp). Vì thế bụi cũng che bớt chính chiếc xe và vật phía sau nó.
+    Xe có cờ moving = False (đang đỗ) thì không có bụi; thiếu cờ thì coi như đang chạy.
+    """
+    pts = pts.copy()
+    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1e-6)
+    dirs, n_spray, dim = pts[:, :3] / R[:, None], 0, pts[:, 3].min() if len(pts) else 0.0
+    for b in boxes:
+        if b["label"].lower() not in VEHICLES or not b.get("moving", True):
+            continue
+        c, s = math.cos(b["yaw"]), math.sin(b["yaw"])
+        half = np.array([SPRAY_LEN / 2, b["width"] / 2 + SPRAY_SIDE, SPRAY_H / 2])
+        back = b["length"] / 2 + SPRAY_LEN / 2  # tâm khối bụi lùi sau tâm xe
+        centre = np.array([b["x"] - back * c, b["y"] - back * s, b["z"] - b["height"] / 2 + SPRAY_H / 2])
+        # tia trong hệ của khối bụi (trục x = hướng đầu xe), rồi cắt tia với hộp bằng phương pháp slab
+        o = np.array([-centre[0] * c - centre[1] * s, centre[0] * s - centre[1] * c, -centre[2]])
+        d = np.column_stack([dirs[:, 0] * c + dirs[:, 1] * s, -dirs[:, 0] * s + dirs[:, 1] * c, dirs[:, 2]])
+        d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+        t1, t2 = (-half - o) / d, (half - o) / d
+        tn, tf = np.maximum(np.minimum(t1, t2).max(1), 0), np.minimum(np.maximum(t1, t2).min(1), R)
+        path = tf - tn  # đoạn tia nằm trong khối bụi, trước khi chạm điểm đang có
+        r_new = tn + rng.random(len(pts)) * np.maximum(path, 0)
+        behind = half[0] - (o[0] + d[:, 0] * r_new)  # khoảng cách từ điểm bụi tới đuôi xe
+        p = (1 - np.exp(-SPRAY_SIGMA * strength * np.maximum(path, 0))) * np.exp(-np.maximum(behind, 0) / SPRAY_FADE)
+        take = (path > 0) & (rng.random(len(pts)) < p)
+        pts[take, :3], pts[take, 3], R[take] = dirs[take] * r_new[take, None], dim, r_new[take]
+        n_spray += int(take.sum())
+    return pts, n_spray
+
+
+RING_DEG = 1.33  # ponytail: bộ không có cột ring thì chia vòng quét theo góc ngẩng, bước 1,33° như HDL-32E của nuScenes
+
+
+def sensor_fault(pts, rng, rings=0, sector=0.0, ghosts=0):
+    """Lỗi cảm biến, không phải thời tiết. Trả (points, params).
+
+    rings: số vòng quét chết (mất hẳn điểm của vòng đó); sector: góc phương vị (độ) bị che kín ở mặt kính cảm biến (bùn,
+    lá, nhãn dán), không có điểm nào; ghosts: số điểm ma do nhiễu chéo với LiDAR khác, mượn hướng của tia có thật và đặt ở
+    khoảng cách ngẫu nhiên trước bề mặt thật, intensity thấp.
+    ponytail: ba tham số chưa khớp với dữ liệu lỗi thật; dùng làm phép thử chịu lỗi, không phải mô phỏng đã kiểm chứng.
+    """
+    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1e-6)
+    ring = pts[:, 4].astype(int) if pts.shape[1] >= 5 else np.round(np.degrees(np.arcsin(pts[:, 2] / R)) / RING_DEG).astype(int)
+    ids = np.unique(ring)
+    dead = np.sort(rng.choice(ids, min(int(rings), len(ids)), replace=False)) if rings else np.array([], int)
+    keep = ~np.isin(ring, dead)
+    at = float(rng.uniform(-180, 180))
+    if sector > 0:
+        az = np.degrees(np.arctan2(pts[:, 1], pts[:, 0]))
+        keep &= np.abs((az - at + 180) % 360 - 180) > sector / 2
+    out = pts[keep]
+    if ghosts and len(out):
+        src = out[rng.integers(0, len(out), int(ghosts))].copy()
+        r = np.linalg.norm(src[:, :3], axis=1)
+        src[:, :3] *= (rng.uniform(1.5, np.maximum(r, 1.6)) / np.maximum(r, 1e-6))[:, None]
+        src[:, 3] = out[:, 3].min()
+        out = np.vstack([out, src])
+    return out, {"model": "sensor", "dead_rings": dead.tolist(), "sector_deg": float(sector),
+                 "sector_at_deg": round(at, 1) if sector > 0 else None, "ghosts": int(ghosts)}
+
+
+def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=1.0, spray=0.0,
+             rings=0, sector=0.0, ghosts=0):
+    """Áp một điều kiện thời tiết (hoặc lỗi cảm biến, model = "sensor") lên một frame. Trả (points, params).
+    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor"."""
+    if model == "sensor":
+        return sensor_fault(pts, rng, rings, sector, ghosts)
+    if model == "naive":
+        out = pts[rng.random(len(pts)) >= p].copy()
+        out[:, :3] += rng.normal(0, 0.02, (len(out), 3))
+        return out, {"model": "naive", "drop": p}
+    ground = np.abs(Ground(pts, boxes).h) < 0.15
+    if model == "fog":
+        alpha = 3.0 / v * alpha_scale
+        return attenuate(pts, alpha, rng, ground), {"model": "fog", "visibility_m": v, "alpha": round(alpha, 5)}
+    n_spray = 0
+    if spray > 0:
+        pts, n_spray = spray_points(pts, boxes, rng, spray)
+        ground = np.abs(Ground(pts, boxes).h) < 0.15
+    alpha = rain_alpha(rate, rain_model) * alpha_scale
+    out = attenuate(pts, alpha, rng, ground, wet, scatter=0.0, clutter=int(3 * rate))
+    return out, {"model": "rain", "rate_mm_h": rate, "alpha": round(alpha, 5), "rain_model": rain_model,
+                 "wetness": wet, "spray": spray, "spray_points": n_spray}
+
+
+def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
+    (out / "points").mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    frames, n_before, n_after, n_drop = {}, 0, 0, 0
+    manifest = (out / "manifest.jsonl").open("w")
+    for fid, fr in sorted(ds["frames"].items()):
+        pts = read_pts(ds, fr)
+        if tick:
+            tick()
+        new, params = simulate(pts, fr["boxes"], rng=rng, **kw)
+        # failure mode bắt buộc xử lý: "synthetic làm mất đối tượng nhưng vẫn giữ label"
+        boxes, dropped = recount(new, fr["boxes"])
+        tag = params["model"] + str(params.get("visibility_m", params.get("rate_mm_h", params.get("drop", ""))))
+        new_id, rel = f"{fid}__{tag}", f"points/{fid}__{tag}.bin"
+        new.astype(np.float32).tofile(out / rel)
+        frames[new_id] = dict(fr, bin=rel, boxes=boxes, dropped=fr.get("dropped", []) + dropped, source="synthetic",
+                              weather=params, parent=fr.get("parent", fid),
+                              parent_bin=fr.get("parent_bin", str((ds["_root"] / fr["bin"]).resolve())),
+                              parent_dim=fr.get("parent_dim", fr.get("dim", 4)))
+        if fr.get("seg") and not fr.get("parent_seg"):
+            frames[new_id]["parent_seg"] = frames[new_id].pop("seg")
+        n_before, n_after, n_drop = n_before + len(pts), n_after + len(new), n_drop + len(dropped)
+        manifest.write(json.dumps({"scene": new_id, "from": fid, "generator": "n3-08c/weather.py", "version": VERSION,
+                                   "seed": seed, "weather": params, "points": [len(pts), len(new)],
+                                   "labels_dropped_zero_points": len(dropped),
+                                   "labels_sparse": sum(b["n_pts"] < MIN_PTS for b in boxes)}) + "\n")
+    manifest.close()
+    stats = {"scenes": len(frames), "points_kept": round(n_after / max(n_before, 1), 3), "labels_dropped": n_drop}
+    save_ds({"name": ds.get("name", "ds") + "-weather", "stats": stats, "frames": frames,
+             **{k: ds[k] for k in META_KEYS if k in ds}}, out / "dataset.json")
+    return stats
+
+
+SWEEP = ([("naive", {"p": p}) for p in (0.1, 0.3, 0.5)]
+         + [("fog", {"v": v}) for v in (600, 300, 150, 100, 50)]
+         + [("rain", {"rate": r}) for r in (2, 10, 25, 50)]
+         + [("rain", {"rate": 25, "rain_model": "goodin"})])
+
+
+def stress(ds, out: Path, seed: int):
+    """Với từng mức thời tiết: bao nhiêu % nhãn thật còn ≥ MIN_PTS điểm, theo khoảng cách.
+
+    Dùng để (1) quyết định nhãn nào còn đáng giữ khi sinh dữ liệu thời tiết, (2) chọn mức đủ khó mà chưa xoá
+    hết vật, (3) thấy naive khác mô hình phụ thuộc khoảng cách ở đâu.
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    bins = (0, 10, 20, 30, 40, 60)
+    acc = defaultdict(lambda: [0, 0])  # (điều kiện, bin) -> [sống, tổng]
+    kept = defaultdict(list)
+    for fr in ds["frames"].values():
+        pts = read_pts(ds, fr)
+        base = [b for b in fr["boxes"] if in_box(pts, b).sum() >= MIN_PTS]
+        for model, kw in SWEEP:
+            name = model + "_" + "_".join(str(v) for v in kw.values())
+            new, _ = simulate(pts, fr["boxes"], model, rng, **kw)
+            kept[name].append(len(new) / len(pts))
+            for b in base:
+                k = int(np.searchsorted(bins, rng_m(b), "right")) - 1
+                if k < len(bins) - 1:
+                    acc[(name, k)][0] += in_box(new, b).sum() >= MIN_PTS
+                    acc[(name, k)][1] += 1
+    names = list(kept)
+    with (out / "label_survival.csv").open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["condition", "points_kept"] + [f"{bins[i]}-{bins[i + 1]}m" for i in range(len(bins) - 1)] + ["n_labels"])
+        for nm in names:
+            cells = [acc[(nm, i)] for i in range(len(bins) - 1)]
+            w.writerow([nm, round(float(np.mean(kept[nm])), 3)]
+                       + [round(s / t, 2) if t else "" for s, t in cells] + [sum(t for _, t in cells)])
+    return out / "label_survival.csv"
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["apply", "stress"])
+    ap.add_argument("--ds", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--model", choices=["naive", "fog", "rain", "sensor"], default="fog")
+    ap.add_argument("--v", type=float, default=100, help="fog: tầm nhìn (m)")
+    ap.add_argument("--rate", type=float, default=10, help="rain: cường độ (mm/h)")
+    ap.add_argument("--p", type=float, default=0.3, help="naive: tỉ lệ bỏ điểm")
+    ap.add_argument("--rain-model", choices=["lisa", "goodin"], default="lisa")
+    ap.add_argument("--alpha-scale", type=float, default=1.0, help="núm hiệu chỉnh α theo dữ liệu mưa thật")
+    ap.add_argument("--wet", type=float, default=1.0, help="rain: độ ướt mặt đường 0–1 (1 = như ngày mưa của nuScenes)")
+    ap.add_argument("--spray", type=float, default=0.0, help="rain: bụi nước sau xe đang chạy, 0–1 (0 = tắt)")
+    ap.add_argument("--rings", type=int, default=0, help="sensor: số vòng quét chết")
+    ap.add_argument("--sector", type=float, default=0.0, help="sensor: góc phương vị bị che kín (độ)")
+    ap.add_argument("--ghosts", type=int, default=0, help="sensor: số điểm ma do nhiễu chéo")
+    ap.add_argument("--seed", type=int, default=42)
+    a = ap.parse_args()
+    ds = load_ds(a.ds)
+    if a.cmd == "stress":
+        path = stress(ds, a.out, a.seed)
+        print(path.read_text())
+    else:
+        print(json.dumps(apply(ds, a.out, a.seed, model=a.model, v=a.v, rate=a.rate, p=a.p,
+                               alpha_scale=a.alpha_scale, rain_model=a.rain_model, wet=a.wet, spray=a.spray,
+                               rings=a.rings, sector=a.sector, ghosts=a.ghosts), ensure_ascii=False))

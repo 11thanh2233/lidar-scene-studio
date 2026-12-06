@@ -1,0 +1,31 @@
+﻿reviewer,scene,verdict,reasons,seconds,note
+claude-opus-5.5,5b03af7a953245b5a3b23191ed4da62a__p1,hop_le,,0,
+claude-opus-5.5,8057958576034e51bac9bdc5740128d5__p1,khong_hop_le,chong,0,vật 3: hộp xe giao hộp nhãn thật
+claude-opus-5.5,3e8750f331d7499e9b5123e9eb70f2e2__p1,khong_hop_le,khong_diem,0,vật 3: barrier 10 m chỉ còn vài điểm mặt đất trong hộp
+claude-opus-5.5,e8b1863300964b2481fee312496d06d8__p1,khong_hop_le,khong_diem,0,vật 3: hộp người không có điểm
+claude-opus-5.5,269ccf1fe399403c914e1f649d2a8ca2__p1,khong_hop_le,lo_lung,0,"vật 3: người cao hơn mặt đất ~0,7 m"
+claude-opus-5.5,5fda58ee3ae44ab9b4bbac7a2de66c27__p1,khong_hop_le,khong_diem,0,vật 1: hộp người không có điểm; vật 3 xe 38 m rất ít điểm
+claude-opus-5.5,31812a5e8d514b5f8d2fbc50fc007475__p1,hop_le,,0,"vật 1, 2: xe 20-28 m rất ít điểm dù không thấy vật che"
+claude-opus-5.5,6f114ec641f8426399b69e844c0dfd62__p1,khong_hop_le,lo_lung,0,"vật 3: cọc tiêu cao hơn mặt đất ~0,65 m"
+claude-opus-5.5,21342b260f964064855aa8ad1e741a22__p1,hop_le,,0,"vật 3 sát nhãn thật bên trái, không thấy chồng rõ"
+claude-opus-5.5,25a4a6aa9096458285cba35c950f2717__p1,hop_le,,0,"vật 2 hở đáy ~0,25 m, trong dung sai"
+claude-opus-5.5,f2d48fe35d5646659dc339e1d36886f9__p1,khong_hop_le,khong_diem,0,vật 1: hộp xe 9 m không có điểm
+claude-opus-5.5,c5f58c19249d4137ae063b0e9ecd8b8e__p1,hop_le,,0,vật 2 xe 24 m ít điểm
+claude-opus-5.5,36aa1c0eeb50457b97911c3bd742a730__p1,hop_le,,0,
+claude-opus-5.5,a98fba72bde9433fb882032d18aedb2e__p1,khong_hop_le,lo_lung,0,"vật 1: barrier cao hơn mặt đất ~0,8 m; vật 2 hở ~0,35 m"
+claude-opus-5.5,17a9388ec4b04e028b4d07af2cc3a45c__p1,khong_hop_le,chong,0,vật 3: người nằm trong hộp nhãn thật
+claude-opus-5.5,385d542a35384181bc1e69cfd2df0664__p1,khong_hop_le,lo_lung,0,vật 2: xe 35 m cao hơn mặt đất ~1 m
+claude-opus-5.5,8687ba92abd3406aa797115b874ebeba__p1,hop_le,,0,
+claude-opus-5.5,73eb876167f4419a9a6ec1a601abdcaf__p1,khong_hop_le,chong lo_lung,0,"vật 2: barrier nằm trong hộp xe thật, đáy dưới mặt đất"
+claude-opus-5.5,eef55c3b48f34d949959b45130ee293a__p1,khong_hop_le,khong_diem,0,vật 2: hộp người 27 m không có điểm
+claude-opus-5.5,e9a1c915c0d641d0b0a3019112a1ee90__p1,hop_le,,0,
+claude-opus-5.5,9768a199e4884a0db50d015703efe969__p1,khong_hop_le,xuyen lo_lung,0,"vật 2: barrier lẫn trong khối tường/cây, hở đáy ~0,5 m"
+claude-opus-5.5,f1e3d9d08f044c439ce86a2d6fcca57b__p1,khong_hop_le,lo_lung,0,"vật 1: xe chìm ~0,3 m, điểm xuống dưới mặt đường"
+claude-opus-5.5,7220a2aaebf347cda4efedc88dcae96e__p1,khong_hop_le,khong_diem,0,vật 1: hộp barrier 11 m không có điểm
+claude-opus-5.5,acf9fcbeb1e346b98640f694f15460e8__p1,hop_le,,0,
+claude-opus-5.5,dde297c8e12f44c4bc2f2c80e49d2b5a__p1,khong_hop_le,xuyen,0,vật 2: cọc tiêu trùng một cột/cây
+claude-opus-5.5,b4c279e61abf49bd871ff2ec4b13e115__p1,hop_le,,0,
+claude-opus-5.5,c1eed31234b94e9f8e22fbf3428b0ac2__p1,hop_le,,0,
+claude-opus-5.5,b73152cab88f49d9ba195da81fde1809__p1,khong_hop_le,lo_lung,0,"vật 2: hộp người chìm ~0,35 m dưới mặt đất (điểm thì không); không chắc lắm"
+claude-opus-5.5,d1136fce62f14400a069613e274f46f7__p1,hop_le,,0,
+claude-opus-5.5,fa51f1910942494cbe396640010fea64__p1,hop_le,,0,

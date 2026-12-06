@@ -1,0 +1,32 @@
+{
+ "name": "Ô tô quay đầu phía trước",
+ "prompt": "Tạo cảnh ô tô phía trước quay đầu ngay trước xe mình",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 6
+ },
+ "objects": [
+  {
+   "label": "car",
+   "count": 1,
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     12,
+     30
+    ]
+   },
+   "heading": "along",
+   "motion": {
+    "type": "turn",
+    "speed": 3.0,
+    "angle": 3.14
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

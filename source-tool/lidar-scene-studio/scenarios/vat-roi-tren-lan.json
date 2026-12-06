@@ -1,0 +1,48 @@
+{
+ "name": "Vật rơi trên làn",
+ "prompt": "Tạo cảnh lốp xe và thùng hàng rơi trên làn của xe mình",
+ "frames": {
+  "where": {},
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "tire",
+   "count": 1,
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     6,
+     16
+    ]
+   },
+   "heading": "random"
+  },
+  {
+   "label": "cargo_box",
+   "count": [
+    1,
+    3
+   ],
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     6,
+     18
+    ]
+   },
+   "heading": "random",
+   "group": {
+    "spacing": [
+     0.8,
+     2.5
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

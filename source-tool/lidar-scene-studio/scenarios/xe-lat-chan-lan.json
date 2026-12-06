@@ -1,0 +1,29 @@
+{
+ "name": "Xe tải lật chắn làn",
+ "prompt": "Tạo cảnh xe tải lật chắn ngang làn của xe mình, trời sương mù",
+ "frames": {
+  "where": {},
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "truck",
+   "count": 1,
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     12,
+     35
+    ]
+   },
+   "heading": "across",
+   "pose": "side"
+  }
+ ],
+ "weather": {
+  "model": "fog",
+  "v": 60
+ },
+ "seed": 42
+}
