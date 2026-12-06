@@ -1,8 +1,9 @@
-name: Deploy web lên Cloudflare Workers
+name: Deploy LiDAR Scene Studio (web) lên Cloudflare Workers
 
 on:
   push:
     branches: [main]
+    paths: ["source-tool/lidar-scene-studio/**", ".github/workflows/deploy-lidar-scene-studio.yml"]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +16,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source-tool/lidar-scene-studio
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

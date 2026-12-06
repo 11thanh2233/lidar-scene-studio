@@ -16,7 +16,7 @@ Ba phép đo:
   3. B0 và P1 sinh ở từng chế độ: tỉ lệ scene hợp lệ theo checker, đặt cạnh tỉ lệ theo đáp án độc lập;
      cộng bẫy mới "dời xe lên mặt phẳng không phải đường" (vỉa hè, bãi, cỏ theo lidarseg)
 
-  python3 -I verify.py --root ../nuscenes-mini --map-root ../nuscenes-maps --out out_verify
+  python3 -I verify.py --root ../../../nuscenes-mini --map-root ../../../nuscenes-maps --out out_verify
   python3 -I verify.py --root C:/data/nuscenes --map-root C:/data/nuscenes/maps --out out_verify --every 1
 --root cần có lidarseg (giải nén cùng thư mục hoặc chỉ bằng --seg-root). Mặc định lấy 1/4 số frame (~100).
 """

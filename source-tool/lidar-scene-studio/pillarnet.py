@@ -494,7 +494,7 @@ if __name__ == "__main__":
     r.add_argument("runs", type=Path)
     q = sub.add_parser("pretrained")
     q.add_argument("--pack", type=Path, required=True)
-    q.add_argument("--ckpt", type=Path, required=True, help="vd ../mmdet3d-ckpt/pp_fpn_nus.pth")
+    q.add_argument("--ckpt", type=Path, required=True, help="vd ../../../mmdet3d-ckpt/pp_fpn_nus.pth")
     q.add_argument("--sets", nargs="+", default=["test_real", "test_syn", "child_real"])
     q.add_argument("--device")
     q.add_argument("--save-dets", type=Path, help="thư mục ghi phát hiện thô từng frame")

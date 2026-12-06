@@ -13,8 +13,8 @@ SEED=42
 
 $PY test_selfcheck.py
 if [ "$DS" = data/vf.json ] && [ ! -f data/vf.json ]; then
-  $PY adapters.py vf --data ../day13/Data-VF \
-    --labels ../day14-qc/B/final.json ../day13/prelabel/final.json ../day14-qc/final.json --out data/vf.json
+  $PY adapters.py vf --data ../../../day13/Data-VF \
+    --labels ../../../day14-qc/B/final.json ../../../day13/prelabel/final.json ../../../day14-qc/final.json --out data/vf.json
 fi
 
 # 1. Chèn vật: baseline B0 và pilot P1 trên cùng scene đích, cùng vật nguồn, cùng seed

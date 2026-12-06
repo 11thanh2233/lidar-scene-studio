@@ -1,6 +1,6 @@
 """adapters.py — đưa dữ liệu gốc về dataset.json dùng chung.
 
-  python adapters.py vf   --data ../day13/Data-VF --labels a.json b.json --out data/vf.json
+  python adapters.py vf   --data ../../../day13/Data-VF --labels a.json b.json --out data/vf.json
   python adapters.py nusc --root /path/nuscenes --version v1.0-mini --out data/nusc.json
 """
 from __future__ import annotations

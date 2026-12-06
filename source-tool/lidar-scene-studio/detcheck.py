@@ -10,7 +10,7 @@ Kém hẳn = tool làm hỏng vật (điểm, hộp, hoặc bối cảnh). Bẫy
 nhạy tới đâu với lỗi cố ý.
 
   python3 -I detcheck.py gen   --ds data/nusc.json --out out_det        # sinh P1, B0, bẫy; 5 seed; ~2 phút
-  ../.venv-mmdet3d/bin/python detcheck.py det --out out_det --ckpt ../mmdet3d-ckpt/pp_fpn_nus.pth   # cần mmdet3d
+  ../../../.venv-mmdet3d/bin/python detcheck.py det --out out_det --ckpt ../../../mmdet3d-ckpt/pp_fpn_nus.pth   # cần mmdet3d
   python3 -I detcheck.py score --out out_det                             # out_det/report.md
 gen --min-vis 1 tắt bộ lọc mức lộ của kho vật (insert.MIN_VIS): nhánh "trước khi lọc", bảng tách theo mức lộ của vật nguồn.
 

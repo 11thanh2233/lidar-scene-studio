@@ -14,14 +14,16 @@ Hai bản không gọi nhau và không cần nhau để chạy: bản local nh�
 
 Không nằm trong repo: dữ liệu (`data/`), kết quả chạy (`runs/`, `out*/`) và dữ liệu thử của bản web (`web/dev-samples/`).
 
+Tool nằm ở `A-001/source-tool/lidar-scene-studio/`. Các lệnh dưới đây giả định dữ liệu (`nuscenes-*`, `day13`, `day14-qc`, `.venv-mmdet3d`, `mmdet3d-ckpt`) nằm cạnh thư mục `A-001`, nên đường dẫn bắt đầu bằng `../../../`. Để chỗ khác thì sửa đường dẫn trong lệnh.
+
 Chạy lại toàn bộ (cần `numpy`, `scipy`, `matplotlib`), seed 42:
 
 ```sh
 sh run_all.sh                                                # 24 frame VinFast đã gán nhãn ở Day 13–14 -> out/
-python3 -I adapters.py nusc --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --out data/nusc.json
+python3 -I adapters.py nusc --root ../../../nuscenes-mini --seg-root ../../../nuscenes-lidarseg-mini --map-root ../../../nuscenes-maps --out data/nusc.json
 OUT=out_nusc PY="python3 -I" sh run_all.sh data/nusc.json    # 404 keyframe nuScenes v1.0-mini -> out_nusc/, khoảng 10 phút
 # hiệu chỉnh mưa trên gói trainval06 (56 scene mưa thật + 29 scene khô ở Boston)
-python3 -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
+python3 -I adapters.py nusc --root ../../../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../../../nuscenes-trainval06 --out data/nusc_tv06.json
 python3 -I calib_rain.py --ds data/nusc_tv06.json --out out_rain
 ```
 
@@ -93,7 +95,7 @@ Các tính năng cho ca hiếm, đều nằm ở màn **Thử nhanh**, chế đ�
 Thêm lớp hiếm có sẵn trong nuScenes (trẻ em, mảnh vỡ, xe đẩy, động vật, xe ưu tiên) bằng một bộ dữ liệu riêng, để `nusc.json` giữ 10 lớp và số liệu ở mục 3 không đổi:
 
 ```sh
-python3 -I adapters.py nusc --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --extra --out data/nusc_plus.json
+python3 -I adapters.py nusc --root ../../../nuscenes-mini --seg-root ../../../nuscenes-lidarseg-mini --map-root ../../../nuscenes-maps --extra --out data/nusc_plus.json
 ```
 
 Trên nuScenes mini, `nusc_plus.json` thêm 45 `pedestrian_child`, 13 `debris`, 75 `pushable`; không có động vật nào.
@@ -186,7 +188,7 @@ Giới hạn:
 Cần `uv` (nó tự cài thư viện `mcp` vào môi trường riêng của file, không đụng python của dự án):
 
 ```sh
-claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py
+claude mcp add lidar-scene-studio -- uv run /đường/dẫn/A-001/source-tool/lidar-scene-studio/mcp_server.py
 ```
 
 Codex, thêm vào `~/.codex/config.toml`:
@@ -194,7 +196,7 @@ Codex, thêm vào `~/.codex/config.toml`:
 ```toml
 [mcp_servers.lidar-scene-studio]
 command = "uv"
-args = ["run", "/đường/dẫn/n3-08c/mcp_server.py"]
+args = ["run", "/đường/dẫn/A-001/source-tool/lidar-scene-studio/mcp_server.py"]
 ```
 
 Studio (`app.py`) chưa chạy thì MCP tự bật nó lên thành tiến trình riêng, nên lô vẫn chạy tiếp khi đóng phiên AI và hiện trong màn Kết quả. Python để chạy `app.py` phải có numpy và scipy; MCP tự tìm, hoặc đặt `STUDIO_PYTHON=/đường/dẫn/python3`. Nhật ký của lần tự bật ở `runs/app.log`.
@@ -393,14 +395,14 @@ Checker chấm vị trí bằng luật do tool đặt ra. Ở đây người ch�
 
 ```sh
 # một lần: môi trường riêng cho detector (1,4 GB), không đụng Python của toolkit
-uv venv --python 3.10 ../.venv-mmdet3d
-uv pip install --python ../.venv-mmdet3d/bin/python torch==2.1.2 torchvision==0.16.2 numpy==1.26.4 setuptools==69.5.1 wheel
-uv pip install --python ../.venv-mmdet3d/bin/python --no-build-isolation mmcv==2.1.0 numpy==1.26.4   # biên dịch từ nguồn, vài phút
-uv pip install --python ../.venv-mmdet3d/bin/python mmengine mmdet==3.2.0 mmdet3d==1.4.0 numpy==1.26.4
-mkdir -p ../mmdet3d-ckpt && curl -o ../mmdet3d-ckpt/pp_fpn_nus.pth https://download.openmmlab.com/mmdetection3d/v1.0.0_models/pointpillars/hv_pointpillars_fpn_sbn-all_4x8_2x_nus-3d/hv_pointpillars_fpn_sbn-all_4x8_2x_nus-3d_20210826_104936-fca299c1.pth   # 24,7 MB, sha256 bắt đầu bằng fca299c1
+uv venv --python 3.10 ../../../.venv-mmdet3d
+uv pip install --python ../../../.venv-mmdet3d/bin/python torch==2.1.2 torchvision==0.16.2 numpy==1.26.4 setuptools==69.5.1 wheel
+uv pip install --python ../../../.venv-mmdet3d/bin/python --no-build-isolation mmcv==2.1.0 numpy==1.26.4   # biên dịch từ nguồn, vài phút
+uv pip install --python ../../../.venv-mmdet3d/bin/python mmengine mmdet==3.2.0 mmdet3d==1.4.0 numpy==1.26.4
+mkdir -p ../../../mmdet3d-ckpt && curl -o ../../../mmdet3d-ckpt/pp_fpn_nus.pth https://download.openmmlab.com/mmdetection3d/v1.0.0_models/pointpillars/hv_pointpillars_fpn_sbn-all_4x8_2x_nus-3d/hv_pointpillars_fpn_sbn-all_4x8_2x_nus-3d_20210826_104936-fca299c1.pth   # 24,7 MB, sha256 bắt đầu bằng fca299c1
 
 python3 -I detcheck.py gen --ds data/nusc.json --out out_det                                       # P1, B0, bẫy; 5 seed; 1 phút
-../.venv-mmdet3d/bin/python detcheck.py det --out out_det --ckpt ../mmdet3d-ckpt/pp_fpn_nus.pth   # 1.296 frame, CPU, 5 phút
+../../../.venv-mmdet3d/bin/python detcheck.py det --out out_det --ckpt ../../../mmdet3d-ckpt/pp_fpn_nus.pth   # 1.296 frame, CPU, 5 phút
 python3 -I detcheck.py score --out out_det                                                         # out_det/report.md
 # nhánh "trước khi lọc kho vật": thêm --min-vis 1 --out out_det_nofilter vào gen, rồi det và score trên thư mục đó
 ```
@@ -450,7 +452,7 @@ Vì vậy một scene thật gần như không bao giờ "hợp lệ" theo đún
 Ở trên, bộ sinh và checker cùng tra một bản đồ. Bản web và bộ VF không có bản đồ, nên "vùng lái được" và "độ cao mặt đất" là ước lượng từ chính point cloud, và checker chấm bằng chính ước lượng đó. `verify.py` chạy tool đúng như vậy trên nuScenes, rồi chấm bằng thứ tool không dùng: đa giác `drivable_area` cho 9 điểm đáy hộp (mép ±0,5 m bỏ qua) và độ cao điểm lidarseg `flat.*`. Hai chế độ: **geom** (không bản đồ, không lidarseg: đúng như bản web và VF) và **seg** (không bản đồ, có lidarseg).
 
 ```sh
-python3 -I verify.py --root ../nuscenes-mini --seg-root ../nuscenes-lidarseg-mini --map-root ../nuscenes-maps --out out_verify   # 1/4 số frame, khoảng 5 phút
+python3 -I verify.py --root ../../../nuscenes-mini --seg-root ../../../nuscenes-lidarseg-mini --map-root ../../../nuscenes-maps --out out_verify   # 1/4 số frame, khoảng 5 phút
 ```
 
 Số dưới đây: cả 404 frame bản mini, 3 seed (42, 7, 123), mỗi seed khoảng 23 phút với `--every 1`. Mỗi ô là tổng 3 seed.
@@ -633,7 +635,7 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 Gói dữ liệu dùng cho detector pretrained được sinh trên Mac. Gói này lệch nhẹ so với gói trên PC: 2.403 trẻ em chèn so với 2.367, cùng 1.709 trâu và cùng 13.379 ô tô ở `test_real`. Kết quả: `results/rare/P_pretrained.json`; khoá `*_unseen` là phần tính riêng trên các scene thuộc split val.
 
 ```
-../.venv-mmdet3d/bin/python pillarnet.py pretrained --pack pack --ckpt ../mmdet3d-ckpt/pp_fpn_nus.pth --out results/rare/P_pretrained.json
+../../../.venv-mmdet3d/bin/python pillarnet.py pretrained --pack pack --ckpt ../../../mmdet3d-ckpt/pp_fpn_nus.pth --out results/rare/P_pretrained.json
 ```
 
 Chạy lại (Windows, có GPU; `run_rare.cmd` bỏ qua lượt đã có `res.json`):
@@ -687,7 +689,7 @@ Xe hai bánh chỉ có 10 vật ở tập khô và tập mô phỏng: AP lớp n
 **Chạy** (Windows, có GPU). Chỉ cần `v1.0-trainval_meta.tgz` (bung `v1.0-trainval/`, 2,5 GB) và `v1.0-trainval06_keyframes.tgz` (bung riêng `samples/LIDAR_TOP`, 2,3 GB); ảnh camera không dùng. Mọi seed cố định, nhưng chưa kiểm tra gói sinh trên máy khác có khớp từng điểm không (gói trẻ em/trâu bò từng lệch nhẹ giữa Mac và PC):
 
 ```
-python -X utf8 -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
+python -X utf8 -I adapters.py nusc --root ../../../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../../../nuscenes-trainval06 --out data/nusc_tv06.json
 python -X utf8 -I trainexp.py weather --tv data/nusc_tv06.json --out pack_wx
 python -X utf8 -I pillarnet.py check --pack pack_wx
 run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"

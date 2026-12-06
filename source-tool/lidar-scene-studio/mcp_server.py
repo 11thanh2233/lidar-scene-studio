@@ -8,11 +8,11 @@ Tiến trình mỏng: mỗi tool là một lời gọi HTTP tới app.py trên 1
 tiến trình riêng, nên lô vẫn chạy tiếp khi phiên AI đóng và hiện ngay trong màn Kết quả của Studio.
 Point cloud không rời máy: AI chỉ nhận số liệu tóm tắt (và ảnh nhìn từ trên xuống nếu tự xin).
 
-  claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py
+  claude mcp add lidar-scene-studio -- uv run /đường/dẫn/A-001/source-tool/lidar-scene-studio/mcp_server.py
   # Codex, ~/.codex/config.toml:
   #   [mcp_servers.lidar-scene-studio]
   #   command = "uv"
-  #   args = ["run", "/đường/dẫn/n3-08c/mcp_server.py"]
+  #   args = ["run", "/đường/dẫn/A-001/source-tool/lidar-scene-studio/mcp_server.py"]
 
 Biến môi trường: STUDIO_PYTHON (python có numpy/scipy để chạy app.py, mặc định python3), STUDIO_PORT (mặc định 8932).
 

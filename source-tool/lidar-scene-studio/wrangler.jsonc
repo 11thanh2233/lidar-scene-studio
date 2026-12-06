@@ -1,5 +1,5 @@
 // Bản web "LiDAR Scene Studio" trên Cloudflare Workers: chỉ có file tĩnh trong web/, không có code chạy trên máy chủ.
-// Deploy: npx wrangler@4 deploy  (GitHub Actions chạy lệnh này mỗi lần push lên main, xem .github/workflows/deploy.yml)
+// Deploy: npx wrangler@4 deploy  (GitHub Actions chạy lệnh này mỗi lần push lên main, xem .github/workflows/deploy-lidar-scene-studio.yml ở gốc repo A-001)
 {
   "name": "lidar-scene-studio",
   "compatibility_date": "2026-12-03",
