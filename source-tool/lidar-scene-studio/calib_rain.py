@@ -33,7 +33,7 @@ from weather import simulate
 BINS = np.arange(0, 75, 5)
 SIMS = ([("naive", {"p": p}) for p in (0.1, 0.3)]
         + [("rain", {"rate": 10, "wet": 0.0})]                      # chỉ suy giảm trong không khí, đường khô
-        + [("rain", {"rate": r}) for r in (2, 10, 25, 50)]          # thêm mặt đường ướt (wet = 1)
+        + [("rain", {"rate": r, "wet": 1.0}) for r in (2, 10, 25, 50)]  # thêm mặt đường ướt (wet = 1)
         + [("rain", {"rate": 25, "alpha_scale": a}) for a in (3, 6)]
         + [("rain", {"rate": 10, "rain_model": "goodin", "wet": 0.0})])
 

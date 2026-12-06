@@ -823,6 +823,8 @@ $("dlg").addEventListener("close", async () => {
   try { await api(`runs/${pending.id}/delete`, {}); $("r-msg").textContent = `Đã xoá lô "${pending.name}".`; } catch (e) { $("r-msg").textContent = "Không xoá được: " + e.message; }
   pending = null; await loadRuns(); route();
 });
+// kéo cường độ mưa thì độ ướt mặt đường đi theo (giống weather.road_wetness, WET_RSAT = 4 mm/h); vẫn chỉnh tay được sau đó
+for (const pre of ["r-", "p-"]) $(pre + "rate").addEventListener("input", () => { const rate = Number($(pre + "rate").value); $(pre + "wet").value = Math.round(10 * (1 - Math.exp(-rate / 4))) / 10; });
 $("f-run").addEventListener("input", () => weatherFields("r-"));
 $("f-run").addEventListener("submit", async (e) => {
   e.preventDefault();

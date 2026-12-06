@@ -52,6 +52,22 @@ def rain_alpha(rate: float, model: str = "lisa") -> float:
 WET_LMAX, WET_R0, WET_S = 0.60, 6.0, 8.0  # tỉ lệ mất tối đa, khoảng cách bắt đầu mất (m), độ dài đặc trưng (m)
 WET_DIM = 0.87                             # mức giảm intensity của mặt đường còn lại
 
+# Độ ướt theo cường độ mưa (khi không truyền wet): màng nước phủ kín độ nhám mặt đường rất nhanh (Gallaway 1979: độ dày
+# màng nước ∝ I^0,59, vượt độ nhám ~1 mm ngay ở mưa vừa), nên từ khoảng 10 mm/h đường đã ướt hẳn như ngày mưa nuScenes
+# (wet = 1); mưa to hơn không làm đường "ướt hơn", cái tăng thêm là giọt mưa gần cảm biến và suy giảm α.
+# ponytail: dạng bão hoà 1 - exp(-rate/WET_RSAT); WET_RSAT chọn theo lý thuyết, chưa khớp dữ liệu (nuScenes không ghi mm/h).
+WET_RSAT = 4.0  # mm/h: 2 mm/h -> 0,39; 5 -> 0,71; 10 -> 0,92; 25 -> 1,00
+
+
+def road_wetness(rate: float) -> float:
+    return 1 - math.exp(-max(rate, 0) / WET_RSAT)
+
+
+# Giọt mưa gần cảm biến: hiệu chỉnh theo mưa thật nuScenes trainval blob 06 (600 frame mưa / 200 khô của tập train, kiểm tra
+# trên val; 200 cấu hình, chấm bằng tổng 6 khoảng cách phân bố điểm). Tốt nhất: 120 điểm ở 25 mm/h trong 1,5–4 m
+# (cũ 3·mm/h trong 1,5–8 m). Tổng khoảng cách train/val: cũ 0,93/1,27, mới 0,90/1,25. Chi tiết: calib_rain_blob06.md.
+CLUTTER_PER_MMH, CLUTTER_RMAX = 4.8, 4.0
+
 
 def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
     R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1.0)
@@ -95,10 +111,10 @@ def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.15, clutter=0):
     pts[near, :3] *= (r_new / R[near])[:, None]
     pts[near, 3] = pts[:, 3].min()
     out = pts[~lost | near]
-    if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–8 m
+    if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–CLUTTER_RMAX m
         src = pts[rng.integers(0, len(pts), clutter)].copy()
         r = np.linalg.norm(src[:, :3], axis=1)
-        src[:, :3] *= (rng.uniform(1.5, 8, clutter) / np.maximum(r, 1e-6))[:, None]
+        src[:, :3] *= (rng.uniform(1.5, CLUTTER_RMAX, clutter) / np.maximum(r, 1e-6))[:, None]
         src[:, 3] = pts[:, 3].min()
         out = np.vstack([out, src])
     return out
@@ -173,10 +189,13 @@ def sensor_fault(pts, rng, rings=0, sector=0.0, ghosts=0):
                  "sector_at_deg": round(at, 1) if sector > 0 else None, "ghosts": int(ghosts)}
 
 
-def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=1.0, spray=0.0,
+def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=None, spray=0.0,
              rings=0, sector=0.0, ghosts=0):
     """Áp một điều kiện thời tiết (hoặc lỗi cảm biến, model = "sensor") lên một frame. Trả (points, params).
-    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor"."""
+    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor".
+
+    wet = None: độ ướt mặt đường tự suy ra từ cường độ mưa (road_wetness); truyền số 0–1 để đặt tay.
+    """
     if model == "sensor":
         return sensor_fault(pts, rng, rings, sector, ghosts)
     if model == "naive":
@@ -191,10 +210,12 @@ def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0,
     if spray > 0:
         pts, n_spray = spray_points(pts, boxes, rng, spray)
         ground = np.abs(Ground(pts, boxes).h) < 0.15
+    if wet is None:
+        wet = road_wetness(rate)
     alpha = rain_alpha(rate, rain_model) * alpha_scale
-    out = attenuate(pts, alpha, rng, ground, wet, scatter=0.0, clutter=int(3 * rate))
+    out = attenuate(pts, alpha, rng, ground, wet, scatter=0.0, clutter=int(round(CLUTTER_PER_MMH * rate)))
     return out, {"model": "rain", "rate_mm_h": rate, "alpha": round(alpha, 5), "rain_model": rain_model,
-                 "wetness": wet, "spray": spray, "spray_points": n_spray}
+                 "wetness": round(wet, 3), "spray": spray, "spray_points": n_spray}
 
 
 def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
@@ -281,7 +302,8 @@ if __name__ == "__main__":
     ap.add_argument("--p", type=float, default=0.3, help="naive: tỉ lệ bỏ điểm")
     ap.add_argument("--rain-model", choices=["lisa", "goodin"], default="lisa")
     ap.add_argument("--alpha-scale", type=float, default=1.0, help="núm hiệu chỉnh α theo dữ liệu mưa thật")
-    ap.add_argument("--wet", type=float, default=1.0, help="rain: độ ướt mặt đường 0–1 (1 = như ngày mưa của nuScenes)")
+    ap.add_argument("--wet", type=float, default=None,
+                    help="rain: độ ướt mặt đường 0–1 (1 = như ngày mưa của nuScenes); bỏ trống = tự suy từ --rate")
     ap.add_argument("--spray", type=float, default=0.0, help="rain: bụi nước sau xe đang chạy, 0–1 (0 = tắt)")
     ap.add_argument("--rings", type=int, default=0, help="sensor: số vòng quét chết")
     ap.add_argument("--sector", type=float, default=0.0, help="sensor: góc phương vị bị che kín (độ)")
