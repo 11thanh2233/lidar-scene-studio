@@ -682,7 +682,7 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
 
 Xe hai bánh chỉ có 10 vật ở tập khô và tập mô phỏng: AP lớp này ở các tập đó không có ý nghĩa. Lớp trẻ em và trâu bò không có trong gói này.
 
-**Chạy** (Windows, có GPU). Chỉ cần `v1.0-trainval_meta.tgz` (bung `v1.0-trainval/`, 2,5 GB) và `v1.0-trainval06_keyframes.tgz` (bung riêng `samples/LIDAR_TOP`, 2,3 GB); ảnh camera không dùng. Gói sinh ra giống nhau ở mọi máy vì mọi seed đều cố định:
+**Chạy** (Windows, có GPU). Chỉ cần `v1.0-trainval_meta.tgz` (bung `v1.0-trainval/`, 2,5 GB) và `v1.0-trainval06_keyframes.tgz` (bung riêng `samples/LIDAR_TOP`, 2,3 GB); ảnh camera không dùng. Mọi seed cố định, nhưng chưa kiểm tra gói sinh trên máy khác có khớp từng điểm không (gói trẻ em/trâu bò từng lệch nhẹ giữa Mac và PC):
 
 ```
 python -X utf8 -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
