@@ -669,21 +669,23 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
 - Mưa của gói 06 phần lớn là mưa nhẹ, nhiều scene ghi "after rain". Khoảng cách A với W có thể nhỏ hoặc bằng 0.
 - 22 scene khô để train, ít hơn 40 scene của thí nghiệm trẻ em/trâu bò, nên AP tuyệt đối thấp hơn. Chỉ so A với W.
 
-**Chạy thử trên bản mini** (scene-1094 "after rain" đóng vai mưa thật; chỉ để kiểm tra đường ống, không dùng làm kết quả):
+**Gói đã sinh** (`pack_wx`, gói trainval06: 3.444 keyframe, 85 scene, 56 mưa / 29 khô; 929 MB; `pillarnet.py check` đạt). Số vật là số được chấm (≥ 5 điểm, trong 40 m):
 
-| Tập | Frame | Ghi chú |
-|---|---|---|
-| train_real | 283 | 7 scene khô |
-| train_ins | 283 | 150 frame mưa, 133 frame sương; 625 nhãn bị bỏ vì còn 0 điểm |
-| test_real | 81 | 2 scene khô |
-| test_rain_real | 40 | scene-1094 |
-| test_rain_syn | 81 | 24 nhãn bị bỏ |
-| test_fog_syn | 81 | 617 nhãn bị bỏ (sương 50 m làm mất phần lớn vật ở xa) |
+| Tập | Frame | ô tô | xe tải | người đi bộ | xe hai bánh | Ghi chú |
+|---|---|---|---|---|---|---|
+| train_real | 892 | 6.674 | 3.118 | 2.353 | 215 | 22 scene khô |
+| train_ins | 892 | | | | | 468 frame mưa, 424 frame sương; 1.951 nhãn bị bỏ vì còn 0 điểm |
+| test_real | 283 | 2.043 | 846 | 533 | 10 | 7 scene khô |
+| test_rain_real | 2.269 | 14.758 | 7.364 | 1.511 | 229 | 56 scene mưa thật |
+| test_rain_syn | 283 | 2.009 | 846 | 526 | 10 | 107 nhãn bị bỏ |
+| test_fog_syn | 283 | 1.766 | 734 | 519 | 10 | 2.138 nhãn bị bỏ: sương 50 m xoá phần lớn vật ở xa |
 
-**Chạy** (Windows, có GPU; cần gói trainval06):
+Xe hai bánh chỉ có 10 vật ở tập khô và tập mô phỏng: AP lớp này ở các tập đó không có ý nghĩa. Lớp trẻ em và trâu bò không có trong gói này.
+
+**Chạy** (Windows, có GPU). Chỉ cần `v1.0-trainval_meta.tgz` (bung `v1.0-trainval/`, 2,5 GB) và `v1.0-trainval06_keyframes.tgz` (bung riêng `samples/LIDAR_TOP`, 2,3 GB); ảnh camera không dùng. Gói sinh ra giống nhau ở mọi máy vì mọi seed đều cố định:
 
 ```
-python -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
+python -X utf8 -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
 python -X utf8 -I trainexp.py weather --tv data/nusc_tv06.json --out pack_wx
 python -X utf8 -I pillarnet.py check --pack pack_wx
 run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"
