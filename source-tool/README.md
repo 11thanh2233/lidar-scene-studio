@@ -33,7 +33,7 @@ Thêm tool thì thêm một dòng vào bảng:
 
 | Tool | Giải quyết | Người viết | Trạng thái |
 |---|---|---|---|
-| *(chưa có)* |  |  |  |
+| [lidar-scene-studio](lidar-scene-studio/) | Chèn vật thể và mô phỏng mưa/sương vào point cloud LiDAR, kiểm tra scene hợp lệ, xuất task CVAT 3D (đề N3-08C) | TRẦN QUANG NAM, VÕ DUY THÀNH | Đang dùng |
 
 ## Mẫu README cho từng tool
 
