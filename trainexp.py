@@ -12,6 +12,16 @@ Tập thử (không frame nào của tập thử đi vào train, không vật ng
 
   python3 -I trainexp.py gen --tv data/nusc_tv06_extra.json --mini data/nusc_plus.json --out pack
   (sau đó: pillarnet.py train / eval trên máy có GPU)
+
+Thí nghiệm thời tiết (lệnh weather): mưa/sương mô phỏng có giúp model nhận diện trong mưa THẬT không.
+Gói 06 cùng một ngày, một thành phố (Boston); scene có chữ "rain" trong mô tả là mưa thật, còn lại là khô.
+  A  chỉ scene khô thật
+  W  mỗi frame có 50% khả năng được thay bằng chính frame đó phủ mưa hoặc sương mô phỏng (weather.py, mức ngẫu nhiên)
+Tập thử: test_real (scene khô giữ lại, model W không được tụt), test_rain_real (MỌI scene mưa thật, không frame nào
+vào train), test_rain_syn / test_fog_syn (test_real phủ mưa 25 mm/h / sương tầm nhìn 50 m). nuScenes không có sương
+thật nên kết luận về sương chỉ dựa trên sương mô phỏng.
+  python3 -I trainexp.py weather --tv data/nusc_tv06.json --out pack_wx
+  python pillarnet.py train --pack pack_wx --arm W --seed 1 --out runs_wx/W_s1   (và --arm A)
 """
 from __future__ import annotations
 
@@ -30,7 +40,8 @@ from multiprocessing import Pool
 import numpy as np
 
 import insert
-from core import EGO, bev_overlap, ground, in_box, load_ds, read_pts
+import weather
+from core import EGO, bev_overlap, ground, in_box, load_ds, read_pts, recount
 
 CLASSES = ["car", "truck", "pedestrian", "child", "cattle", "cyclist"]
 TO_CLS = {"car": "car", "truck": "truck", "bus": "truck", "trailer": "truck", "construction_vehicle": "truck",
@@ -43,6 +54,10 @@ TEST_CHILD = "scene-0103"
 SIZE = {"cow": (2.3, 0.75, 1.45), "buffalo": (2.6, 0.95, 1.55), "pedestrian_child": (0.5, 0.5, 1.2)}
 SPEC_TRAIN = [("cow", 5, 35), ("pedestrian_child", 8, 25), ("pedestrian_child", 8, 25)]
 SPEC_TEST = [("buffalo", 5, 35), ("pedestrian_child", 8, 25), ("pedestrian_child", 8, 25)]
+# ponytail: khoảng mức thời tiết khi train do mình chọn (mưa 2–50 mm/h như calib_rain.py quét; sương tầm nhìn 30–200 m)
+WX_TRAIN = {"rain": ("rate", 2, 50), "fog": ("v", 30, 200)}
+WX_TEST = {"test_rain_syn": ("rain", {"rate": 25}), "test_fog_syn": ("fog", {"v": 50})}
+TEST_DRY = 0.25              # tỉ lệ scene khô giữ lại làm test_real
 
 _W = {}  # dữ liệu dùng chung cho tiến trình con
 
@@ -90,14 +105,22 @@ def crop(pts):
 
 
 def work(job):
-    """Một frame → (id, nhóm, điểm int16, hộp, lý do loại)."""
-    fid, spec, seed = job
+    """Một frame → (id, nhóm, điểm int16, hộp, lý do loại). wx: None, (model, tham số) cố định, hoặc "train" (ngẫu nhiên)."""
+    fid, spec, seed, wx = job
     ds = _W["ds"]
     fr = ds["frames"][fid]
+    rng = np.random.default_rng([seed, int(fid.encode().hex()[:12], 16)])
+    if wx:
+        if wx == "train":
+            model = str(rng.choice(sorted(WX_TRAIN)))
+            k, lo, hi = WX_TRAIN[model]
+            wx = (model, {k: round(float(rng.uniform(lo, hi)), 1)})
+        pts, _ = weather.simulate(read_pts(ds, fr), fr["boxes"], wx[0], rng, **wx[1])
+        boxes, dropped = recount(pts, fr["boxes"])   # nhãn còn 0 điểm sau thời tiết: bỏ
+        return fid, fr["group"], crop(pts), rows(pts, boxes), {wx[0]: 1, "labels_dropped": len(dropped)}
     if spec is None:
         pts = read_pts(ds, fr)
         return fid, fr["group"], crop(pts), rows(pts, fr["boxes"]), {}
-    rng = np.random.default_rng([seed, int(fid.encode().hex()[:12], 16)])
     pk = picks_for(ds, fid, spec, rng)
     why = Counter()
     pts, boxes, _ = insert.insert_one(ds, fid, _W["bank"], Counter(), "p1", 0, seed, why=why, picks=pk)
@@ -108,11 +131,11 @@ def init(ds, bank):
     _W["ds"], _W["bank"] = ds, bank
 
 
-def pack(out: Path, name, ds, bank, spec, seed, procs):
+def pack(out: Path, name, ds, bank, spec, seed, procs, wx=None):
     """Ghi out/name/pts.bin (int16 x,y,z cm nối liền) + meta.json (vị trí trong pts.bin, hộp)."""
     d = out / name
     d.mkdir(parents=True, exist_ok=True)
-    jobs = [(fid, spec, seed) for fid in sorted(ds["frames"])][:_W.get("limit")]
+    jobs = [(fid, spec, seed, wx) for fid in sorted(ds["frames"])][:_W.get("limit")]
     meta, off, why, t0 = [], 0, Counter(), time.time()
     with open(d / "pts.bin", "wb") as f, Pool(procs, init, (ds, bank)) as pool:
         for fid, grp, q, bx, w in pool.imap(work, jobs, chunksize=4):
@@ -152,6 +175,25 @@ def gen(a):
         pack(a.out, name, ds, bank, spec, seed, a.procs)
 
 
+def gen_wx(a):
+    _W["limit"] = a.limit
+    tv = load_ds(a.tv)
+    desc = {f["group"]: f.get("desc", "").lower() for f in tv["frames"].values()}
+    rain = sorted(s for s, d in desc.items() if a.match in d)
+    dry = sorted(s for s in desc if s not in rain)
+    test = sorted(np.random.default_rng(0).choice(dry, max(1, round(TEST_DRY * len(dry))), replace=False))
+    train = [s for s in dry if s not in test]
+    a.out.mkdir(parents=True, exist_ok=True)
+    json.dump({"train": train, "test": test, "rain_real": rain, "match": a.match}, open(a.out / "split.json", "w"), indent=1)
+    print(json.dumps({"train": len(train), "test_dry": len(test), "rain_real": len(rain)}), flush=True)
+    tr, te = subset(tv, set(train)), subset(tv, set(test))
+    sets = [("train_real", tr, 0, None), ("train_ins", tr, 1, "train"), ("test_real", te, 0, None),
+            ("test_rain_real", subset(tv, set(rain)), 0, None)] + [(n, te, 2, w) for n, w in WX_TEST.items()]
+    for name, ds, seed, wx in sets:
+        if not a.only or name in a.only:
+            pack(a.out, name, ds, [], None, seed, a.procs, wx)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -162,5 +204,12 @@ if __name__ == "__main__":
     g.add_argument("--procs", type=int, default=6)
     g.add_argument("--only", nargs="*")
     g.add_argument("--limit", type=int, help="chạy thử: chỉ N frame đầu mỗi tập")
+    w = sub.add_parser("weather")
+    w.add_argument("--tv", type=Path, required=True)
+    w.add_argument("--out", type=Path, required=True)
+    w.add_argument("--match", default="rain", help="chữ trong mô tả scene để xếp vào nhóm mưa thật (như calib_rain.py)")
+    w.add_argument("--procs", type=int, default=6)
+    w.add_argument("--only", nargs="*")
+    w.add_argument("--limit", type=int, help="chạy thử: chỉ N frame đầu mỗi tập")
     a = ap.parse_args()
-    gen(a)
+    (gen if a.cmd == "gen" else gen_wx)(a)

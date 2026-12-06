@@ -1,7 +1,7 @@
 """pillarnet.py — detector BEV kiểu PointPillars + đầu CenterPoint, chỉ cần torch + numpy (không cần biên dịch).
 
-Đọc gói do trainexp.py gen sinh ra. Mỗi lượt: train một nhánh (A: thật, C: thật + 50% bản đã chèn) rồi chấm trên
-test_real, test_syn, child_real và ghi res.json.
+Đọc gói do trainexp.py gen (hoặc weather) sinh ra. Mỗi lượt: train một nhánh (A: thật, C: thật + 50% bản đã chèn,
+W: thật + 50% bản phủ thời tiết) rồi chấm trên mọi tập thử có trong gói (mọi thư mục không bắt đầu bằng train) và ghi res.json.
 
   python pillarnet.py train --pack pack --arm A --seed 1 --steps 12000 --out runs/A_s1
   python pillarnet.py report runs          # gộp mọi runs/*/res.json thành bảng
@@ -252,7 +252,7 @@ def train(a):
     torch.manual_seed(a.seed)
     np.random.seed(a.seed)
     dev = torch.device(a.device if a.device else ("cuda" if torch.cuda.is_available() else "cpu"))
-    ds = TrainSet(a.pack / "train_real", a.pack / "train_ins" if a.arm == "C" else None, a.seed)
+    ds = TrainSet(a.pack / "train_real", a.pack / "train_ins" if a.arm != "A" else None, a.seed)
     nc = len(ds.real.classes)
     dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, shuffle=True, num_workers=a.workers, collate_fn=collate,
                                      drop_last=True, persistent_workers=a.workers > 0,
@@ -287,17 +287,16 @@ def train(a):
                 break
     torch.save(net.state_dict(), a.out / "model.pt")
     res = {"arm": a.arm, "seed": a.seed, "steps": a.steps, "train_s": round(time.time() - t0)}
-    for name in ("test_real", "test_syn", "child_real"):
-        if (a.pack / name).exists():
-            pk = Pack(a.pack / name)
-            res[name] = score_set(pk, detect(net, pk, dev), nc)
+    for name in sorted(d.name for d in a.pack.iterdir() if (d / "meta.json").exists() and not d.name.startswith("train")):
+        pk = Pack(a.pack / name)
+        res[name] = score_set(pk, detect(net, pk, dev), nc)
     json.dump(res, open(a.out / "res.json", "w"), indent=1)
     print(json.dumps({k: v for k, v in res.items() if not isinstance(v, dict)}), flush=True)
 
 
 def check(a):
     """Tự kiểm: mã hoá nhãn thành heatmap + hồi quy rồi giải mã lại phải ra đúng các hộp (AP = 1 mọi lớp)."""
-    pk = Pack(a.pack / "test_syn")
+    pk = Pack(a.pack / ("test_syn" if (a.pack / "test_syn").exists() else "test_real"))
 
     class Oracle(nn.Module):
         i = 0
@@ -461,6 +460,8 @@ def report(a):
             ("test_real", "cattle", "fp_per_frame"), ("test_real", "child", "fp_per_frame")]
     rows += [("test_real", c, "ap") for c in ("car", "truck", "pedestrian", "cyclist")]
     rows += [("child_real", "pedestrian", "ap")]
+    rows += [(s, c, "ap") for s in ("test_rain_real", "test_rain_syn", "test_fog_syn") for c in ("car", "truck", "pedestrian", "cyclist")]
+    rows = [x for x in rows if any(x[0] in r for r in runs)]   # gói thời tiết không có test_syn, child_real
     lines.append("| tập | lớp | chỉ số | " + " | ".join(f"{x} (từng seed)" for x in arms) + " |")
     lines.append("|---|---|---|" + "---|" * len(arms))
     for s, c, m in rows:
@@ -479,7 +480,7 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("train")
     t.add_argument("--pack", type=Path, required=True)
-    t.add_argument("--arm", choices=["A", "C"], required=True)
+    t.add_argument("--arm", choices=["A", "C", "W"], required=True, help="A thật; C thật + vật chèn; W thật + thời tiết (đều đọc train_ins)")
     t.add_argument("--seed", type=int, default=1)
     t.add_argument("--steps", type=int, default=12000)
     t.add_argument("--bs", type=int, default=4)

@@ -648,6 +648,47 @@ Demo không cần train lại. Lệnh nạp hai model có sẵn, chạy trên m�
 python -I pillarnet.py demo --pack pack --models runs/A_s1/model.pt runs/C_s1/model.pt --out demo.png
 ```
 
+## Mưa/sương mô phỏng có giúp detector trong mưa thật không (chưa train)
+
+Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương của `weather.py`, có nhận diện tốt hơn trên scene **mưa thật** không, và có tụt trên trời khô không. Cách mô phỏng và cách khớp mưa: `docs/cach-hoat-dong.html`, mục thời tiết.
+
+**Thiết kế** (`trainexp.py weather`, cùng detector `pillarnet.py`; tiêu chí chốt trước khi chạy):
+
+- Gói trainval06: một ngày, một thành phố (Boston). Scene có chữ "rain" trong mô tả là mưa thật (cùng cách chia với `calib_rain.py`), còn lại là khô. 29 scene khô: 22 để train, 7 giữ lại để thử (seed 0).
+- Nhánh A: chỉ 22 scene khô. Nhánh W: mỗi frame có 50% khả năng được thay bằng chính frame đó phủ mưa (2–50 mm/giờ, mặt đường ướt) hoặc sương (tầm nhìn 30–200 m), chọn ngẫu nhiên. Nhãn còn 0 điểm sau thời tiết bị bỏ (`core.recount`). Cùng số bước, seed, frame nền như thí nghiệm trẻ em/trâu bò.
+- Tập thử, không frame nào dùng chung với train:
+  - `test_real`: 7 scene khô giữ lại. W không được tụt ở đây.
+  - `test_rain_real`: mọi scene mưa thật (56 scene). Đây là tập quyết định.
+  - `test_rain_syn`, `test_fog_syn`: `test_real` phủ mưa 25 mm/giờ, sương tầm nhìn 50 m.
+- Tiêu chí: như thí nghiệm trên, chỉ tính là khác nếu cả 3 seed của W cùng nằm một phía so với cả 3 seed của A. Chỉ số chính: AP car / pedestrian trên `test_rain_real`.
+
+**Kết luận được và không được:**
+
+- W tốt hơn trên `test_rain_syn` / `test_fog_syn` mà không tốt hơn trên `test_rain_real`: model học dấu vết của bộ mô phỏng, không học được mưa.
+- nuScenes không có sương thật, nên kết quả về sương chỉ dựa trên sương mô phỏng.
+- Mưa của gói 06 phần lớn là mưa nhẹ, nhiều scene ghi "after rain". Khoảng cách A với W có thể nhỏ hoặc bằng 0.
+- 22 scene khô để train, ít hơn 40 scene của thí nghiệm trẻ em/trâu bò, nên AP tuyệt đối thấp hơn. Chỉ so A với W.
+
+**Chạy thử trên bản mini** (scene-1094 "after rain" đóng vai mưa thật; chỉ để kiểm tra đường ống, không dùng làm kết quả):
+
+| Tập | Frame | Ghi chú |
+|---|---|---|
+| train_real | 283 | 7 scene khô |
+| train_ins | 283 | 150 frame mưa, 133 frame sương; 625 nhãn bị bỏ vì còn 0 điểm |
+| test_real | 81 | 2 scene khô |
+| test_rain_real | 40 | scene-1094 |
+| test_rain_syn | 81 | 24 nhãn bị bỏ |
+| test_fog_syn | 81 | 617 nhãn bị bỏ (sương 50 m làm mất phần lớn vật ở xa) |
+
+**Chạy** (Windows, có GPU; cần gói trainval06):
+
+```
+python -I adapters.py nusc --root ../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../nuscenes-trainval06 --out data/nusc_tv06.json
+python -X utf8 -I trainexp.py weather --tv data/nusc_tv06.json --out pack_wx
+python -X utf8 -I pillarnet.py check --pack pack_wx
+run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"
+```
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ" mới chốt nội bộ** (mục 2), chưa hỏi mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
