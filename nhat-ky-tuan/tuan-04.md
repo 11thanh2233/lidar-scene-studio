@@ -1,7 +1,7 @@
 
 # Nhật ký tuần 04 · 30/11 – 06/12/2026
 
-**Lead tuần này:** @T001-LÊ VĨNH KHẢI-03322 <!-- sửa nếu tuần này đổi lead -->
+**Lead tuần này:** TRẦN QUANG NAM
 
 **Dự án Build Phase:** đề N3-08C — Chèn vật thể và mô phỏng thời tiết trong point cloud (nuScenes)
 
@@ -15,9 +15,9 @@
 
 | Thành viên | Vị trí | Phân công tuần này |
 |---|---|---|
-| LÊ VĨNH KHẢI | Lead | Điều phối, chốt phạm vi dự án và mốc tiến độ |
-| TRẦN QUANG NAM | Dev / Annotator | Bản web LiDAR Scene Studio, scene-spec + MCP, kho mẫu vật, thí nghiệm train detector có/không dữ liệu chèn |
+| TRẦN QUANG NAM | Lead / Dev | Điều phối, chốt phạm vi dự án và mốc tiến độ; Bản web LiDAR Scene Studio, scene-spec + MCP, kho mẫu vật, thí nghiệm train detector có/không dữ liệu chèn |
 | VÕ DUY THÀNH | Dev / Reviewer | Định nghĩa scene hợp lệ, `verify.py`, xử lý bờ vỉa hè, ca hiếm, thí nghiệm thời tiết |
+| LÊ VĨNH KHẢI | Annotator / Reviewer | *(cần bổ sung)* |
 | BÙI ANH DŨNG | Annotator / Reviewer | *(cần bổ sung)* |
 | NGUYỄN MINH HIẾU | Annotator / Reviewer | *(cần bổ sung)* |
 
