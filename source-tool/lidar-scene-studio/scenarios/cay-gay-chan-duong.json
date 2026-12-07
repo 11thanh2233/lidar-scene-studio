@@ -1,0 +1,29 @@
+{
+ "name": "Cành cây gãy chắn đường",
+ "prompt": "Tạo cảnh cành cây gãy nằm ngang làn phía trước sau mưa",
+ "frames": {
+  "where": {},
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "branch",
+   "count": 1,
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     6,
+     15
+    ]
+   },
+   "heading": "across"
+  }
+ ],
+ "weather": {
+  "model": "rain",
+  "rate": 10,
+  "wet": 1.0
+ },
+ "seed": 42
+}

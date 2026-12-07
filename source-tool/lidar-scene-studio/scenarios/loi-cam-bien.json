@@ -1,0 +1,17 @@
+{
+ "name": "Lỗi cảm biến trong phố",
+ "prompt": "Tạo bộ thử chịu lỗi: LiDAR chết vài vòng quét, kính bị che một góc, có nhiễu chéo",
+ "frames": {
+  "where": {},
+  "scenes": 40,
+  "length": 1
+ },
+ "objects": [],
+ "weather": {
+  "model": "sensor",
+  "rings": 3,
+  "sector": 40,
+  "ghosts": 500
+ },
+ "seed": 42
+}

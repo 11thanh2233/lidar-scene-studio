@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>LiDAR Scene Studio: cách hoạt động, công thức và tính năng</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f7; --surface: #ffffff; --text: #1b1f24; --muted: #5a636e; --line: #d8dce1;
+  --accent: #1f62d6; --accent-weak: #e7eefb; --code: #eef1f4; --warn: #a94a06; --ok: #18733a;
+  --c1: #1f62d6; --c2: #0f8a7e; --c3: #a94a06; --c4: #7b4fc9; --c5: #8a8f96;
+  @media (prefers-color-scheme: dark) {
+    --bg: #111418; --surface: #181c21; --text: #e5e8ec; --muted: #9aa3ae; --line: #2c323a;
+    --accent: #6ea2ff; --accent-weak: #1a2840; --code: #20262e; --warn: #f0a05a; --ok: #56c77a;
+    --c1: #6ea2ff; --c2: #3cc4b4; --c3: #f0a05a; --c4: #b693f0; --c5: #8f98a3;
+  }
+  accent-color: var(--accent);
+  scrollbar-color: var(--muted) var(--bg);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: grid; grid-template-columns: 17rem minmax(0, 1fr);
+}
+nav.toc {
+  position: sticky; top: 0; align-self: start; max-block-size: 100vh; overflow: auto;
+  padding: 1.25rem 1rem; border-inline-end: 1px solid var(--line); background: var(--surface);
+  scroll-target-group: auto; font-size: 0.875rem;
+}
+nav.toc p { margin: 0 0 0.75rem; font-weight: 600; color: var(--muted); font-size: 0.8125rem; }
+nav.toc ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+nav.toc li { counter-increment: s; }
+nav.toc a {
+  display: block; padding: 0.3rem 0.5rem; border-inline-start: 2px solid transparent;
+  color: var(--muted); text-decoration: none; border-radius: 0 4px 4px 0;
+}
+nav.toc a::before { content: counter(s) ". "; font-variant-numeric: tabular-nums; }
+nav.toc a:hover { color: var(--text); background: var(--code); }
+nav.toc a:is(:target-current, .target-current) {
+  color: var(--accent); border-inline-start-color: var(--accent); background: var(--accent-weak); font-weight: 600;
+}
+main { padding: 2rem clamp(1rem, 4vw, 3.5rem) 5rem; min-width: 0; }
+header.top { max-width: 72rem; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+header.top h1 { font-size: clamp(1.6rem, 1.2rem + 1.5vw, 2.4rem); line-height: 1.2; margin: 0 0 0.5rem; text-wrap: balance; }
+header.top p { margin: 0.25rem 0; color: var(--muted); max-width: 75ch; }
+section { max-width: 72rem; padding-block: 1.5rem 1rem; border-bottom: 1px solid var(--line); }
+section:focus { outline: none; }
+h2 { font-size: 1.5rem; line-height: 1.25; margin: 0.5rem 0 1rem; text-wrap: balance; }
+h2 .n { color: var(--accent); font-variant-numeric: tabular-nums; margin-inline-end: 0.4rem; }
+h3 { font-size: 1.125rem; margin: 1.75rem 0 0.5rem; }
+section h4 { font-size: 1rem; margin: 1.25rem 0 0.4rem; }
+p, li { max-width: 78ch; text-wrap: pretty; overflow-wrap: break-word; }
+ul, ol { padding-inline-start: 1.4rem; }
+li + li { margin-top: 0.25rem; }
+code, kbd { font: 0.875em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; }
+pre { background: var(--code); padding: 0.9rem 1rem; border-radius: 6px; overflow: auto; font-size: 0.875rem; line-height: 1.5; max-width: 78ch; }
+pre code { background: none; padding: 0; }
+a { color: var(--accent); }
+.eq {
+  font-family: "Cambria Math", "STIX Two Math", Cambria, Georgia, serif; font-size: 1.1rem;
+  background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0; padding: 0.7rem 1rem; margin: 0.9rem 0; max-width: 78ch; overflow-x: auto;
+}
+.eq var { font-style: italic; }
+.eq small { display: block; font-family: system-ui, sans-serif; font-size: 0.8125rem; color: var(--muted); margin-top: 0.35rem; }
+.key {
+  background: var(--accent-weak); border-radius: 6px; padding: 0.75rem 1rem; margin: 1rem 0; max-width: 78ch;
+}
+.key b:first-child { display: block; font-size: 0.8125rem; color: var(--accent); margin-bottom: 0.2rem; }
+.warn { border-inline-start: 3px solid var(--warn); padding: 0.5rem 1rem; margin: 1rem 0; max-width: 78ch; background: var(--surface); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin: 1rem 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1.1rem; }
+.card h4 { margin: 0 0 0.4rem; font-size: 1rem; }
+.card p, .card li { font-size: 0.9375rem; }
+.card ul { margin: 0.3rem 0 0; }
+.tw { overflow: auto; max-inline-size: 100%; margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.tw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+caption { caption-side: top; text-align: start; padding: 0.6rem 0.9rem; font-weight: 600; font-size: 0.875rem; border-bottom: 1px solid var(--line); }
+th, td { padding: 0.45rem 0.9rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
+thead th { position: sticky; top: 0; background: var(--code); font-weight: 600; text-wrap: balance; }
+tbody tr:last-child > * { border-bottom: 0; }
+tbody th { font-weight: 600; }
+td.num, th.num { text-align: end; }
+table.wide { min-width: 68rem; }
+.good { color: var(--ok); font-weight: 600; }
+.bad { color: var(--warn); font-weight: 600; }
+.mid { font-weight: 600; }
+figure { margin: 1.25rem 0; max-width: 56rem; }
+figure svg { width: 100%; height: auto; display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+figcaption { font-size: 0.875rem; color: var(--muted); margin-top: 0.5rem; max-width: 78ch; }
+svg text { fill: var(--text); font: 13px system-ui, sans-serif; }
+svg .muted { fill: var(--muted); font-size: 12px; }
+svg .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+svg .box.acc { stroke: var(--accent); fill: var(--accent-weak); }
+svg .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+svg .ax { stroke: var(--line); stroke-width: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; list-style: none; padding: 0; margin: 0.6rem 0 0; font-size: 0.875rem; }
+.legend li { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.legend i { inline-size: 1.4rem; block-size: 0; border-top: 3px solid; display: inline-block; }
+.legend i.dash { border-top-style: dashed; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 1rem; margin: 0.6rem 0; max-width: 78ch; }
+details summary { cursor: pointer; font-weight: 600; }
+details[open] summary { margin-bottom: 0.4rem; }
+ol.slides > li { margin-bottom: 0.6rem; }
+ol.slides b { display: block; }
+dl.gloss { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.2rem; max-width: 78ch; }
+dl.gloss dt { font-weight: 600; }
+dl.gloss dd { margin: 0; }
+@media (width < 60rem) {
+  body { display: block; }
+  nav.toc { position: static; max-block-size: none; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  nav.toc ol { columns: 2 12rem; }
+}
+@media print {
+  body { display: block; background: #fff; color: #000; }
+  nav.toc { display: none; }
+  section { break-inside: auto; }
+  .tw { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="Mục lục">
+  <p>Mục lục</p>
+  <ol>
+    <li><a href="#tong-quan">Tool làm gì</a></li>
+    <li><a href="#kien-truc">Kiến trúc: một nhân, hai bản</a></li>
+    <li><a href="#du-lieu">Dữ liệu vào và hệ toạ độ</a></li>
+    <li><a href="#mat-dat">Mặt đất và vùng lái được</a></li>
+    <li><a href="#kho-vat">Kho vật nguồn</a></li>
+    <li><a href="#dat-vat">Thuật toán chèn vật</a></li>
+    <li><a href="#che-khuat">Thuật toán che khuất</a></li>
+    <li><a href="#checker">Checker và bẫy QC</a></li>
+    <li><a href="#thoi-tiet">Mô phỏng thời tiết</a></li>
+    <li><a href="#hiem">Tình huống hiếm</a></li>
+    <li><a href="#spec">Bản mô tả cảnh</a></li>
+    <li><a href="#studio">Studio trên máy</a></li>
+    <li><a href="#web">Bản web</a></li>
+    <li><a href="#ai">MCP và ô câu lệnh</a></li>
+    <li><a href="#ket-qua">Kết quả và bằng chứng</a></li>
+    <li><a href="#so-sanh">So sánh tool tương tự</a></li>
+    <li><a href="#gioi-han">Giới hạn, việc tiếp theo</a></li>
+    <li><a href="#slide">Gợi ý dàn slide</a></li>
+    <li><a href="#hoi-dap">Câu hỏi phản biện</a></li>
+    <li><a href="#thuat-ngu">Thuật ngữ</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <h1>LiDAR Scene Studio (N3-08C): cách hoạt động, công thức và tính năng</h1>
+  <p>Tài liệu chuẩn bị kiến thức để trình chiếu. Mọi ngưỡng và hằng số lấy từ code trong repo (<code>core.py</code>, <code>insert.py</code>, <code>weather.py</code>, <code>validate.py</code>, <code>scenespec.py</code>, <code>mesh.py</code>); mọi con số kết quả lấy từ <code>README.md</code>, do <code>run_all.sh</code>, <code>calib_rain.py</code>, <code>detcheck.py</code>, <code>verify.py</code> sinh ra.</p>
+  <p>Mỗi mục có một khung <b>Thông điệp cho slide</b>: câu nên nói nếu chỉ còn một câu.</p>
+</header>
+
+<!-- 1 -->
+<section id="tong-quan" tabindex="-1">
+<h2><span class="n">1</span>Tool làm gì</h2>
+<p>Bài toán: dữ liệu LiDAR thật thiếu ca hiếm (động vật trên đường, trẻ em chạy ra từ sau xe đỗ, xe lật, mưa to). Thu thập thêm thì đắt và chậm. Tool sửa <b>scan LiDAR thật</b> theo hai cách, rồi đếm lại điểm cho mọi nhãn và xuất sang CVAT để người gán nhãn duyệt:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Chèn vật thể</h4>
+    <ul>
+      <li>Lấy điểm thật của một vật đã gán nhãn (kho vật nguồn), hoặc bắn tia vào mô hình 3D (bò, trâu, chó, dê, hươu, file <code>.obj</code>).</li>
+      <li>Đặt vào scene khác sao cho đúng vật lý cảm biến: nằm trên đường, bám mặt đất, không chồng vật khác, che khuất hai chiều.</li>
+      <li>Kèm cuboid 3D, mã nguồn gốc (provenance) và cờ <code>origin = synthetic</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Mô phỏng thời tiết</h4>
+    <ul>
+      <li>Sương mù và mưa theo phương trình LiDAR: mất điểm phụ thuộc khoảng cách và độ phản xạ, không bỏ đều.</li>
+      <li>Mặt đường ướt khớp với 56 scene mưa thật của nuScenes.</li>
+      <li>Bụi nước sau xe đang chạy, điểm giọt mưa và tán xạ ngược gần cảm biến.</li>
+    </ul>
+  </div>
+</div>
+<p>Hai chế độ chèn được so trên cùng scene đích, cùng vật nguồn, cùng seed:</p>
+<ul>
+  <li><b>B0</b>: GT-sampling nguyên bản của SECOND/OpenPCDet. Dán vật ở đúng toạ độ cũ, chỉ loại khi chồng hộp trên BEV. Đây là baseline.</li>
+  <li><b>P1</b>: theo khuôn Real3D-Aug. Xoay vật quanh trục z của cảm biến, hạ theo mặt đất mới, bắt nằm trên vùng lái được, chỗ đặt phải trống, z-buffer hai chiều.</li>
+</ul>
+<div class="key"><b>Thông điệp cho slide</b>Tool biến scan LiDAR thật thành scan có ca hiếm, giữ đúng vật lý của cảm biến, và có checker độc lập để chứng minh điều đó: trên nuScenes mini, B0 chỉ 3% scene hợp lệ, P1 đạt 100%.</div>
+</section>
+
+<!-- 2 -->
+<section id="kien-truc" tabindex="-1">
+<h2><span class="n">2</span>Kiến trúc: một nhân, hai bản</h2>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-labelledby="f-arch-t">
+  <title id="f-arch-t">Sơ đồ kiến trúc: nhân thuật toán dùng chung cho bản local và bản web</title>
+  <rect class="box acc" x="250" y="20" width="260" height="120" rx="8"/>
+  <text x="380" y="44" text-anchor="middle" font-weight="600">Nhân (file ở gốc repo)</text>
+  <text x="380" y="68" text-anchor="middle" class="muted">core.py · insert.py · mesh.py</text>
+  <text x="380" y="88" text-anchor="middle" class="muted">weather.py · validate.py · adapters.py</text>
+  <text x="380" y="108" text-anchor="middle" class="muted">nd.py · cvatio.py · scenespec.py</text>
+  <text x="380" y="128" text-anchor="middle" class="muted">thuật toán chỉ sửa ở đây</text>
+  <rect class="box" x="20" y="190" width="300" height="90" rx="8"/>
+  <text x="170" y="214" text-anchor="middle" font-weight="600">Bản local: N3-08C Studio</text>
+  <text x="170" y="236" text-anchor="middle" class="muted">app.py + app.html · 127.0.0.1:8932</text>
+  <text x="170" y="256" text-anchor="middle" class="muted">CPython + numpy + scipy · đẩy CVAT · MCP</text>
+  <rect class="box" x="440" y="190" width="300" height="90" rx="8"/>
+  <text x="590" y="214" text-anchor="middle" font-weight="600">Bản web: LiDAR Scene Studio</text>
+  <text x="590" y="236" text-anchor="middle" class="muted">web/ · Pyodide (WebAssembly) trong worker</text>
+  <text x="590" y="256" text-anchor="middle" class="muted">three.js · dữ liệu không rời máy</text>
+  <path class="ln" d="M330,140 L190,188" marker-end="url(#ar)"/>
+  <path class="ln" d="M430,140 L570,188" marker-end="url(#ar)"/>
+  <text x="248" y="160" text-anchor="end" class="muted">import thẳng</text>
+  <text x="512" y="160" class="muted">sh web/sync.sh chép sang web/py/</text>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+</svg>
+<figcaption>Hai bản không gọi nhau. <code>test_selfcheck.py</code> báo lỗi nếu <code>web/py/</code> lệch với nhân.</figcaption>
+</figure>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-mod">
+<table>
+<caption id="cap-mod">Các module của nhân</caption>
+<thead><tr><th>File</th><th>Việc</th></tr></thead>
+<tbody>
+<tr><th><code>core.py</code></th><td>Đọc point cloud, lưới mặt đất <code>Ground</code>, z-buffer <code>occlude</code>, giao hộp BEV, hướng làn, khoảng tin cậy Wilson</td></tr>
+<tr><th><code>insert.py</code></th><td>Tool chính: kho vật, B0, P1, đặt tay <code>place_at</code>, quỹ đạo, lật vật <code>tip</code>, ghi <code>manifest.jsonl</code></td></tr>
+<tr><th><code>mesh.py</code></th><td>Vật từ mô hình 3D: bắn lại chùm tia của scene đích vào lưới tam giác</td></tr>
+<tr><th><code>weather.py</code></th><td>Mưa, sương, bỏ đều, bụi nước; đếm lại điểm, bỏ nhãn 0 điểm; bảng nhãn sống sót</td></tr>
+<tr><th><code>validate.py</code></th><td>Checker E/W độc lập với bộ sinh; sinh scene bẫy để đo recall của checker</td></tr>
+<tr><th><code>adapters.py</code></th><td>VF, nuScenes (kèm lidarseg, bản đồ, pose, camera) về <code>dataset.json</code></td></tr>
+<tr><th><code>scenespec.py</code></th><td>Bản mô tả cảnh (JSON) thành danh sách vị trí đặt tay</td></tr>
+<tr><th><code>nd.py</code></th><td>Bản numpy của 5 hàm <code>scipy.ndimage</code>, để bản web khỏi tải scipy (14 MB)</td></tr>
+<tr><th><code>cvatio.py</code></th><td>Đọc/ghi zip CVAT 3D, nhãn Datumaro 3D 1.0</td></tr>
+</tbody>
+</table>
+</div>
+<div class="key"><b>Thông điệp cho slide</b>Thuật toán chỉ có một bản. Giao diện local và trang web tĩnh đều gọi đúng các hàm đó, nên kết quả giống khi chạy script.</div>
+</section>
+
+<!-- 3 -->
+<section id="du-lieu" tabindex="-1">
+<h2><span class="n">3</span>Dữ liệu vào và hệ toạ độ</h2>
+<ul>
+  <li>Mọi nguồn đưa về một file <code>dataset.json</code>: danh sách frame, mỗi frame có đường dẫn point cloud và danh sách hộp (<code>x, y, z, length, width, height, yaw, label</code>, số điểm <code>n_pts</code>, mức lộ <code>vis</code> nếu có).</li>
+  <li>Toạ độ trong hệ cảm biến LiDAR: gốc ở cảm biến, z hướng lên, mặt đất ở khoảng z ≈ −1,8 m. Xe mang cảm biến là hộp <code>EGO</code> 5 × 2,2 × 2 m tại gốc.</li>
+  <li>Trường cấp frame <code>pose</code>, <code>location</code>, <code>ts</code> đi theo mọi dataset dẫn xuất. Có <code>pose</code> mới làm được quỹ đạo nhiều frame.</li>
+  <li>nuScenes ghi tia không phản hồi thành điểm sát gốc toạ độ: mọi phép tính bỏ điểm cách cảm biến dưới 1 m.</li>
+  <li>Hướng tiến của bộ VF là <code>−y</code> (nhận theo tên bộ); bộ khác ghi trường <code>forward</code>.</li>
+</ul>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-src">
+<table>
+<caption id="cap-src">Nguồn dữ liệu</caption>
+<thead><tr><th>Nguồn</th><th>Có gì</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><th>nuScenes v1.0-mini</th><td>404 keyframe, lidarseg, bản đồ, pose, 6 camera</td><td>Bộ chính cho số liệu. <code>nusc_plus.json</code> thêm lớp hiếm: 45 trẻ em, 13 mảnh vỡ, 75 xe đẩy</td></tr>
+<tr><th>nuScenes trainval06</th><td>56 scene mưa + 29 scene khô ở Boston</td><td>Hiệu chỉnh mô hình mưa</td></tr>
+<tr><th>VF (VinFast)</th><td>24 frame đã gán nhãn ở Day 13–14</td><td>Không bản đồ, không lidarseg, không pose</td></tr>
+<tr><th>Bản web</th><td>Zip CVAT 3D, KITTI, nuScenes gốc, file <code>.pcd</code>/<code>.bin</code> rời</td><td>KITTI đổi nhãn từ hệ camera về LiDAR bằng <code>Tr_velo_to_cam</code>, <code>R0_rect</code></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<!-- 4 -->
+<section id="mat-dat" tabindex="-1">
+<h2><span class="n">4</span>Mặt đất và vùng lái được (<code>core.Ground</code>)</h2>
+<p>Mọi luật đặt vật cần hai thứ: độ cao mặt đất tại mọi điểm (x, y), và đâu là chỗ được đặt. <code>Ground</code> dựng cả hai trên lưới nhìn từ trên (BEV) ±60 m quanh cảm biến.</p>
+<h3>Độ cao mặt đất</h3>
+<ol>
+  <li>Chia lưới ô 2 m. Bỏ điểm nằm trong hộp đã gán (nới 0,2 m) và điểm có z ≥ 0.</li>
+  <li>Mỗi ô lấy một độ cao:
+    <ul>
+      <li>Không có lidarseg: phân vị 3% của z (gần điểm thấp nhất, bỏ nhiễu), ô cần ít nhất 3 điểm.</li>
+      <li>Có lidarseg: chỉ điểm nhãn <code>flat.*</code> (24–27), lấy trung vị; tin được cả dốc và vỉa hè cao.</li>
+    </ul>
+  </li>
+  <li>RANSAC một mặt phẳng qua tâm các ô: 200 bộ ba ô ngẫu nhiên, nhận mặt phẳng có độ dốc ≤ 10% mỗi trục và độ cao −3,5 đến −0,8 m (cảm biến cao 0,8–3,5 m), điểm số = số ô lệch dưới 0,15 m.</li>
+  <li>Chỉ giữ phần lồi lõm của ô lệch mặt phẳng dưới 0,4 m (có lidarseg: 3 m). Ô trống lấp bằng trung bình lân cận 3 × 3, lặp 4 lần; xa hơn dùng mặt phẳng.</li>
+  <li>Tra độ cao bằng nội suy song tuyến tính.</li>
+</ol>
+<p class="eq"><var>z</var><sub>mặt đất</sub>(<var>x</var>, <var>y</var>) = <var>a</var><var>x</var> + <var>b</var><var>y</var> + <var>c</var> + <var>r</var>(<var>x</var>, <var>y</var>), &nbsp; |<var>a</var>|, |<var>b</var>| ≤ 0,1, &nbsp; −3,5 &lt; <var>c</var> &lt; −0,8, &nbsp; |<var>r</var>| &lt; 0,4 m
+<small>Lý do RANSAC: ở phố đông nhiều ô chỉ thấy xe hoặc tường, "điểm thấp nhất" không phải mặt đường. Đường phẳng và chiếm đa số nên mặt phẳng thắng.</small></p>
+<h3>Vật cản</h3>
+<p>Điểm cao hơn mặt đất 0,3–2,5 m (<code>OBST_H</code>) là vật cản. Ô 1 m có từ 2 điểm vật cản bị đánh dấu chặn.</p>
+<h3>Vùng lái được: ba nguồn, theo thứ tự tin cậy</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-road">
+<table>
+<caption id="cap-road">Ba cách xác định vùng lái được</caption>
+<thead><tr><th>Nguồn</th><th>Cách làm</th><th>Điểm yếu</th></tr></thead>
+<tbody>
+<tr><th>Bản đồ (<code>maps.py</code>)</th><td>Đa giác <code>drivable_area</code> của nuScenes map expansion; người đi bộ được thêm vỉa hè, vạch qua đường. Tra chính xác theo đa giác</td><td>Chỉ có ở nuScenes</td></tr>
+<tr><th>Lidarseg (seg)</th><td>Ô có điểm nhãn 24 <code>driveable_surface</code>; người đi bộ thêm nhãn 26 <code>sidewalk</code></td><td>Ở xa, tia không chạm đường</td></tr>
+<tr><th>Hình học (geom)</th><td>Mặt phẳng trống (|h| ≤ 0,15 m), đã quan sát, nối liền với xe mang cảm biến (gán nhãn thành phần liên thông)</td><td>Không phân biệt lòng đường với vỉa hè thông với đường</td></tr>
+</tbody>
+</table>
+</div>
+<p><b>Nối theo tia</b>: LiDAR 32 tia ngoài khoảng 20 m có hai vòng quét trên mặt đường cách nhau hơn 5 m, nên closing theo ô không nối nổi. Trên cùng phương vị (bin 1°), đoạn giữa hai lần chạm mặt đường liên tiếp được coi là mặt đường nếu trong đoạn không có điểm loại khác, và đoạn dài tối đa max(4, 0,6·r) m.</p>
+<p class="eq">on_road(hộp) ⇔ cả 9 điểm mẫu của đáy hộp (4 góc, 4 trung điểm cạnh, tâm) nằm trên ô hợp lệ và không trên ô vật cản
+<small>Phương tiện dùng lớp <code>road</code>; người đi bộ dùng lớp <code>walk</code> (thêm vỉa hè).</small></p>
+<div class="key"><b>Thông điệp cho slide</b>Mặt đất = mặt phẳng RANSAC cộng phần lồi lõm cục bộ. Vùng lái được lấy từ bản đồ nếu có, rồi đến lidarseg, cuối cùng là ước lượng hình học. Nguồn càng yếu thì tool càng thận trọng.</div>
+</section>
+
+<!-- 5 -->
+<section id="kho-vat" tabindex="-1">
+<h2><span class="n">5</span>Kho vật nguồn (donor bank)</h2>
+<p>Kho là danh sách vật thật đã gán nhãn, cắt ra kèm điểm của chúng. B0 và P1 dùng chung kho.</p>
+<ul>
+  <li><b>Ít nhất 5 điểm</b> (<code>MIN_PTS = 5</code>, theo <code>filter_by_min_points</code> của OpenPCDet).</li>
+  <li><b>Đáy bám mặt đất</b> ở frame gốc. Lưu khoảng hở đáy–mặt đất <code>gz</code> để giữ nguyên khi đặt lại.</li>
+  <li><b>Lộ 80–100%</b> (<code>MIN_VIS = 4</code>, mức visibility của nuScenes). Lý do: mảnh xe bị che dời ra chỗ trống thì trông như nửa chiếc xe lơ lửng. Bộ lọc này làm kho nuScenes mini nhỏ đi 30% (6.978 → 4.902 vật).</li>
+  <li>Bộ lớn: quét thưa (cách đều để còn khoảng 400 frame) nhưng giữ đủ 100 frame cho mỗi lớp hiếm (<code>insert.bank_frames</code>), để lớp hiếm không mất khỏi kho.</li>
+  <li>Người dùng loại được từng mẫu khỏi kho ở màn Kho mẫu vật; mã mẫu ghi vào <code>data/&lt;bộ&gt;.exclude</code>, mọi lần chèn sau bỏ qua.</li>
+</ul>
+<p><b>Ưu tiên lớp hiếm</b> (<code>--balance</code>): rút vật nguồn ngược theo tần suất lớp. Trên nuScenes mini, tỉ lệ lớp nhiều nhất ÷ ít nhất giảm từ 95× (car 5.516, trailer 58) xuống 47×.</p>
+</section>
+
+<!-- 6 -->
+<section id="dat-vat" tabindex="-1">
+<h2><span class="n">6</span>Thuật toán chèn vật (<code>insert.py</code>)</h2>
+<p>Ba đường vào cùng dẫn tới một hàm kiểm <code>insert.fit</code>:</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-paths">
+<table>
+<caption id="cap-paths">Ba cách tạo vật, một bộ luật</caption>
+<thead><tr><th>Đường vào</th><th>Ai chọn vị trí</th><th>Điểm của vật lấy từ đâu</th><th>Hàm</th></tr></thead>
+<tbody>
+<tr><th>Chèn ngẫu nhiên (lô P1)</th><td>Góc xoay ngẫu nhiên quanh cảm biến</td><td>Vật thật trong kho</td><td><code>place_p1</code></td></tr>
+<tr><th>Đặt tay, đặt theo vùng, bản mô tả cảnh, MCP</th><td>Người dùng hoặc <code>scenespec</code> chọn (x, y), có thể kèm hướng</td><td>Vật thật trong kho, chọn theo khoảng cách và góc nhìn</td><td><code>place_at</code></td></tr>
+<tr><th>Lớp chỉ có mô hình 3D</th><td>Như đặt tay</td><td>Bắn chùm tia của scene vào lưới tam giác</td><td><code>place_mesh</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>6.1 Vòng lặp của một scene (<code>insert_one</code>)</h3>
+<pre><code>scene  = điểm của frame đích;  boxes = nhãn thật;  g = Ground(scene)
+cand   = kho vật, bỏ vật cùng scene gốc (không chèn một vật vào chính cảnh của nó)
+order  = rút 10·k vật nguồn, không lặp; --balance: trọng số 1 / tần suất lớp
+for d in order:                      # dừng khi đã đặt đủ k vật
+    res = place(d)                   # B0: dán tại chỗ cũ;  P1: thử tối đa 20 góc
+    if res:  scene = scene_đã_cắt ∪ điểm_vật;  boxes += hộp_mới (synthetic, donor, dth, dz, seen)
+boxes, dropped = recount(scene, boxes)   # đếm lại điểm; nhãn còn 0 điểm thì bỏ và ghi lại</code></pre>
+<ul>
+  <li><b>Chèn tuần tự</b>: vật thứ hai thấy vật thứ nhất như một phần của scene, nên chồng hộp và che khuất giữa các vật chèn cũng được xét.</li>
+  <li><b>Cùng seed</b>: B0 và P1 nhận cùng dãy vật nguồn (seed trộn với CRC32 của mã frame), nên so sánh là cặp.</li>
+  <li><b>Provenance</b>: mỗi frame mới ghi <code>parent</code>, <code>parent_sha256</code>, chế độ, seed; mỗi hộp ghi mã vật nguồn, góc xoay, Δz, phần điểm còn thấy.</li>
+</ul>
+
+<h3>6.2 Kho vật nguồn: điều kiện vào kho (<code>build_bank</code>)</h3>
+<p class="eq">vào kho ⇔ <var>N</var><sub>điểm trong hộp</sub> ≥ 5 &nbsp; ∧ &nbsp; vis ≥ 4 (lộ 80–100%) &nbsp; ∧ &nbsp; −0,15 ≤ <var>z</var><sub>đáy</sub> − <var>z</var><sub>mặt đất</sub> ≤ 0,3 m
+<small>Nhãn nguồn lơ lửng hoặc chìm thì vật chèn cũng lơ lửng hoặc chìm theo, nên kho phải sạch. Mức lộ: <code>detcheck.py</code> cho thấy ô tô lộ dưới 40% chỉ được detector nhận ra 26% (so với 84%), nên mảnh xe bị che không được dùng làm vật nguồn.</small></p>
+<p>Mỗi mục trong kho lưu: điểm (toạ độ gốc trong hệ cảm biến của frame nguồn), hộp, độ cao mặt đất <code>gz</code> dưới tâm hộp, mã <code>frame#chỉ_số</code>.</p>
+
+<h3>6.3 B0: GT-sampling</h3>
+<p class="eq">B0 nhận vật ⇔ hộp không giao (định lý trục tách) với hộp nào khác và xe mang cảm biến
+<small>Điểm scene trong hộp bị cắt, điểm vật dán nguyên toạ độ. Không xét mặt đất, đường, vật cản không nhãn, che khuất. Đây đúng là cách của SECOND/OpenPCDet.</small></p>
+
+<h3>6.4 P1: xoay quanh cảm biến rồi qua bộ kiểm</h3>
+<figure>
+<svg viewBox="0 0 760 210" role="img" aria-labelledby="f-p1-t">
+  <title id="f-p1-t">Chuỗi kiểm tra của P1, trượt bước nào thì thử góc khác, tối đa 20 góc</title>
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <g>
+    <rect class="box acc" x="10" y="30" width="110" height="70" rx="6"/><text x="65" y="58" text-anchor="middle" font-weight="600">Xoay</text><text x="65" y="80" text-anchor="middle" class="muted">quanh trục z</text>
+    <rect class="box" x="135" y="30" width="110" height="70" rx="6"/><text x="190" y="58" text-anchor="middle" font-weight="600">Hạ z</text><text x="190" y="80" text-anchor="middle" class="muted">|Δz| ≤ 0,5 m</text>
+    <rect class="box" x="260" y="30" width="110" height="70" rx="6"/><text x="315" y="58" text-anchor="middle" font-weight="600">Trên đường</text><text x="315" y="80" text-anchor="middle" class="muted">9 điểm đáy</text>
+    <rect class="box" x="385" y="30" width="110" height="70" rx="6"/><text x="440" y="58" text-anchor="middle" font-weight="600">Khe hở</text><text x="440" y="80" text-anchor="middle" class="muted">≥ 0,3 m</text>
+    <rect class="box" x="510" y="30" width="110" height="70" rx="6"/><text x="565" y="58" text-anchor="middle" font-weight="600">Chiều làn, trống</text><text x="565" y="80" text-anchor="middle" class="muted">≤ 126°; ≤ 3 điểm</text>
+    <rect class="box" x="635" y="30" width="115" height="70" rx="6"/><text x="692" y="58" text-anchor="middle" font-weight="600">Z-buffer</text><text x="692" y="80" text-anchor="middle" class="muted">≥ 5 điểm, ≥ 25%</text>
+    <path class="ln" d="M120,65 L133,65" marker-end="url(#ar2)"/><path class="ln" d="M245,65 L258,65" marker-end="url(#ar2)"/>
+    <path class="ln" d="M370,65 L383,65" marker-end="url(#ar2)"/><path class="ln" d="M495,65 L508,65" marker-end="url(#ar2)"/>
+    <path class="ln" d="M620,65 L633,65" marker-end="url(#ar2)"/>
+    <path class="ln" d="M692,100 L692,150 L65,150 L65,102" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+    <text x="380" y="172" text-anchor="middle" class="muted">trượt một bước bất kỳ: thử góc ngẫu nhiên khác, tối đa 20 góc mỗi vật (TRIES = 20); hết lượt thì bỏ vật</text>
+  </g>
+</svg>
+<figcaption>Thứ tự đúng như trong <code>insert.fit</code>: phép rẻ chạy trước, z-buffer (đắt nhất) chạy cuối. Lý do loại được đếm (<code>dz</code>, <code>off_road</code>, <code>overlap</code>, <code>wrong_way</code>, <code>occupied</code>, <code>occluded</code>) và hiện trong báo cáo.</figcaption>
+</figure>
+
+<h4>Bước 1: xoay (<code>rotate</code>)</h4>
+<p class="eq">θ ~ U[0, 2π) &nbsp;&nbsp; <var>x</var>′ = <var>x</var> cos θ − <var>y</var> sin θ, &nbsp; <var>y</var>′ = <var>x</var> sin θ + <var>y</var> cos θ, &nbsp; <var>z</var>′ = <var>z</var>, &nbsp; yaw′ = yaw + θ
+<small>Áp cho mọi điểm và cho tâm hộp. Phép xoay quanh gốc (vị trí cảm biến) giữ ba thứ: khoảng cách r, góc ngẩng của từng tia, và góc nhìn tương đối (góc giữa hướng đầu vật và tia tới vật). Vì vậy số vòng quét trúng vật, khoảng cách giữa các vòng và mặt nào của vật có điểm đều đúng như lúc quét thật. Dịch vật (tịnh tiến) thì phá cả ba.</small></p>
+<p>Giới hạn của giả định này: cảm biến thật hơi nghiêng, mặt đường không phẳng tuyệt đối, nên góc ngẩng tương đối với mặt đất đổi một chút sau khi xoay. Bước 2 giới hạn sai lệch đó.</p>
+
+<h4>Bước 2: hạ theo mặt đất mới</h4>
+<p class="eq">Δ<var>z</var> = <var>z</var><sub>mặt đất</sub>(<var>x</var>′, <var>y</var>′) − <var>gz</var><sub>nguồn</sub>; &nbsp; loại nếu |Δ<var>z</var>| &gt; 0,5 m; &nbsp; ngược lại cộng Δz vào mọi điểm và tâm hộp
+<small>Khoảng hở đáy–mặt đất của vật nguồn được giữ nguyên. 0,5 m ở 20 m ứng với khoảng 1,4° góc ngẩng, cỡ một khoảng cách giữa hai vòng quét của LiDAR 32 tia (khoảng 1,3°): lệch hơn thì vật được quét bởi các vòng khác hẳn.</small></p>
+
+<h4>Bước 3: trên đường, khe hở, chiều làn, chỗ trống</h4>
+<ul>
+  <li><b>Trên đường</b>: 9 điểm mẫu của đáy hộp (4 góc, 4 trung điểm cạnh, tâm) đều thuộc vùng lái được (người đi bộ: thêm vỉa hè) và không thuộc ô vật cản.</li>
+  <li><b>Khe hở</b>: giao hộp bằng định lý trục tách (SAT) trên hai hình chữ nhật xoay, mỗi hộp nới 0,15 m mỗi phía, tức khe hở tối thiểu 0,3 m tới mọi hộp và xe mang cảm biến. Có phép lọc nhanh bằng khoảng cách tâm trước khi chạy SAT.</li>
+  <li><b>Chiều làn</b> (có bản đồ, phương tiện): |yaw − hướng làn| ≤ 126°.</li>
+  <li><b>Chỗ trống</b>: số điểm vật cản (cao hơn mặt đất 0,3–2,5 m) của scene gốc nằm trong hộp nới 0,2 m ≤ 3. Bắt các vật không có nhãn: tường, cột, xe chưa gán nhãn, bụi cây.</li>
+</ul>
+
+<h4>Bước 4: cắt scene và z-buffer</h4>
+<pre><code>rest = điểm scene nằm NGOÀI hộp mới          # thứ đang chiếm chỗ của vật thì bỏ
+keep_s, keep_o = occlude(rest, điểm_vật)     # mục 7
+nếu keep_o.sum() &lt; max(5, 0,25 · N_vật): loại
+scene_mới = rest[keep_s] ∪ điểm_vật[keep_o]
+seen = keep_o.mean()                         # phần điểm còn thấy, ghi vào hộp</code></pre>
+<p>Ngưỡng 25% theo CA-aug: vật bị che quá 3/4 thì gần như không còn hình dạng để học, và hộp nhãn sẽ dựa vào vài điểm.</p>
+
+<h4>Bước 5: bỏ nhãn thật bị bóng che hết</h4>
+<p>Bóng của vật chèn có thể xoá hết điểm của một vật thật phía sau. <code>recount</code> đếm lại điểm trong mọi hộp; hộp 0 điểm bị bỏ (nuScenes chỉ gán nhãn vật có ít nhất 1 điểm) và ghi vào <code>dropped</code>.</p>
+
+<h3>6.5 Đặt tay tại một điểm (<code>place_at</code>)</h3>
+<p>Người dùng (hoặc bản mô tả cảnh) cho (x, y), lớp, tuỳ chọn hướng. Bài toán thành: chọn vật nguồn nào để khi đưa tới (x, y) nó vẫn "trông như được quét tại đó".</p>
+<ol>
+  <li><b>Lọc vật nguồn</b> cùng lớp, gọi r = √(x² + y²):
+    <ul>
+      <li>lệch khoảng cách |r<sub>nguồn</sub> − r| ≤ tol = max(1 m, 0,1·r);</li>
+      <li>mặt đất khớp: |z<sub>mặt đất</sub>(x, y) − gz<sub>nguồn</sub>| ≤ max(0,5; 0,04·r);</li>
+      <li>có chọn hướng: lệch góc nhìn ≤ 15° (người đi bộ, cảnh tai nạn: mọi góc).</li>
+    </ul>
+  </li>
+  <li><b>Xếp hạng</b> các ứng viên theo điểm (nhỏ là tốt), lấy tối đa 20, tối đa 3 vật từ cùng một scene nguồn (khung liền nhau chứa cùng một vật):</li>
+</ol>
+<p class="eq">score = Δ<var>r</var> / tol + Δaspect / 15° + 2 · lệch_kích_thước + |Δ<var>z</var><sub>mặt đất</sub>| / Δ<var>z</var><sub>max</sub></p>
+<ol start="3">
+  <li><b>Biến đổi</b>: xoay quanh cảm biến góc dth = atan2(y, x) − atan2(y<sub>nguồn</sub>, x<sub>nguồn</sub>) để vật nằm trên đúng tia; dịch dọc tia cho tâm hộp trùng (x, y); nếu chọn hướng, xoay quanh tâm hộp phần lệch còn lại (≤ 15°, nên mặt nhìn thấy gần như không đổi).</li>
+  <li><b>Không có vật cùng khoảng cách</b>: lấy vật ở <em>gần hơn</em> (r<sub>nguồn</sub> ≥ r/3) rồi bỏ bớt điểm. Không bao giờ lấy vật ở xa hơn, vì không bịa thêm điểm.</li>
+</ol>
+<p class="eq">P(giữ mỗi điểm) = (<var>r</var><sub>nguồn</sub> / <var>r</var>)²
+<small>Số điểm trên một bề mặt tỉ lệ với góc khối nó chiếm, tức ∝ 1/r². Giới hạn đã ghi trong code: chỉ khớp số điểm, không dựng lại đúng các vòng quét (vật ở gần có nhiều vòng hơn, bỏ ngẫu nhiên không làm mất đúng vòng).</small></p>
+<ol start="5">
+  <li>Chạy <code>fit</code> (bước 2–5 ở trên) với từng ứng viên theo thứ tự; vật đầu tiên qua thì nhận. Không ai qua thì ghi lý do: <code>no_donor</code>, <code>dz</code>, <code>no_yaw</code>, hoặc lý do của <code>fit</code>.</li>
+</ol>
+<div class="card">
+<h4>Ví dụ số: đặt ô tô tại 22 m, không chọn hướng</h4>
+<ul>
+  <li>tol = max(1; 2,2) = 2,2 m: nhận vật nguồn ở 19,8–24,2 m. Ngưỡng mặt đất: max(0,5; 0,88) = 0,88 m.</li>
+  <li>Giả sử chọn được ô tô ở 20 m, 120 điểm. Dịch ra xa 2 m, giữ mỗi điểm với xác suất (20/22)² ≈ 0,83: còn khoảng 99 điểm.</li>
+  <li>Không có ô tô nào trong 19,8–24,2 m: thử ô tô ở 7,3–19,8 m. Ô tô ở 11 m thì giữ (11/22)² = 25% số điểm.</li>
+</ul>
+</div>
+
+<h3>6.6 Vật từ mô hình 3D (<code>mesh.donor</code>)</h3>
+<ol>
+  <li>Đặt lưới tam giác tại (x, y), xoay theo yaw, đáy chạm mặt đất <code>gz</code>.</li>
+  <li>Tính cửa sổ góc (phương vị, góc ngẩng) mà mô hình chiếm, nới 0,01 rad.</li>
+  <li><b>Sinh tia đúng của cảm biến</b> trong cửa sổ đó (<code>beam_rays</code>):
+    <ul>
+      <li>Có cột ring: góc ngẩng mỗi vòng = trung vị góc ngẩng các điểm của vòng đó trong scene; bước phương vị = 2π ÷ số điểm của vòng dày nhất; mỗi vòng lệch pha ngẫu nhiên một chút.</li>
+      <li>Không có ring: mượn hướng của chính các điểm scene trong cửa sổ (chỗ nền trời không có điểm thì thiếu tia).</li>
+    </ul>
+  </li>
+  <li><b>Giao tia–tam giác</b> bằng thuật toán Möller–Trumbore, lấy giao điểm gần nhất (t &gt; 0,5 m); tia trượt thì không có điểm.</li>
+  <li>Cộng nhiễu khoảng cách N(0; 1,5 cm) dọc tia. Intensity = trung vị intensity của scene × U(0,6; 1). Tối đa 20.000 tia.</li>
+  <li>Kết quả là một "vật nguồn ảo" đi qua <code>fit</code> như vật thật: mặt đất, đường, chồng, che khuất.</li>
+</ol>
+<p class="eq">Möller–Trumbore: với tia <b>d</b> từ gốc, tam giác (v<sub>0</sub>, v<sub>1</sub>, v<sub>2</sub>), e<sub>1</sub> = v<sub>1</sub> − v<sub>0</sub>, e<sub>2</sub> = v<sub>2</sub> − v<sub>0</sub>, s = −v<sub>0</sub>:
+<br><var>a</var> = e<sub>1</sub> · (<b>d</b> × e<sub>2</sub>), &nbsp; <var>u</var> = s · (<b>d</b> × e<sub>2</sub>) / <var>a</var>, &nbsp; <var>v</var> = <b>d</b> · (s × e<sub>1</sub>) / <var>a</var>, &nbsp; <var>t</var> = e<sub>2</sub> · (s × e<sub>1</sub>) / <var>a</var>
+<br>trúng ⇔ <var>u</var> ≥ 0, <var>v</var> ≥ 0, <var>u</var> + <var>v</var> ≤ 1, <var>t</var> &gt; 0,5
+<small>Điểm vật ảo có cùng mẫu vòng quét với scene đích, nên ở 20 m con bò chỉ nhận 4–6 vòng quét, đúng như LiDAR 32 tia.</small></p>
+
+<h3>6.7 Quỹ đạo, vật lật, cảnh tai nạn</h3>
+<ul>
+  <li><b>Quỹ đạo</b> (<code>trajectory</code>): điểm đầu A, điểm cuối B trong hệ cảm biến frame đầu → hệ toàn cục bằng pose (R<sub>0</sub>, t<sub>0</sub>). Frame k ở thời điểm t<sub>k</sub>: P = A + (t<sub>k</sub> − t<sub>0</sub>)/(t<sub>n</sub> − t<sub>0</sub>) · (B − A), rồi về hệ cảm biến frame k: p = R<sub>k</sub><sup>T</sup>(P − t<sub>k</sub>). Mỗi frame đặt bằng <code>place_at</code> với kích thước hộp ép bằng nhau; cả chuỗi chung một mã track.</li>
+  <li><b>Vật lật</b> (<code>tip</code>): trong hệ thân vật (u dọc, v ngang, w cao), nằm nghiêng: (v, w) ← (−w, v); lật ngửa: (v, w) ← (−v, −w). Nằm nghiêng đổi chỗ rộng ↔ cao, nâng tâm cho đáy giữ độ cao cũ.</li>
+  <li><b>Cảnh tai nạn</b> (<code>free</code>): <code>fit</code> bỏ kiểm Δz, đường, chồng (trừ xe mang cảm biến), chiều làn, chỗ trống; ngưỡng che khuất còn 5 điểm (bỏ 25%).</li>
+</ul>
+
+<h3>6.8 Đặt theo vùng và trong bóng vật (<code>scenespec.cells</code>, <code>shadow</code>)</h3>
+<ul>
+  <li>Lưới ô 1 m, toạ độ dọc (ahead) và ngang (lat) theo hướng tiến của xe.</li>
+  <li><code>ego_lane</code>: trên đường, phía trước, |lat| ≤ 1,75 m. <code>oncoming_lane</code>: có bản đồ thì ô thuộc làn chạy ngược hướng xe (&gt; 126°); không có thì dải 1,75–5,25 m bên trái (lái bên phải). <code>crossing</code>: trên đường, phía trước, |lat| ≤ 8 m. <code>roadside</code>: dải 2 m hai bên mép đường.</li>
+  <li><code>hidden_by</code>: góc phương vị nằm trong góc mà vật thật đứng yên che, nới 0,6/r rad mỗi mép; khoảng cách quá mặt xa của vật 0,2–3 m. Sau <code>fit</code>, chỉ giữ vị trí có <code>seen</code> trong khoảng xin (mặc định 0,25–0,7).</li>
+  <li>Mỗi ô ứng viên đi qua <code>place_at</code> như đặt tay.</li>
+</ul>
+<div class="key"><b>Thông điệp cho slide</b>Mọi đường vào (ngẫu nhiên, đặt tay, theo vùng, AI, mô hình 3D) đều kết thúc ở một hàm kiểm duy nhất. Vật được chọn sao cho "được quét từ đúng khoảng cách và góc", rồi mới đặt; không đủ điều kiện thì bỏ, không ép.</div>
+</section>
+
+<!-- 7 -->
+<section id="che-khuat" tabindex="-1">
+<h2><span class="n">7</span>Thuật toán che khuất hai chiều (<code>core.occlude</code>)</h2>
+<p>LiDAR chỉ đo được bề mặt đầu tiên mà mỗi tia chạm. Sau khi dán một vật vào scene, có hai loại điểm "không thể tồn tại":</p>
+<ul>
+  <li><b>Điểm của vật nằm sau một bề mặt gần hơn</b> (vật xuyên qua tường, sau xe khác): tia đã dừng ở bề mặt gần.</li>
+  <li><b>Điểm scene nằm sau vật</b> (mặt đường, xe phía sau): tia giờ dừng ở vật nên không tới được đó. Đây là "bóng" của vật.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 760 220" role="img" aria-labelledby="f-occ-t">
+  <title id="f-occ-t">Che khuất hai chiều: vật bị scene che, và scene nằm trong bóng của vật</title>
+  <circle cx="60" cy="110" r="10" fill="var(--accent)"/><text x="60" y="140" text-anchor="middle" class="muted">cảm biến</text>
+  <path class="ln" d="M70,110 L720,40" stroke-dasharray="4 4"/><path class="ln" d="M70,110 L720,180" stroke-dasharray="4 4"/>
+  <rect x="300" y="78" width="70" height="64" rx="4" fill="var(--c2)" opacity="0.35" stroke="var(--c2)"/>
+  <text x="335" y="70" text-anchor="middle">vật chèn</text>
+  <path d="M370,78 L720,47 L720,172 L370,142 z" fill="var(--c3)" opacity="0.12"/>
+  <text x="560" y="115" text-anchor="middle">bóng của vật: điểm scene ở đây bị xoá</text>
+  <rect x="200" y="150" width="30" height="36" fill="var(--c5)" opacity="0.6"/><text x="215" y="204" text-anchor="middle" class="muted">vật cản gần</text>
+  <text x="560" y="140" text-anchor="middle" class="muted">(keep_scene = false)</text>
+  <text x="335" y="166" text-anchor="middle" class="muted">điểm vật sau vật cản: xoá (keep_obj = false)</text>
+</svg>
+<figcaption>Cả hai phép làm trên cùng một ảnh cầu (range image).</figcaption>
+</figure>
+<h3>7.1 Ảnh cầu</h3>
+<p class="eq">hàng = ⌊(el + 90°) / 0,5°⌋, &nbsp; cột = ⌊az / 0,4°⌋ mod 900, &nbsp; el = arcsin(<var>z</var>/<var>r</var>), &nbsp; az = atan2(<var>y</var>, <var>x</var>)
+<small>Lưới 360 × 900 pixel. Ở 20 m một pixel rộng khoảng 0,14 m và cao 0,17 m. Pixel thô hơn bước của cảm biến theo phương vị, nên vài tia liền nhau dồn vào một pixel; theo góc ngẩng, các vòng quét cách nhau khoảng 1,3° nên giữa hai vòng có 1–2 hàng pixel trống.</small></p>
+<pre><code>D_scene[pixel] = min độ sâu các điểm scene rơi vào pixel  (bỏ điểm r ≤ 1 m: tia rỗng của nuScenes)
+D_vật[pixel]   = min độ sâu các điểm vật rơi vào pixel</code></pre>
+<h3>7.2 Chiều 1: vật bị scene che</h3>
+<p class="eq">keep_obj(<var>p</var>) ⇔ <var>r</var><sub>p</sub> ≤ <var>D</var><sub>scene</sub>[pixel(<var>p</var>)] + ε, &nbsp; ε = 0,3 m
+<small>Pixel không có điểm scene có D = ∞ nên điểm vật luôn được giữ. ε cho phép nhiễu đo và việc hai bề mặt gần nhau rơi chung pixel (ví dụ chân người chạm mặt đường).</small></p>
+<h3>7.3 Chiều 2: scene trong bóng của vật</h3>
+<pre><code>sil  = binary_closing(D_vật &lt; ∞, ô 5×5)       # hình bóng của vật, lấp khe giữa các vòng quét
+near = minimum_filter(D_vật, 5×5)              # độ sâu gần nhất của vật quanh mỗi pixel
+keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></pre>
+<ul>
+  <li><b>Vì sao closing 5×5</b>: điểm của vật chỉ nằm trên các hàng của vòng quét. Không lấp thì bóng có sọc: điểm mặt đường lọt qua khe giữa hai vòng, trông như vật trong suốt. 5 hàng = 2,5° đủ phủ khoảng cách giữa các vòng (khoảng 1,3°).</li>
+  <li><b>Vì sao minimum filter</b>: pixel được lấp bằng closing chưa có độ sâu; lấy độ sâu gần nhất của vật ở lân cận làm mốc.</li>
+  <li>Điểm scene đứng trước vật (r nhỏ hơn) không bị đụng tới.</li>
+</ul>
+<h3>7.4 Trong pipeline</h3>
+<ol>
+  <li>Cắt điểm scene nằm trong hộp mới (thứ đang chiếm chỗ của vật).</li>
+  <li>Chạy <code>occlude(rest, điểm_vật)</code>.</li>
+  <li>Vật còn dưới max(5, 25%) điểm thì loại vị trí.</li>
+  <li>Ghép <code>rest[keep_s]</code> với <code>điểm_vật[keep_o]</code>; nhãn thật mất hết điểm thì bỏ.</li>
+</ol>
+<p>Checker dùng lại đúng phép này theo chiều ngược: tách điểm trong hộp chèn ra, chạy <code>occlude</code>, đếm điểm vật còn thấy (E5, W5) và số điểm scene nằm trong bóng (W7). Trên vật thật, tỉ lệ điểm scene sau vật ÷ điểm vật có P95 = 0,30; vật dán kiểu B0 có trung vị 0,69. Ngưỡng W7 = 0,5 nằm giữa.</p>
+<h3>7.5 Giới hạn</h3>
+<ul>
+  <li>Chưa xử lý chỗ nối ±180° của ảnh cầu: vật nằm đúng sau lưng xe có thể thiếu một mép bóng.</li>
+  <li>Hàng pixel tính theo góc ngẩng, không theo chỉ số vòng quét; có cột ring thì nên lấy hàng = ring.</li>
+  <li>Không mô phỏng phản xạ nhiều lần, tia mép (mixed pixel) hay điểm "lửng" giữa vật và nền ở mép vật.</li>
+  <li>Bóng xoá điểm chứ không ghi "tia không phản hồi" như nuScenes làm với tia rỗng.</li>
+</ul>
+<div class="key"><b>Thông điệp cho slide</b>Mỗi tia chỉ có một điểm đầu tiên. Z-buffer trên ảnh cầu áp đúng luật đó theo hai chiều: vật sau tường mất điểm, mặt đường sau vật mất điểm. Thiếu chiều thứ hai là dấu hiệu dễ nhận nhất của dữ liệu dán (B0).</div>
+</section>
+
+<!-- 8 -->
+<section id="checker" tabindex="-1">
+<h2><span class="n">8</span>Checker và bẫy QC (<code>validate.py</code>)</h2>
+<p>Checker độc lập với bộ sinh: chấm mọi hộp chèn bằng một <code>Ground</code> dựng lại từ scene đã sửa. Mã E chặn (scene không hợp lệ), mã W chỉ cảnh báo cho người duyệt.</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-codes">
+<table>
+<caption id="cap-codes">Mã lỗi của checker</caption>
+<thead><tr><th>Mã</th><th>Điều kiện</th><th>Loại</th></tr></thead>
+<tbody>
+<tr><th>E1_overlap</th><td>Hộp chèn giao hộp khác hoặc xe mang cảm biến trên BEV</td><td>Tiêu chí của đề</td></tr>
+<tr><th>E2_off_road</th><td>Đáy hộp không nằm trọn trên vùng lái được</td><td>Tiêu chí của đề</td></tr>
+<tr><th>E3_float / E3_sink</th><td>Đáy cao hơn mặt đất &gt; 0,45 m / thấp hơn &gt; 0,25 m</td><td>Tiêu chí của đề</td></tr>
+<tr><th>E4_occupied</th><td>Chỗ đặt vốn có vật cản trong scene gốc</td><td>Thêm</td></tr>
+<tr><th>E5_empty</th><td>Sau z-buffer vật không còn điểm nào (nhãn ma)</td><td>Thêm</td></tr>
+<tr><th>W5_sparse</th><td>Còn dưới 5 điểm nhìn thấy</td><td>Cảnh báo</td></tr>
+<tr><th>W6_density</th><td>Số điểm nhìn thấy ngoài [P5/2; 2·P95] của vật thật cùng lớp, cùng bin 10 m (bin cần ≥ 8 mẫu)</td><td>Cảnh báo</td></tr>
+<tr><th>W7_no_shadow</th><td>Số điểm scene nằm sau vật &gt; 50% số điểm của vật (thiếu bóng che)</td><td>Cảnh báo</td></tr>
+<tr><th>W8_wrong_way</th><td>Phương tiện trong làn lệch hướng làn &gt; 126° (chỉ khi có bản đồ)</td><td>Cảnh báo</td></tr>
+<tr><th>I_free</th><td>Vật cảnh tai nạn: miễn E1, E2, E4, W8</td><td>Ghi nhận</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li>Ngưỡng E3 bất đối xứng (0,45 / 0,25) vì ước lượng mặt đất hơi thấp; lấy theo selfcheck Day 13.</li>
+  <li><b>Tỉ lệ chính thức</b> dùng E1–E3 (đúng câu chữ của đề). <b>Tỉ lệ mở rộng</b> dùng E1–E5.</li>
+  <li><code>validate.py real</code> chạy checker trên nhãn thật để đo mức báo nhầm nền.</li>
+</ul>
+<h3>Bẫy QC: kiểm định chính checker</h3>
+<p><code>validate.py traps</code> lấy scene đã chèn và cố ý làm hỏng một vật, kèm đáp án <code>MANIFEST.csv</code>: nâng lơ lửng (float), dìm (sink), chồng lên vật khác (overlap), dời ra ngoài đường hoặc vào vật cản (off_road, chấp nhận E2 hoặc E4), xoá hết điểm (empty). Recall của checker = số bẫy bị bắt đúng mã ÷ tổng số bẫy.</p>
+<h3>Khoảng tin cậy Wilson 95%</h3>
+<p>Mọi tỉ lệ k/n trong báo cáo kèm khoảng Wilson. Khoảng này vẫn đúng khi tỉ lệ sát 0% hoặc 100%, nơi khoảng chuẩn p ± 1,96·√(p(1−p)/n) sụp về độ rộng 0.</p>
+<p class="eq"><var>p</var> = <var>k</var>/<var>n</var>, &nbsp; <var>z</var> = 1,96
+<br>tâm = ( <var>p</var> + <var>z</var>²/(2<var>n</var>) ) / ( 1 + <var>z</var>²/<var>n</var> )
+<br>nửa độ rộng = <var>z</var> · √( <var>p</var>(1−<var>p</var>)/<var>n</var> + <var>z</var>²/(4<var>n</var>²) ) / ( 1 + <var>z</var>²/<var>n</var> )
+<small>Ví dụ: 404/404 cho [99%, 100%] chứ không phải "đúng 100%". 24/24 trên VF chỉ cho [86%, 100%] vì n nhỏ.</small></p>
+<div class="key"><b>Thông điệp cho slide</b>Checker được kiểm bằng bẫy: bắt 235/236 lỗi chèn sẵn (Wilson 95%: 98–100%), báo nhầm 1/972 vật sạch.</div>
+</section>
+
+<!-- 9 -->
+<section id="thoi-tiet" tabindex="-1">
+<h2><span class="n">9</span>Mô phỏng thời tiết (<code>weather.py</code>)</h2>
+<p>Đề mô tả mưa là "bỏ ngẫu nhiên p% số điểm". Đó là lỗi mật độ cảm biến, không phải mưa: mưa thật làm mất điểm theo khoảng cách và độ phản xạ, và mất dồn vào mặt đường. Tool giữ mô hình bỏ đều làm baseline (<code>naive</code>) và thêm hai mô hình vật lý.</p>
+<h3>Cơ chế chung: phương trình LiDAR</h3>
+<p class="eq"><var>P</var><sub>nhận</sub> ∝ <var>ρ</var> · e<sup>−2<var>α</var><var>R</var></sup> / <var>R</var>²
+<small>ρ: độ phản xạ; α: hệ số tắt dần của không khí (1/m); R: khoảng cách. Hệ số 2 vì tia đi và về.</small></p>
+<p>Một điểm có mặt trong trời quang nghĩa là công suất của nó đã vượt ngưỡng. Giả định vật phản xạ kém nhất (ρ<sub>min</sub> = 0,05) ở tầm xa nhất (R<sub>max</sub> = phân vị 99,5 của R) vừa đủ ngưỡng, suy ra <b>biên độ dư</b> của từng điểm:</p>
+<p class="eq"><var>m</var> = (<var>ρ</var> / <var>ρ</var><sub>min</sub>) · (<var>R</var><sub>max</sub> / <var>R</var>)² &nbsp; (điểm thường)
+<br><var>m</var> = (<var>ρ</var> / <var>ρ</var><sub>min</sub>) · (<var>R</var><sub>max, đất</sub> / <var>R</var>)³ &nbsp; (điểm mặt đất)
+<br><var>ρ</var> = <var>ρ</var><sub>min</sub> + (1 − <var>ρ</var><sub>min</sub>) · hạng(intensity)
+<small>Mặt đất bị quét ở góc sượt: cos(góc tới) ∝ 1/R nên công suất ∝ 1/R³. ρ lấy từ hạng intensity (0 đến 1) nên không phụ thuộc thang đo của từng cảm biến.</small></p>
+<p class="eq">Điểm còn lại ⇔ SNR = <var>m</var> · e<sup>−2<var>α</var><var>R</var></sup> ≥ 1</p>
+<p>Điểm còn lại cũng bị sửa:</p>
+<ul>
+  <li><b>Tối đi</b>: intensity × e<sup>−2αR</sup>.</li>
+  <li><b>Nhiễu khoảng cách</b> tăng khi SNR giảm (theo LISA, σ ∝ 1/√SNR), tối đa 2 cm: σ = 0,02 m / √max(SNR, 1).</li>
+</ul>
+<h3>Sương mù</h3>
+<p class="eq"><var>α</var> = 3 / <var>V</var> &nbsp; (Koschmieder; V = tầm nhìn, m)
+<small>Ví dụ V = 50 m: α = 0,06 /m. V = 100 m: α = 0,03 /m.</small></p>
+<p><b>Tán xạ ngược</b>: 15% số điểm mất biến thành điểm gần cảm biến trên cùng tia, khoảng cách mới r ~ phân bố mũ với trung bình 1/(2α), cắt trong [1,5 m, R], intensity bằng mức thấp nhất.</p>
+<h3>Mưa</h3>
+<p class="eq"><var>α</var><sub>LISA</sub> = 3,8·10<sup>−4</sup> · <var>I</var><sup>0,6</sup> &nbsp; (mặc định) &nbsp;&nbsp; <var>α</var><sub>Goodin</sub> = 0,01 · <var>I</var><sup>0,6</sup>
+<small>I = cường độ mưa, mm/giờ. Hai nguồn lệch nhau khoảng 26 lần (ở 25 mm/giờ: 0,0026 /m so với 0,069 /m), nên không chọn bằng mắt mà khớp với dữ liệu thật (bảng dưới). Thêm 3·I điểm giọt mưa ở 1,5–8 m quanh cảm biến; mưa không dùng tán xạ ngược.</small></p>
+<h3>Mặt đường ướt (khớp với mưa thật nuScenes)</h3>
+<p>Mặt đường ướt phản xạ gương: tia tới càng sượt (càng xa) càng ít quay về. Điểm mặt đất mất thêm với xác suất:</p>
+<p class="eq"><var>p</var><sub>mất</sub>(<var>r</var>) = <var>L</var><sub>max</sub> · <var>w</var> · ( 1 − e<sup>−max(<var>r</var> − <var>R</var><sub>0</sub>, 0) / <var>S</var></sup> ), &nbsp; <var>L</var><sub>max</sub> = 0,60, &nbsp; <var>R</var><sub>0</sub> = 6 m, &nbsp; <var>S</var> = 8 m
+<br>intensity<sub>đất</sub> × (1 − 0,87 · <var>w</var>)
+<small>w ∈ [0, 1] = độ ướt; w = 1 tái hiện ngày mưa của nuScenes. Thứ tự mất: nửa theo hạng intensity (điểm tối mất trước), nửa ngẫu nhiên. Bốn tham số (L<sub>max</sub>, R<sub>0</sub>, S, 0,87) khớp trên 56 scene mưa so với 29 scene khô ở Boston.</small></p>
+<h3>Bụi nước sau xe đang chạy</h3>
+<p>Không thêm tia mới. Mỗi xe đang chạy (<code>moving</code> khác false) kéo theo một khối hộp sau đuôi: dài 7 m, cao 1,3 m từ đáy hộp, rộng hơn xe 0,3 m mỗi bên. Tia nào của scene xuyên qua khối (cắt tia với hộp bằng phương pháp slab) thì có xác suất dội lại sớm từ trong khối:</p>
+<p class="eq"><var>p</var> = ( 1 − e<sup>−<var>σ</var> · <var>s</var> · <var>ℓ</var></sup> ) · e<sup>−<var>b</var> / <var>F</var></sup>, &nbsp; <var>σ</var> = 0,35 /m, &nbsp; <var>F</var> = 3 m
+<small>s ∈ [0, 1] = cường độ bụi; ℓ = đoạn tia nằm trong khối, trước khi chạm điểm đang có; b = khoảng cách từ điểm bụi tới đuôi xe. Điểm trượt dọc tia về gần cảm biến, intensity thấp. Vì vậy bụi cũng che bớt chính chiếc xe. Tham số là ước lượng, chưa khớp dữ liệu thật (SemanticSpray là nguồn để khớp).</small></p>
+<h3>Baseline bỏ đều (<code>naive</code>)</h3>
+<p class="eq">bỏ mỗi điểm với xác suất <var>p</var>, rồi cộng nhiễu Gauss σ = 2 cm mỗi trục</p>
+<figure>
+<svg viewBox="0 0 640 300" role="img" aria-labelledby="f-wx-t f-wx-d">
+  <title id="f-wx-t">Hệ số truyền hai chiều và tỉ lệ giữ điểm mặt đường theo khoảng cách</title>
+  <desc id="f-wx-d">Sương 50 m giảm nhanh nhất, Goodin 25 mm/giờ gần như sương 50 m, LISA 25 mm/giờ gần như không đổi, mặt đường ướt giữ khoảng 40% ở xa.</desc>
+  <g class="ax">
+    <line x1="48" y1="16" x2="48" y2="256"/><line x1="48" y1="256" x2="608" y2="256"/>
+    <line x1="48" y1="76" x2="608" y2="76" stroke-dasharray="2 4"/><line x1="48" y1="136" x2="608" y2="136" stroke-dasharray="2 4"/><line x1="48" y1="196" x2="608" y2="196" stroke-dasharray="2 4"/>
+  </g>
+  <text x="40" y="20" text-anchor="end" class="muted">1,0</text><text x="40" y="140" text-anchor="end" class="muted">0,5</text><text x="40" y="260" text-anchor="end" class="muted">0</text>
+  <text x="48" y="276" text-anchor="middle" class="muted">0</text><text x="141" y="276" text-anchor="middle" class="muted">10</text><text x="235" y="276" text-anchor="middle" class="muted">20</text><text x="328" y="276" text-anchor="middle" class="muted">30</text><text x="421" y="276" text-anchor="middle" class="muted">40</text><text x="515" y="276" text-anchor="middle" class="muted">50</text><text x="608" y="276" text-anchor="middle" class="muted">60 m</text>
+  <path fill="none" stroke="var(--c3)" stroke-width="2.5" d="M48,16 67,67 85,107 104,139 123,164 141,184 160,199 179,211 197,221 216,228 235,234 253,239 272,243 291,245 309,248 328,249 347,251 365,252 384,253 403,253 421,254 440,254 459,255 477,255 496,255 515,255 533,256 552,256 571,256 589,256 608,256"/>
+  <path fill="none" stroke="var(--c4)" stroke-width="2.5" d="M48,16 67,43 85,67 104,89 123,107 141,124 160,139 179,152 197,164 216,174 235,184 253,192 272,199 291,206 309,211 328,216 347,221 365,225 384,228 403,231 421,234 440,237 459,239 477,241 496,243 515,244 533,245 552,247 571,248 589,249 608,249"/>
+  <path fill="none" stroke="var(--c5)" stroke-width="2.5" stroke-dasharray="6 4" d="M48,16 67,74 85,118 104,151 123,176 141,196 160,210 179,221 197,230 216,236 235,241 253,244 272,247 291,249 309,251 328,252 347,253 365,254 384,254 403,255 421,255 440,255 459,255 477,256 496,256 515,256 533,256 552,256 571,256 589,256 608,256"/>
+  <path fill="none" stroke="var(--c1)" stroke-width="2.5" d="M48,16 67,19 85,21 104,23 123,26 141,28 160,31 179,33 197,35 216,38 235,40 253,42 272,44 291,47 309,49 328,51 347,53 365,55 384,57 403,59 421,61 440,63 459,65 477,67 496,69 515,71 533,73 552,75 571,77 589,79 608,81"/>
+  <path fill="none" stroke="var(--c2)" stroke-width="2.5" d="M48,16 104,16 123,48 141,73 160,92 179,107 197,119 216,128 235,135 253,141 272,145 291,148 309,151 328,153 347,154 365,156 384,157 403,157 421,158 440,158 459,159 477,159 496,159 515,159 533,160 552,160 571,160 589,160 608,160"/>
+</svg>
+<ul class="legend">
+  <li><i style="color:var(--c3)"></i>Sương, V = 50 m: e<sup>−2αR</sup></li>
+  <li><i style="color:var(--c4)"></i>Sương, V = 100 m</li>
+  <li><i class="dash" style="color:var(--c5)"></i>Mưa 25 mm/giờ, Goodin</li>
+  <li><i style="color:var(--c1)"></i>Mưa 25 mm/giờ, LISA</li>
+  <li><i style="color:var(--c2)"></i>Mặt đường ướt, w = 1: 1 − p<sub>mất</sub></li>
+</ul>
+<figcaption>Hệ số truyền hai chiều chưa phải tỉ lệ điểm còn lại: điểm gần và sáng có biên độ dư m lớn nên vẫn sống. Hình cho thấy vì sao mưa LISA gần như không làm mất điểm, còn phần mất của mưa thật đến từ mặt đường ướt.</figcaption>
+</figure>
+<h3>Hiệu chỉnh trên mưa thật (<code>calib_rain.py</code>)</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-rain">
+<table>
+<caption id="cap-rain">nuScenes trainval06: 56 scene mưa, 29 scene khô, Boston, 3.444 keyframe</caption>
+<thead><tr><th></th><th class="num">Khô</th><th class="num">Mưa thật</th><th class="num">Mưa mô phỏng</th><th class="num">Bỏ đều 30%</th></tr></thead>
+<tbody>
+<tr><th>Tia có phản hồi mỗi lần quét</th><td class="num">24.285</td><td class="num">21.512</td><td class="num">22.419</td><td class="num">17.001</td></tr>
+<tr><th>Intensity trung vị mặt đường 5–15 m</th><td class="num">9,52</td><td class="num">1,23</td><td class="num">1,46</td><td class="num">9,54</td></tr>
+<tr><th>Điểm lạ gần cảm biến 2,5–6 m</th><td class="num">481</td><td class="num">636</td><td class="num">524</td><td class="num">361</td></tr>
+<tr><th>Điểm mặt đất còn lại 15–20 m</th><td class="num">100%</td><td class="num">45%</td><td class="num">41%</td><td class="num">70%</td></tr>
+<tr><th>Điểm mặt đất còn lại 25–30 m</th><td class="num">100%</td><td class="num">31%</td><td class="num">33%</td><td class="num">70%</td></tr>
+<tr><th>Điểm trên vật thể còn lại 15–20 m</th><td class="num">100%</td><td class="num">98%</td><td class="num">100%</td><td class="num">70%</td></tr>
+<tr><th>Sai lệch đường cong điểm mặt đất so với mưa thật</th><td class="num">0,634</td><td class="num">0</td><td class="num good">0,079</td><td class="num bad">0,409</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li>Mưa thật: LiDAR mất 11% số tia phản hồi, dồn vào mặt đường (tối đi 87%, mất 39–69% số điểm ở 10–35 m). Điểm trên vật thể gần như không đổi.</li>
+  <li>Bỏ đều sai dạng: bỏ đường và vật như nhau, không làm đường tối.</li>
+  <li>Goodin quá mạnh. LISA đúng bậc độ lớn và ảnh hưởng nhỏ.</li>
+  <li>Mô hình đường ướt giải thích khoảng 2/3 mức giảm số tia phản hồi.</li>
+</ul>
+<div class="key"><b>Thông điệp cho slide</b>Mưa thật không làm mất điểm đều: nó làm mặt đường tối và mất điểm theo khoảng cách, còn vật thể gần như nguyên. Mô hình đường ướt 4 tham số đưa sai lệch từ 0,409 (bỏ đều) xuống 0,079.</div>
+</section>
+
+<!-- 10 -->
+<section id="hiem" tabindex="-1">
+<h2><span class="n">10</span>Tình huống hiếm</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Vật từ mô hình 3D (<code>mesh.py</code>)</h4>
+    <p>Không dán điểm của cảm biến khác. Bắn lại đúng chùm tia của scene đích vào lưới tam giác:</p>
+    <ul>
+      <li>Có cột ring (nuScenes): mỗi vòng quét một góc ngẩng (trung vị của vòng), bước góc phương vị = 2π ÷ số điểm của vòng dày nhất.</li>
+      <li>Không có: dùng hướng của các điểm scene trong vùng góc của vật.</li>
+      <li>Nhiễu khoảng cách dọc tia 1,5 cm; tối đa 20.000 tia mỗi vật.</li>
+      <li>Dựng sẵn: bò 2,3 × 0,75 × 1,45 m, trâu 2,6 × 0,95 × 1,55 m (có sừng), chó, dê, hươu (chung khung bốn chân).</li>
+      <li>Nhập <code>.obj</code>: mét, x = hướng đầu, z = lên; tối đa 5 MB, 200 nghìn đỉnh, 400 nghìn mặt; kích thước 0,1–20 m.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Quỹ đạo nhiều frame (<code>insert.trajectory</code>)</h4>
+    <ul>
+      <li>Vật đi thẳng đều trong hệ toàn cục, đổi về hệ cảm biến của từng frame theo <code>pose</code> và thời điểm. Chuyển động của xe mang cảm biến đã được bù.</li>
+      <li>Cả quỹ đạo chung một mã <code>track</code> và một kích thước hộp; sang CVAT thành một track.</li>
+      <li>Cần pose từng frame (VF không có).</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Cảnh tai nạn (<code>free</code>, <code>tip</code>)</h4>
+    <ul>
+      <li>Bỏ luật vị trí: trên đường, chồng vật, vật cản, chiều làn, chênh mặt đất.</li>
+      <li>Vẫn giữ: bám mặt đất, che khuất, không đè xe mang cảm biến, ≥ 5 điểm.</li>
+      <li>Tư thế nằm nghiêng (90°) hoặc lật ngửa (180°): xoay điểm quanh trục dọc thân; nằm nghiêng thì hộp đổi chỗ rộng ↔ cao, đáy giữ độ cao cũ.</li>
+      <li>Checker gắn <code>I_free</code> và miễn E1, E2, E4, W8.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Mưa to và bụi nước</h4>
+    <ul>
+      <li>Cường độ mưa 5–150 mm/giờ; trên 30 mm/giờ là ngoại suy.</li>
+      <li>Bụi nước chỉ sau xe có thuộc tính <code>vehicle.moving</code> của nuScenes.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<!-- 11 -->
+<section id="spec" tabindex="-1">
+<h2><span class="n">11</span>Bản mô tả cảnh (<code>scenespec.py</code>)</h2>
+<p>Thay vì đặt tay từng frame, viết một JSON nói cảnh cần gì. <code>scenespec.py</code> chọn frame, tìm chỗ đặt được trong vùng đó và sinh danh sách vị trí đặt tay. Mọi vật vẫn qua <code>insert.fit</code> và checker: bản mô tả không có cách nào bỏ qua hai phép kiểm đó. Đây là phần AI viết khi tool chạy qua MCP.</p>
+<p>Bản mẫu <code>scenarios/gia-suc-qua-duong.json</code> (rút gọn khoảng trắng):</p>
+<pre><code>{
+  "prompt": "Tạo cho tôi 1 bộ dataset với cảnh trâu bò đi qua đường",
+  "frames":  {"where": {"desc_any": ["intersection", "turn", "crosswalk"]}, "scenes": 12, "length": 8},
+  "objects": [{
+    "label": "buffalo", "count": [2, 4],
+    "where": {"zone": "crossing", "range": [8, 30]},
+    "heading": "across", "group": {"spacing": [1.5, 3.0]},
+    "motion": {"type": "cross", "speed": 1.0}
+  }],
+  "weather": {"model": "none"},
+  "seed": 42
+}</code></pre>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-spec">
+<table>
+<caption id="cap-spec">Các trường</caption>
+<thead><tr><th>Trường</th><th>Ý nghĩa</th></tr></thead>
+<tbody>
+<tr><th><code>frames.where</code></th><td>Lọc frame: <code>desc_any</code>, <code>desc_all</code>, <code>location</code>, <code>max_objects</code>, <code>has_labels</code>, <code>min_road_m2</code></td></tr>
+<tr><th><code>frames.scenes</code>, <code>length</code></th><td>Số cảnh xin, số frame liên tiếp mỗi cảnh. Mỗi frame gốc chỉ dùng một lần</td></tr>
+<tr><th><code>objects[].where.zone</code></th><td><code>ego_lane</code>, <code>oncoming_lane</code>, <code>road</code>, <code>roadside</code>, <code>crossing</code>, <code>anywhere</code> (bỏ luật vị trí). Không bản đồ: làn = dải thẳng 3,5 m trước xe</td></tr>
+<tr><th><code>objects[].where.hidden_by</code></th><td>Chỉ đặt trong bóng (nhìn từ cảm biến) của vật thật đứng yên thuộc các lớp cho trước</td></tr>
+<tr><th><code>heading</code></th><td><code>along</code>, <code>against</code> (bỏ riêng luật chiều làn), <code>across</code>, <code>random</code>, hoặc góc radian</td></tr>
+<tr><th><code>group.spacing</code></th><td>Mỗi thành viên cách thành viên gần nhất trong khoảng này</td></tr>
+<tr><th><code>motion</code></th><td><code>{"type": static | cross | along, "speed": m/giây}</code>; vật cách xe mang cảm biến ≥ 5 m ở mọi frame</td></tr>
+<tr><th><code>weather</code></th><td><code>none</code>, <code>naive</code>, <code>fog</code>, <code>rain</code> với <code>v</code> 20–600 m, <code>rate</code> 1–200 mm/giờ, <code>p</code>, <code>wet</code>, <code>spray</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3>Vùng bóng của <code>hidden_by</code></h3>
+<p class="eq">vùng = phần nằm sau mặt xa của vật che 0,2–3 m dọc tia, nới 0,6 m mỗi mép; giữ vị trí có phần điểm còn thấy trong [0,25; 0,7] (mặc định)
+<small>0,25 là sàn của phép kiểm che khuất trong <code>fit</code>. Dùng cho cảnh "trẻ em chạy ra từ sau xe đỗ".</small></p>
+<h3>Tìm chỗ và bỏ cuộc</h3>
+<ul>
+  <li>Ứng viên xoay vòng giữa các scene; mỗi vật thử tối đa 8 ô; tối đa 12 vật mỗi frame, 500 frame mỗi lô.</li>
+  <li>Bỏ cuộc sau 20 × (1 + số cảnh đã đạt) cảnh hỏng liên tiếp: bản mô tả có lẽ đòi điều dữ liệu không có. Bản mô tả hiếm nhưng làm được vẫn chạy hết ứng viên.</li>
+  <li>Lý do loại được đếm và trả về: <code>off_road</code>, <code>overlap</code>, <code>occluded</code>, <code>no_donor</code>, <code>no_cover</code>, <code>too_visible</code>, <code>path_off_road</code>, <code>ego_path</code>, <code>no_yaw</code>.</li>
+</ul>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-scn">
+<table>
+<caption id="cap-scn">Bản mẫu trong <code>scenarios/</code></caption>
+<thead><tr><th>Bản mô tả</th><th>Xin</th><th>Được</th><th>Hợp lệ theo checker</th></tr></thead>
+<tbody>
+<tr><th>Gia súc qua đường: 2–4 trâu đi nhóm băng ngang, 1 m/giây, cảnh 8 frame</th><td>12 cảnh</td><td>12 cảnh, 96 frame, 27 con; 51 giây</td><td>96/96 frame</td></tr>
+<tr><th>Mưa trong phố: 25 mm/giờ có bụi nước, không chèn vật</th><td>40 frame</td><td>40 frame</td><td>không áp dụng</td></tr>
+<tr><th>Trẻ em sau xe đỗ: lộ 25–70%, chạy cắt ngang 2,5 m/giây, cảnh 6 frame</th><td>20 cảnh</td><td>20 cảnh, 120 frame trên <code>nusc_tv06_extra</code>; 3,5 phút</td><td>thử nghiệm</td></tr>
+<tr><th>Xe tải lật chắn làn trong sương; đám đông qua ngã tư; ô tô ngược chiều</th><td>3 cảnh mỗi bản</td><td>đủ trên <code>nusc_plus.json</code></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<div class="key"><b>Thông điệp cho slide</b>Người dùng (hoặc AI) mô tả cảnh bằng ý nghĩa: vật gì, vùng nào, bao nhiêu, đi thế nào, thời tiết gì. Tool tự tìm toạ độ và tự bảo đảm vật lý; mô tả sai thì bị từ chối kèm lý do.</div>
+</section>
+
+<!-- 12 -->
+<section id="studio" tabindex="-1">
+<h2><span class="n">12</span>Studio trên máy (<code>app.py</code>)</h2>
+<p><code>python3 app.py</code>, mở <code>http://localhost:8932</code>. Server chỉ nghe trên 127.0.0.1 và từ chối yêu cầu từ trang web khác. Năm màn hình theo thứ tự làm việc:</p>
+<ol>
+  <li><b>Dữ liệu</b>: chọn bộ trong <code>data/</code>, xem số frame, số nhãn theo lớp, có bản đồ hay không.</li>
+  <li><b>Tạo lô</b>: B0 hoặc P1, số vật, số scene, lớp được chèn, thời tiết, ưu tiên lớp hiếm, trộn scene bẫy; thanh tiến độ. Thẻ <b>Tạo từ bản mô tả cảnh</b> và <b>Tạo từ câu lệnh</b>. Mỗi lô lưu ở <code>runs/&lt;mã lô&gt;/</code>.</li>
+  <li><b>Kết quả</b>: tỉ lệ hợp lệ, mã lỗi, cân bằng lớp, kết quả người duyệt; so hai lô; xuất CVAT 3D và báo cáo; nút <b>Đẩy sang CVAT trên máy</b>.</li>
+  <li><b>Duyệt</b>: người duyệt xem từng scene, kết luận, chọn lý do (phím 1–3); ghi <code>reviews.csv</code> kèm thời gian. Mặc định duyệt mù (ẩn kết quả của máy).</li>
+  <li><b>Thử nhanh</b>: đổi tham số trên một scene và xem ngay, 2D từ trên hoặc 3D có khối low poly.</li>
+</ol>
+<h3>Trong màn Thử nhanh</h3>
+<div class="grid2">
+  <div class="card"><h4>Đặt tay</h4><p>Bấm bản đồ hoặc nhập x, y; kéo chuột, nhập góc hoặc nút Xoay để chọn hướng. Vật đạt màu xanh, có lỗi màu cam, vị trí không đặt được là cột cam ghi rõ lý do. Nền tô màu cho biết vùng đặt được.</p></div>
+  <div class="card"><h4>Kho mẫu vật</h4><p>Lưới mọi mẫu, lọc theo lớp, sắp theo số điểm hoặc khoảng cách. Xem 3D: hộp, hướng đầu, mặt đã quét, khe đáy với mặt đất. "Đặt bằng mẫu này", "Loại khỏi kho", "Xem mẫu nguồn" của vật đã chèn.</p></div>
+  <div class="card"><h4>Đặt theo vùng</h4><p>Chọn lớp, số lượng, vùng (cắt ngang trước xe, làn mình, làn ngược chiều, lề, bất kỳ), hướng, đi nhóm. Dùng bộ đặt vật của bản mô tả cảnh cho frame đang xem.</p></div>
+  <div class="card"><h4>Xuất sang CVAT</h4><p>Tạo task 3D ở <code>localhost:8080</code> qua REST bằng phiên đăng nhập CVAT sẵn có của trình duyệt (không nhập mật khẩu). Cuboid mang <code>origin = real | synthetic</code>. Ảnh 6 camera kèm file thông số (<code>intrinsicMatrix</code> 3×3, <code>extrinsicMatrix</code> 3×4); CVAT từ 2.84 tự chiếu cuboid lên ảnh.</p></div>
+</div>
+</section>
+
+<!-- 13 -->
+<section id="web" tabindex="-1">
+<h2><span class="n">13</span>Bản web: LiDAR Scene Studio</h2>
+<ul>
+  <li>Trang tĩnh, chạy trọn trong trình duyệt; không có máy chủ xử lý, dữ liệu không rời máy người dùng.</li>
+  <li>Cùng các file của nhân, chạy bằng <b>Pyodide</b> (Python biên dịch sang WebAssembly) trong Web Worker. Không tải scipy: <code>core.py</code> dùng <code>nd.py</code> thay 5 hàm <code>scipy.ndimage</code>.</li>
+  <li>Riêng của bản web: <code>webapi.py</code> (mở dữ liệu, xuất), <code>worker.js</code>, <code>app.js</code> + three.js.</li>
+  <li>Bố cục kiểu studio (tham khảo Rerun, Foxglove): thanh trên · bảng trái (thư viện lớp, danh sách vật kèm trạng thái) · khung 3D có bản đồ nhỏ và dòng thời gian · bảng phải 3 tab (Thuộc tính, Môi trường, Hiển thị) · thanh trạng thái.</li>
+  <li>Thao tác: phím 1–9 cầm vật; bóng mờ báo trước chỗ đặt được kèm lý do; bấm để đặt, giữ và kéo để chọn hướng; Q/E xoay 15°; Ctrl+Z hoàn tác. Lưu/mở "công thức" (mọi vật, thời tiết, seed).</li>
+  <li>Xuất gói <code>lidar-scene-studio.zip</code>: <code>task.zip</code>, <code>annotations.zip</code>, <code>labels.json</code>, <code>recipe.json</code>.</li>
+  <li>Đo được: khởi động 1 giây khi đã có bộ đệm (lần đầu tải khoảng 20 MB); đặt một vật 150–270 ms. Zip CVAT thật 6 frame, 94 nhãn, 36 ảnh: đặt 3 vật, xuất, nhập lại CVAT 2.84 đủ cả.</li>
+  <li>Giới hạn: không có bản đồ nên vùng lái được là ước lượng hình học và mặc định không chặn; kho vật quét tối đa 60 frame.</li>
+</ul>
+</section>
+
+<!-- 14 -->
+<section id="ai" tabindex="-1">
+<h2><span class="n">14</span>MCP và ô câu lệnh</h2>
+<p>Người dùng gõ "Tạo cho tôi một bộ dataset với cảnh trâu bò đi qua đường". AI xem bộ dữ liệu, viết bản mô tả cảnh, thử, sửa, chạy lô, báo tiến độ, trả gói CVAT. AI chỉ nhận số liệu tóm tắt (và ảnh nhìn từ trên nếu tự xin), không nhận point cloud.</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-mcp">
+<table>
+<caption id="cap-mcp">Công cụ của <code>mcp_server.py</code></caption>
+<thead><tr><th>Tool</th><th>Việc</th></tr></thead>
+<tbody>
+<tr><th><code>list_datasets</code>, <code>describe_dataset</code></th><td>Các bộ; số vật nguồn mỗi lớp, mô hình 3D, có bản đồ, có pose, từ khoá mô tả scene</td></tr>
+<tr><th><code>spec_reference</code></th><td>Từ vựng của bản mô tả cảnh và các bản mẫu</td></tr>
+<tr><th><code>find_frames</code>, <code>describe_frame</code></th><td>Frame khớp điều kiện; một frame bằng số (vật có sẵn, chỗ trống, số ô mỗi vùng), tuỳ chọn kèm ảnh</td></tr>
+<tr><th><code>preview_spec</code></th><td>Biên dịch thử vài cảnh, trả lỗi hoặc vị trí đặt và lý do loại</td></tr>
+<tr><th><code>start_dataset</code>, <code>get_status</code>, <code>list_runs</code></th><td>Chạy lô; giai đoạn, phần trăm (chờ tối đa 50 giây mỗi lần hỏi)</td></tr>
+<tr><th><code>export_dataset</code></th><td>Gói CVAT 3D, báo cáo, <code>dataset_card.md</code></td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li>Studio chưa chạy thì MCP tự bật thành tiến trình riêng, nên lô chạy tiếp khi đóng phiên AI.</li>
+  <li><b>Ô câu lệnh</b> trong màn Tạo lô (<code>assistant.py</code>): cùng công cụ, gọi Claude Messages API bằng <code>urllib</code>, tối đa 14 lượt. Bản mô tả nạp vào thẻ "Tạo từ bản mô tả cảnh" để người xem và bấm tạo lô; không lô nào tự chạy. Khoá API chỉ đọc từ biến môi trường <code>ANTHROPIC_API_KEY</code>.</li>
+</ul>
+<div class="key"><b>Thông điệp cho slide</b>AI chỉ viết bản mô tả; tool giữ quyền quyết định vật lý. AI không thể sinh vật lơ lửng hay xuyên tường vì mọi vị trí vẫn qua <code>fit</code> và checker.</div>
+</section>
+
+<!-- 15 -->
+<section id="ket-qua" tabindex="-1">
+<h2><span class="n">15</span>Kết quả và bằng chứng</h2>
+<h3>Tỉ lệ scene hợp lệ, nuScenes v1.0-mini (404 frame × 3 seed)</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-main">
+<table>
+<caption id="cap-main">B0 so với P1, nuScenes mini</caption>
+<thead><tr><th>Nhánh</th><th>Hợp lệ (E1–E3)</th><th>Hợp lệ (E1–E5)</th><th class="num">Vật chèn</th><th class="num">Scene hợp lệ / giờ máy</th></tr></thead>
+<tbody>
+<tr><th>B0 GT-sampling</th><td class="bad">11/404 = 3% (2–5%)</td><td>3%</td><td class="num">1.212</td><td class="num">3.144</td></tr>
+<tr><th>P1 pilot</th><td class="good">404/404 = 100% (99–100%)</td><td>100%</td><td class="num">1.208</td><td class="num">44.489</td></tr>
+<tr><th>P1 ưu tiên lớp hiếm</th><td class="good">404/404 = 100% (99–100%)</td><td>100%</td><td class="num">1.206</td><td class="num">43.071</td></tr>
+</tbody>
+</table>
+</div>
+<p>Lỗi của B0 trên 1.212 vật: 697 không nằm trọn trên vùng lái được, 557 lơ lửng hoặc chìm, 182 đè vật cản, 58 không còn điểm, 595 thiếu bóng che, 38 ngược chiều làn. Trên VF (24 frame): B0 21%, P1 100% (Wilson 86–100%).</p>
+<h3>Bằng chứng không phụ thuộc thiết kế của P1</h3>
+<p>P1 được thiết kế để qua đúng các tiêu chí checker kiểm, nên 100% chưa đủ. Bốn phép đo dưới đây không dùng ngưỡng của checker, hoặc dùng dữ liệu checker chưa thấy.</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-off">
+<table>
+<caption id="cap-off">1. Tâm vật nằm ngoài vùng lái được của bản đồ (<code>tools.py offroad</code>)</caption>
+<thead><tr><th></th><th>Phương tiện</th><th>Người đi bộ</th><th>Rào chắn, cọc tiêu</th><th>Tất cả</th></tr></thead>
+<tbody>
+<tr><th>Nhãn thật nuScenes</th><td>10%</td><td>19%</td><td>52%</td><td>20%</td></tr>
+<tr><th>B0</th><td class="bad">46%</td><td>33%</td><td>50%</td><td class="bad">42%</td></tr>
+<tr><th>P1</th><td class="good">0/511</td><td class="good">0/458</td><td class="good">0/239</td><td class="good">0%</td></tr>
+</tbody>
+</table>
+</div>
+<p><b>2. Bẫy</b>: checker bắt 235/236 lỗi chèn sẵn (Wilson 95%: 98–100%); lọt 1 lỗi chìm. Báo nhầm 1/972 vật sạch.</p>
+<p><b>3. Hướng làn</b>: trong xe thật nằm trong làn, checker chỉ gắn cờ ngược chiều 3 xe. B0 có 38; P1 loại 168 lần thử như vậy.</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-det">
+<table>
+<caption id="cap-det">4. Detector pretrained làm người chấm độc lập (<code>detcheck.py</code>): tỉ lệ được tìm ra</caption>
+<thead><tr><th>Nhóm</th><th class="num">Số cặp</th><th class="num">Vật nguồn</th><th class="num">Vật chèn</th><th class="num">Hiệu (95%)</th></tr></thead>
+<tbody>
+<tr><th>P1, tất cả</th><td class="num">1.205</td><td class="num">78%</td><td class="num good">74%</td><td class="num">−4 (−7 … 0)</td></tr>
+<tr><th>B0, tất cả</th><td class="num">1.214</td><td class="num">76%</td><td class="num bad">41%</td><td class="num">−35 (−39 … −30)</td></tr>
+<tr><th>P1, ô tô 0–20 m</th><td class="num">344</td><td class="num">100%</td><td class="num">98%</td><td class="num">−2 (−4 … −1)</td></tr>
+<tr><th>P1, ô tô 20–50 m</th><td class="num">105</td><td class="num">85%</td><td class="num">60%</td><td class="num">−25 (−35 … −14)</td></tr>
+<tr><th>P1, người đi bộ</th><td class="num">630</td><td class="num">69%</td><td class="num">68%</td><td class="num">−1 (−7 … +6)</td></tr>
+<tr><th>P1 trước khi lọc kho, tất cả</th><td class="num">1.207</td><td class="num">75%</td><td class="num">65%</td><td class="num">−10 (−13 … −6)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Khoảng 95% bằng bootstrap theo vật nguồn. Ô tô 20–50 m còn hở 85% → 60% chưa giải thích (đã loại độ cao mặt đất và điểm sau thân hộp). Kết luận không đổi khi đổi ngưỡng điểm số và khoảng cách khớp.</p>
+<h3>Tiêu chí của đề chặt hơn dữ liệu thật</h3>
+<ul>
+  <li>11% nhãn thật nuScenes giao nhau (trailer 71%, rào chắn 33%, người đi bộ 14%, ô tô 0%).</li>
+  <li>47% nhãn thật không có cả đáy hộp trong vùng lái được. Ô tô: 94% có tâm trên đường nhưng chỉ 63% có cả 9 điểm đáy, vì xe đỗ sát lề chờm qua mép.</li>
+  <li>Vì vậy so sánh có nghĩa là theo từng vật và so với mốc dữ liệu thật.</li>
+</ul>
+<h3>Khi không có bản đồ (<code>verify.py</code>, chạy tool như trên VF nhưng chấm bằng bản đồ của nuScenes)</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-ver">
+<table>
+<caption id="cap-ver">geom (chỉ hình học) so với seg (có lidarseg)</caption>
+<thead><tr><th></th><th>geom</th><th>seg</th></tr></thead>
+<tbody>
+<tr><th>Chỗ trống trên đường thật được cho qua, trong 20 m</th><td>80%</td><td>76%</td></tr>
+<tr><th>… ở 20–40 m</th><td>9%</td><td>6%</td></tr>
+<tr><th>Chỗ ngoài đường bị chặn, trong 20 m</th><td>94%</td><td>99%</td></tr>
+<tr><th>Sai số độ cao mặt đất trong 20 m, trung vị / P95</th><td>3 / 16 cm</td><td>1 / 7 cm</td></tr>
+<tr><th>P1 hợp lệ theo checker</th><td>99%</td><td>100%</td></tr>
+<tr><th>P1 hợp lệ theo đáp án (cận trên)</th><td class="bad">95% (93–96%)</td><td class="good">99%</td></tr>
+<tr><th>Bẫy dời lên vỉa hè, bãi, cỏ: checker bắt được</th><td class="bad">65%</td><td class="good">99%</td></tr>
+</tbody>
+</table>
+</div>
+<p>Đọc: không có bản đồ thì "hợp lệ" phần lớn là tự chấm; có lidarseg là đủ ở gần. Ngoài 20 m tool thận trọng: lỗi là bỏ lỡ chỗ đặt, không phải đặt sai.</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-map">
+<table>
+<caption id="cap-map">Bản đồ mở khoá khoảng cách xa: tỉ lệ điểm phía trước xe được nhận là đường</caption>
+<thead><tr><th></th><th class="num">8 m</th><th class="num">16 m</th><th class="num">20 m</th><th class="num">25 m</th><th class="num">30 m</th><th class="num">40 m</th><th class="num">50 m</th></tr></thead>
+<tbody>
+<tr><th>Chỉ tia LiDAR (lidarseg)</th><td class="num">100%</td><td class="num">86%</td><td class="num">64%</td><td class="num">22%</td><td class="num">3%</td><td class="num">0%</td><td class="num">0%</td></tr>
+<tr><th>Dùng bản đồ</th><td class="num">99%</td><td class="num">96%</td><td class="num">92%</td><td class="num">80%</td><td class="num">77%</td><td class="num">59%</td><td class="num">55%</td></tr>
+</tbody>
+</table>
+</div>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-surv">
+<table>
+<caption id="cap-surv">Điểm còn lại theo khoảng cách, 8.418 nhãn thật nuScenes mini (<code>weather.py stress</code>)</caption>
+<thead><tr><th>Điều kiện</th><th class="num">Tổng</th><th class="num">0–10 m</th><th class="num">20–30 m</th><th class="num">30–40 m</th><th class="num">40–60 m</th></tr></thead>
+<tbody>
+<tr><th>Bỏ đều 30%</th><td class="num">70%</td><td class="num">97%</td><td class="num">80%</td><td class="num">66%</td><td class="num">62%</td></tr>
+<tr><th>Sương, tầm nhìn 100 m</th><td class="num">98%</td><td class="num">100%</td><td class="num">100%</td><td class="num">96%</td><td class="num">77%</td></tr>
+<tr><th>Sương, tầm nhìn 50 m</th><td class="num">93%</td><td class="num">100%</td><td class="num">90%</td><td class="num">32%</td><td class="num">0%</td></tr>
+<tr><th>Mưa đã hiệu chỉnh 25 mm/giờ</th><td class="num">95%</td><td class="num">100%</td><td class="num">97%</td><td class="num">95%</td><td class="num">97%</td></tr>
+<tr><th>Mưa 25 mm/giờ, Goodin</th><td class="num">86%</td><td class="num">100%</td><td class="num">77%</td><td class="num">12%</td><td class="num">0%</td></tr>
+</tbody>
+</table>
+</div>
+<div class="key"><b>Thông điệp cho slide</b>Ba con số nên nhớ: B0 3% → P1 100% scene hợp lệ; B0 đặt 42% vật ra ngoài đường, P1 0% (dữ liệu thật 20%); detector tìm ra vật chèn của P1 74% so với 78% vật nguồn, B0 chỉ 41%.</div>
+</section>
+
+<!-- 16 -->
+<section id="so-sanh" tabindex="-1">
+<h2><span class="n">16</span>So sánh với các tool và phương pháp tương tự</h2>
+<p>Tra cứu ngày 2026-12-04 trên trang gốc (arXiv, README của repo, trang sản phẩm). Ô ghi "?" là chưa kiểm được từ nguồn gốc.</p>
+<div class="key"><b>Kết luận trước</b>Từng thành phần của tool <b>không mới</b>. Real3D-Aug (2022) đã làm gần như từng bước phần chèn vật thật: xoay quanh trục z của cảm biến, đặt trên đường, kiểm va chạm, che khuất hai chiều trên ảnh cầu. LiDAR-Aug (CVPR 2021) đã bắn tia của chính scene vào mô hình CAD. Sương theo cùng số hạng e<sup>−2αR</sup>, α ≈ 3/V như mô hình sương của Hahner (ICCV 2021). Phần khác là <b>gộp</b> chèn vật + thời tiết vào một công cụ, có <b>checker độc lập kèm bẫy</b>, mô hình đường ướt <b>khớp với mưa thật nuScenes</b>, xuất <b>CVAT 3D</b>, có giao diện, bản web, giao diện cho AI, và <b>không cần GPU</b>. Khi trình bày: trích Real3D-Aug và LiDAR-Aug làm phương pháp nền, đừng nhận là phát minh.</div>
+
+<h3>16.1 Ma trận so sánh</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-cmp">
+<table class="wide">
+<caption id="cap-cmp">Y = có, P = một phần, N = không, ? = chưa kiểm được, – = không áp dụng</caption>
+<thead><tr><th>Tool</th><th>Sửa scan thật</th><th>Đặt theo vật lý (đất, đường, va chạm)</th><th>Che khuất hai chiều</th><th>Lớp mới</th><th>Thời tiết</th><th>Checker</th><th>Xuất cho tool gán nhãn</th><th>Giao diện</th><th>AI / prompt</th><th>Không cần GPU</th></tr></thead>
+<tbody>
+<tr><th>Tool này</th><td>Y</td><td>Y</td><td>Y</td><td>Bắn tia vào mesh</td><td>Sương, mưa, đường ướt, bụi nước</td><td>Y + bẫy</td><td>CVAT 3D</td><td>Y (máy + web)</td><td>MCP, JSON</td><td>Y</td></tr>
+<tr><th>OpenPCDet gt_sampling</th><td>Y</td><td>P (mặt phẳng đường tuỳ chọn, va chạm BEV)</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>Y</td></tr>
+<tr><th>MMDetection3D ObjectSample</th><td>Y</td><td>P (va chạm BEV)</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>Y</td></tr>
+<tr><th>Real3D-Aug (CVWW 2023)</th><td>Y</td><td>Y (đường, vỉa hè)</td><td>Y</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>?</td></tr>
+<tr><th>LiDAR-Aug (CVPR 2021)</th><td>Y</td><td>Y (ValidMap)</td><td>Y (cập nhật từng tia)</td><td>CAD</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N (chưa công bố code)</td></tr>
+<tr><th>D-Aug (2024)</th><td>Y</td><td>Y (bản đồ, nhiều frame)</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>?</td></tr>
+<tr><th>LiDAR-EDIT (ICRA 2025)</th><td>Y</td><td>P (không xét va chạm)</td><td>P</td><td>Mô hình sinh</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>?</td></tr>
+<tr><th>DR.CPO (2023)</th><td>Y</td><td>N (đặt ngẫu nhiên)</td><td>Y (HPR)</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>?</td></tr>
+<tr><th>Hahner fog / snowfall</th><td>Y</td><td>–</td><td>–</td><td>–</td><td>Sương, tuyết, đất ướt</td><td>N</td><td>N</td><td>N</td><td>N</td><td>Y</td></tr>
+<tr><th>LISA</th><td>Y</td><td>–</td><td>–</td><td>–</td><td>Mưa, tuyết, sương</td><td>N</td><td>N</td><td>N</td><td>N</td><td>?</td></tr>
+<tr><th>Robo3D, 3D_Corruptions_AD</th><td>Y</td><td>–</td><td>–</td><td>–</td><td>Sương, tuyết, mưa, đất ướt (benchmark)</td><td>N</td><td>N</td><td>N</td><td>N</td><td>?</td></tr>
+<tr><th>CARLA</th><td>N</td><td>Y (thế giới ảo)</td><td>Y</td><td>Mesh</td><td>Không cho LiDAR</td><td>N</td><td>N</td><td>Y</td><td>N</td><td>N</td></tr>
+<tr><th>UniSim, DyNFL (neural)</th><td>Y (log)</td><td>?</td><td>Y</td><td>Neural</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+<tr><th>Parallel Domain PD Replica</th><td>Y (log)</td><td>?</td><td>?</td><td>Y</td><td>?</td><td>Báo cáo sim-to-real</td><td>Nhãn riêng</td><td>Y</td><td>?</td><td>N</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>16.2 Chèn vật vào scan thật</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-cmp-ins">
+<table>
+<caption id="cap-cmp-ins">Cách đặt vật và che khuất, so từng bước</caption>
+<thead><tr><th>Phương pháp</th><th>Đặt vật</th><th>Che khuất</th><th>Kiểm chứng đã công bố</th></tr></thead>
+<tbody>
+<tr><th>OpenPCDet gt_sampling</th><td>Dán toạ độ cũ; bỏ nếu chồng BEV; tuỳ chọn hạ theo mặt phẳng đường (chỉ KITTI)</td><td>Không (chỉ có ở nhánh ảnh)</td><td>Là chuẩn mặc định khi train</td></tr>
+<tr><th>Real3D-Aug</th><td>Xoay quanh trục z, giữ khoảng cách và góc nhìn; xe trọn trên đường, người trên vỉa hè; hạ z chạm mặt</td><td>Hai chiều trên ảnh cầu</td><td>PV-RCNN người đi bộ Hard (KITTI): 54,51 không chèn → 62,17 (con số +6,65 trong tóm tắt là so với LiDAR-Aug); cyclist, truck giảm. +2,14 mIoU SemanticKITTI. Chỉ nhận vật còn đủ điểm theo lớp (≥ 20 người, ≥ 40 xe tải)</td></tr>
+<tr><th>LiDAR-Aug</th><td>ValidMap từ cột BEV và mặt phẳng đường; tránh va chạm cả với vật vừa chèn</td><td>Cập nhật từng tia có sẵn của scene theo bản đồ độ sâu của CAD</td><td>AP KITTI tăng so với GT-Aug trên SECOND, PointPillars, PointRCNN, PV-RCNN</td></tr>
+<tr><th>D-Aug</th><td>Tra mặt nạ bản đồ nuScenes; xoay theo dòng xe; kiểm va chạm qua các frame sau</td><td>Chưa xử lý (ghi là việc sau)</td><td>+0,2 đến +0,7 mAP nuScenes</td></tr>
+<tr><th>LiDAR-EDIT</th><td>Người dùng cho x, y, yaw; độ cao theo điểm mặt đất gần nhất; hoàn thiện hình xe bằng AnchorFormer</td><td>Voxel cầu: xoá voxel sau voxel gần nhất trên tia</td><td>FSVD, FPVD, JSD, MMD; mAP VoxelNeXt khi tiền huấn luyện: 0,368 so với 0,361</td></tr>
+<tr><th>DR.CPO</th><td>Dựng vật đủ mặt từ scan thật, đặt ngẫu nhiên</td><td>Hidden Point Removal cả frame</td><td>+2,08% mAP KITTI</td></tr>
+<tr><th><b>Tool này</b></th><td>Như Real3D-Aug, thêm: kho lọc mức lộ và khe đáy; đặt tay chọn vật nguồn theo khoảng cách và góc nhìn, bỏ điểm theo (r<sub>nguồn</sub>/r)²; chỗ trống theo điểm vật cản không nhãn; chiều làn theo bản đồ</td><td>Hai chiều trên ảnh cầu, closing 5×5 cho bóng</td><td>Checker + 236 bẫy; bản đồ; lidarseg; detector pretrained. <b>Chưa có mAP khi train</b></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>16.3 Thời tiết trên scan thật</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-cmp-wx">
+<table>
+<caption id="cap-cmp-wx">Mô hình thời tiết và cách kiểm chứng</caption>
+<thead><tr><th>Phương pháp</th><th>Mô hình</th><th>Kiểm chứng</th><th>Giấy phép</th></tr></thead>
+<tbody>
+<tr><th>Hahner fog (ICCV 2021)</th><td>Vật cứng: i·e<sup>−2αR</sup>; vật mềm: tích phân tán xạ ngược, điểm dời tới đỉnh tán xạ nếu mạnh hơn</td><td>AP trên sương dày thật của bộ STF</td><td>CC BY-NC 4.0</td></tr>
+<tr><th>Hahner snowfall (CVPR 2022)</th><td>Hạt tuyết theo từng tia quét + mô hình đất ướt</td><td>AP trên tuyết thật của STF</td><td>CC BY-NC 4.0</td></tr>
+<tr><th>LISA (2021)</th><td>Monte Carlo hạt; suy giảm theo lý thuyết Mie và phân bố cỡ hạt</td><td>mAP trên mưa thật của Waymo</td><td>GPL-3.0</td></tr>
+<tr><th>Bụi nước (Linnhoff, Bijelic 2022)</th><td>Cụm bụi dựng bằng ray casting, theo chuẩn OSI</td><td>Khớp với đo đạc trên đường thử tưới nước, nhiều tốc độ và loại xe</td><td>Mã nguồn mở</td></tr>
+<tr><th>Robo3D, 3D_Corruptions_AD</th><td>5 mức nghiêm trọng mỗi loại (chi tiết mô hình chưa kiểm được)</td><td>Là benchmark độ bền, không tự kiểm chứng</td><td>CC BY-NC-SA / MIT</td></tr>
+<tr><th>CARLA, Isaac Sim</th><td>CARLA chỉ có suy giảm intensity theo mét; Isaac Sim RTX: sương không tác động lên LiDAR (theo báo cáo diễn đàn)</td><td>–</td><td>–</td></tr>
+<tr><th><b>Tool này</b></th><td>Vật cứng e<sup>−2αR</sup> với biên độ dư theo từng điểm; tán xạ ngược là heuristic (15% điểm mất, phân bố mũ); đường ướt 4 tham số; bụi nước hình hộp</td><td>Mưa: so 56 scene mưa thật nuScenes, trong mẫu. Sương, bụi nước: chưa</td><td>?</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>16.4 Mô phỏng toàn phần và neural rendering</h3>
+<ul>
+  <li><b>CARLA, AWSIM, Isaac Sim</b>: thế giới ảo, kiểm soát hoàn toàn, nhưng nền và nhiễu không phải của cảm biến thật; thời tiết hầu như không tác động lên LiDAR.</li>
+  <li><b>LiDARsim, UniSim (Waabi), DyNFL, LiDAR4D</b>: dựng lại log thật bằng neural field; thêm, bớt, dời vật và vẽ lại ở góc nhìn mới. Cần GPU, train theo từng log.</li>
+  <li><b>NVIDIA NuRec + Cosmos</b>: dựng log bằng Gaussian splat, gỡ và chèn lại vật; biến thể thời tiết của Cosmos Transfer là cho camera, không phải vật lý LiDAR.</li>
+  <li><b>Thương mại</b>: Applied Intuition Neural Sim, Parallel Domain PD Replica (có báo cáo khoảng cách sim-to-real kèm mỗi bản dựng), Foretellix Foretify Generate. Chi tiết LiDAR và thời tiết không công bố.</li>
+  <li><b>Tool gán nhãn</b> (CVAT, Segments.ai, Deepen, Kognic): gán nhãn 3D, không có chèn vật hay thời tiết.</li>
+</ul>
+
+<h3>16.5 Chỗ khác thật sự, chỗ người khác mạnh hơn</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Khác thật sự</h4>
+    <ul>
+      <li>Một công cụ làm cả chèn vật lẫn thời tiết; không tìm thấy công cụ công bố nào làm cả hai.</li>
+      <li>Checker độc lập kèm bẫy để đo chính checker. Các bài báo chỉ kiểm gián tiếp (mAP, thước đo phân bố).</li>
+      <li>Mất điểm mặt đường ướt khớp với thống kê mưa thật của nuScenes, không chỉ suy từ vật lý.</li>
+      <li>Quy trình dùng được ngay: giao diện, bản web không cần cài, xuất CVAT 3D, AI viết bản mô tả cảnh qua MCP.</li>
+      <li>Không cần GPU; chạy trên laptop và trong trình duyệt.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Người khác mạnh hơn</h4>
+    <ul>
+      <li><b>Chứng minh tính hữu ích</b>: Real3D-Aug, LiDAR-Aug, Hahner, LISA đều cho thấy AP tăng trên dữ liệu thật. Tool này chưa train. Đây là điểm yếu nhất.</li>
+      <li><b>Sương</b>: Hahner mô hình hoá tán xạ ngược kỹ hơn (tích phân, dời điểm tới đỉnh tán xạ).</li>
+      <li><b>Tuyết</b>: Hahner, LISA có; tool này không.</li>
+      <li><b>Bụi nước</b>: Linnhoff khớp với đo đạc thật; tool này là tham số ước lượng.</li>
+      <li><b>Sửa cảnh</b>: neural (UniSim, LiDAR-EDIT, NuRec) xoá được vật và vá nền, vẽ mặt chưa quét của vật, đổi góc nhìn; D-Aug nhất quán theo thời gian.</li>
+    </ul>
+  </div>
+</div>
+<details><summary>Nguồn</summary>
+<ul>
+  <li>OpenPCDet database_sampler: <a href="https://github.com/open-mmlab/OpenPCDet/blob/master/pcdet/datasets/augmentor/database_sampler.py">github.com/open-mmlab/OpenPCDet</a></li>
+  <li>MMDetection3D dbsampler: <a href="https://github.com/open-mmlab/mmdetection3d/blob/main/mmdet3d/datasets/transforms/dbsampler.py">github.com/open-mmlab/mmdetection3d</a></li>
+  <li>Real3D-Aug: <a href="https://arxiv.org/abs/2206.07634">arxiv.org/abs/2206.07634</a></li>
+  <li>LiDAR-Aug: <a href="https://openaccess.thecvf.com/content/CVPR2021/papers/Fang_LiDAR-Aug_A_General_Rendering-Based_Augmentation_Framework_for_3D_Object_Detection_CVPR_2021_paper.pdf">CVPR 2021 open access</a></li>
+  <li>D-Aug: <a href="https://arxiv.org/html/2404.11127v1">arxiv.org/html/2404.11127v1</a></li>
+  <li>LiDAR-EDIT: <a href="https://arxiv.org/abs/2412.00592">arxiv.org/abs/2412.00592</a></li>
+  <li>DR.CPO: <a href="https://arxiv.org/abs/2303.12743">arxiv.org/abs/2303.12743</a></li>
+  <li>PolarMix: <a href="https://arxiv.org/abs/2208.00223">arxiv.org/abs/2208.00223</a>; LaserMix: <a href="https://arxiv.org/abs/2207.00026">arxiv.org/abs/2207.00026</a>; CA-aug: <a href="https://arxiv.org/abs/2211.10850">arxiv.org/abs/2211.10850</a>; PGT-Aug: <a href="https://arxiv.org/abs/2403.11573">arxiv.org/abs/2403.11573</a></li>
+  <li>Hahner fog: <a href="https://arxiv.org/abs/2108.05249">arxiv.org/abs/2108.05249</a>; snowfall: <a href="https://arxiv.org/abs/2203.15118">arxiv.org/abs/2203.15118</a></li>
+  <li>LISA: <a href="https://arxiv.org/abs/2107.07004">arxiv.org/abs/2107.07004</a></li>
+  <li>Bụi nước: <a href="https://arxiv.org/abs/2212.08558">arxiv.org/abs/2212.08558</a>; SemanticSpray: <a href="https://arxiv.org/abs/2305.16129">arxiv.org/abs/2305.16129</a></li>
+  <li>3D_Corruptions_AD: <a href="https://github.com/thu-ml/3D_Corruptions_AD">github.com/thu-ml/3D_Corruptions_AD</a>; Robo3D: <a href="https://github.com/ldkong1205/Robo3D">github.com/ldkong1205/Robo3D</a></li>
+  <li>CARLA sensors: <a href="https://carla.readthedocs.io/en/latest/ref_sensors/">carla.readthedocs.io</a>; Isaac Sim RTX Lidar: <a href="https://docs.isaacsim.omniverse.nvidia.com/latest/sensors/isaacsim_sensors_rtx_lidar.html">docs.isaacsim.omniverse.nvidia.com</a></li>
+  <li>NuRec: <a href="https://developer.nvidia.com/omniverse/nurec">developer.nvidia.com/omniverse/nurec</a>; Cosmos-Drive-Dreams: <a href="https://github.com/nv-tlabs/Cosmos-Drive-Dreams">github.com/nv-tlabs/Cosmos-Drive-Dreams</a>; AWSIM: <a href="https://github.com/tier4/AWSIM">github.com/tier4/AWSIM</a></li>
+  <li>LiDARsim: <a href="https://arxiv.org/abs/2006.09348">arxiv.org/abs/2006.09348</a>; UniSim: <a href="https://arxiv.org/abs/2308.01898">arxiv.org/abs/2308.01898</a>; LiDAR4D: <a href="https://arxiv.org/abs/2404.02742">arxiv.org/abs/2404.02742</a>; DyNFL: <a href="https://arxiv.org/abs/2312.05247">arxiv.org/abs/2312.05247</a></li>
+  <li>Applied Intuition: <a href="https://www.appliedintuition.com/blog/neural-sim-announced">appliedintuition.com</a>; PD Replica: <a href="https://paralleldomain.com/product/pd-replica">paralleldomain.com</a>; Foretellix: <a href="https://www.foretellix.com/foretify-generate/">foretellix.com</a></li>
+</ul>
+</details>
+<div class="key"><b>Thông điệp cho slide</b>Thuật toán đứng trên vai Real3D-Aug, LiDAR-Aug và Hahner. Đóng góp là gộp chúng thành một công cụ có checker, khớp mưa với dữ liệu thật, và dùng được ngay trong quy trình gán nhãn. Điểm còn nợ: chưa có thí nghiệm train chứng minh AP tăng.</div>
+</section>
+
+<!-- 17 -->
+<section id="gioi-han" tabindex="-1">
+<h2><span class="n">17</span>Giới hạn và việc tiếp theo</h2>
+<h3>Giới hạn (nói trước khi bị hỏi)</h3>
+<ul>
+  <li><b>"Hợp lệ" chưa được chốt</b>: hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật.</li>
+  <li><b>Chưa có người duyệt</b>: scene/giờ là giờ máy; chỉ số cần là scene hợp lệ trên giờ công người.</li>
+  <li><b>Mưa mới khớp, chưa kiểm chứng</b>: một ngày mưa ở Boston (18/09/2018), không ghi cường độ thật. Sương không có dữ liệu thật để đối chiếu.</li>
+  <li>Ô tô chèn ở 20–50 m: detector tìm ra 60% so với 85% của vật nguồn, chưa rõ nguyên nhân.</li>
+  <li>Vật chèn dồn về gần (96% trong 30 m) vì vật nguồn giữ khoảng cách gốc.</li>
+  <li>Hướng làn tính thô (đầu–cuối đường tâm làn); làn cong bị lệch.</li>
+  <li>Không bản đồ (VF): vùng lái được là ước lượng hình học; checker bắt 65% xe bị dời lên vỉa hè.</li>
+  <li>Mô hình 3D dựng sẵn là hình học thô, không cử động; điểm của vật lật là mặt từng thấy khi đứng thẳng.</li>
+  <li>Dữ liệu nuScenes theo giấy phép CC BY-NC-SA 4.0.</li>
+</ul>
+<h3>Việc tiếp theo</h3>
+<ol>
+  <li>Hai người duyệt <code>out_nusc/review/</code>, nộp CSV, chạy <code>tools.py score</code>.</li>
+  <li>Chốt với mentor cách hiểu "không chồng" và "đúng mặt đường".</li>
+  <li>Kiểm chứng mưa trên 16 scene mưa ở Singapore (gói trainval10).</li>
+  <li>Tìm nguyên nhân khoảng hở 20–50 m của detector.</li>
+  <li>Lấy mẫu vật nguồn theo khoảng cách để đặt xa hơn.</li>
+</ol>
+</section>
+
+<!-- 18 -->
+<section id="slide" tabindex="-1">
+<h2><span class="n">18</span>Gợi ý dàn slide (khoảng 15 phút)</h2>
+<ol class="slides">
+  <li><b>Bài toán</b>Ca hiếm thiếu trong dữ liệu LiDAR; thu thêm đắt. Mục tiêu: sửa scan thật, giữ vật lý cảm biến, có cách kiểm.</li>
+  <li><b>Thị trường đã có gì</b>Ma trận ở mục 16. Trích Real3D-Aug, LiDAR-Aug, Hahner làm phương pháp nền; khoảng trống: một công cụ gộp chèn vật + thời tiết, có checker, xuất CVAT, chạy trên dữ liệu của mình, không GPU.</li>
+  <li><b>Kiến trúc</b>Hình mục 2: một nhân, Studio local, trang web tĩnh, MCP.</li>
+  <li><b>B0 và P1</b>Hình chuỗi 6 bước ở mục 6. Nhấn mạnh phép xoay quanh cảm biến.</li>
+  <li><b>Mặt đất và vùng lái được</b>RANSAC + phần lồi lõm; ba nguồn vùng lái được.</li>
+  <li><b>Che khuất hai chiều</b>Hình mục 7.</li>
+  <li><b>Checker và bẫy</b>Bảng mã E/W; 235/236 bẫy; Wilson.</li>
+  <li><b>Kết quả chính</b>3% → 100%; bảng off-road 42% → 0%.</li>
+  <li><b>Bằng chứng độc lập</b>Detector: 74% so với 41%.</li>
+  <li><b>Thời tiết: vì sao không bỏ đều</b>Phương trình LiDAR, biểu đồ mục 9.</li>
+  <li><b>Hiệu chỉnh mưa</b>Bảng khô / mưa thật / mô phỏng / bỏ đều; 0,409 → 0,079.</li>
+  <li><b>Tình huống hiếm</b>Mô hình 3D, quỹ đạo, tai nạn, bụi nước.</li>
+  <li><b>Từ câu lệnh đến dataset</b>Bản mô tả cảnh, MCP; demo trâu qua đường.</li>
+  <li><b>Demo</b>Studio: Đặt tay, Kho mẫu vật, đẩy sang CVAT. Hoặc bản web.</li>
+  <li><b>Kiểm chứng: đã có gì, còn nợ gì</b>Bảng 19.1 và 19.7; kế hoạch CPU/GPU ở 19.8.</li>
+  <li><b>Giới hạn và việc tiếp theo</b>Chưa có người duyệt; mưa chưa kiểm chứng; khoảng hở 20–50 m.</li>
+</ol>
+</section>
+
+<!-- 19 -->
+<section id="hoi-dap" tabindex="-1">
+<h2><span class="n">19</span>Câu hỏi phản biện và câu trả lời</h2>
+<p>Mỗi câu trả lời theo cùng khuôn: <b>trả lời ngắn</b>, <b>bằng chứng đã có</b> (con số, file sinh ra nó), <b>còn thiếu</b> (nói trước khi bị hỏi). Phản biện mạnh nhất thường nhắm vào chỗ còn thiếu, nên nhận nó thẳng và nói cách đo.</p>
+
+<h3>19.1 Bảng tổng: mỗi khẳng định dựa vào đâu</h3>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-claims">
+<table>
+<caption id="cap-claims">Khẳng định, bằng chứng, độ mạnh, chỗ hở</caption>
+<thead><tr><th>Khẳng định</th><th>Bằng chứng</th><th>Độ mạnh</th><th>Chỗ hở, cách lấp</th></tr></thead>
+<tbody>
+<tr><th>Vật chèn đúng hình học (trên đường, bám đất, không chồng)</th><td>Bản đồ: 0% tâm vật ngoài đường (thật 20%, B0 42%). <code>verify.py</code> chấm bằng lidarseg: 99% scene đúng theo đáp án</td><td class="good">Mạnh khi có bản đồ hoặc lidarseg</td><td>Không bản đồ: đáp án 95% dù checker báo 99%</td></tr>
+<tr><th>Vật chèn đúng vật lý cảm biến (mật độ, che khuất)</th><td>Detector pretrained tìm ra 74% vật chèn P1 so với 78% vật nguồn; B0 41%. Bẫy dời vào vật cản: detector 83% → 7%</td><td class="good">Mạnh trong 20 m</td><td>Ô tô 20–50 m: 85% → 60%, chưa rõ nguyên nhân</td></tr>
+<tr><th>Checker bắt được lỗi</th><td>235/236 bẫy (98–100%), báo nhầm 1/972</td><td class="good">Mạnh</td><td>Bẫy do chính nhóm sinh; chưa có lỗi "tự nhiên" do người tìm ra</td></tr>
+<tr><th>Mưa mô phỏng giống mưa thật</th><td>56 scene mưa thật: sai lệch đường cong điểm mặt đất 0,079 (bỏ đều 0,409)</td><td class="mid">Trung bình: khớp trên chính dữ liệu đó</td><td>Kiểm trên 16 scene mưa Singapore chưa dùng; buồng mưa</td></tr>
+<tr><th>Sương mù đúng</th><td>Công thức chuẩn (Beer–Lambert, Koschmieder), như các mô hình sương đã công bố</td><td class="bad">Yếu: chưa so dữ liệu thật</td><td>So với dữ liệu sương thật hoặc buồng sương</td></tr>
+<tr><th>Dataset sinh ra giúp train</th><td>Chưa có. Mới có: vật chèn "trông thật" với detector; cân bằng lớp 95× → 47×</td><td class="bad">Chưa chứng minh</td><td>Train có/không có dữ liệu chèn, đo AP lớp hiếm; cần GPU</td></tr>
+<tr><th>Tiết kiệm công người</th><td>Chưa có. Mới có giờ máy</td><td class="bad">Chưa đo</td><td>Hai người duyệt <code>out_nusc/review/</code>, chạy <code>tools.py score</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>19.2 Vật chèn có đúng không?</h3>
+<details open><summary>Làm thế nào để biết vật chèn đúng?</summary>
+<p><b>Trả lời ngắn.</b> "Đúng" có bốn tầng, mỗi tầng một phép đo riêng, và hai tầng sau không dùng gì của bộ sinh:</p>
+<ol>
+  <li><b>Đúng do cách làm</b>: mọi vị trí qua <code>fit</code> (mặt đất, đường, khe hở, chỗ trống, che khuất). <code>test_selfcheck.py</code> kiểm từng luật trên cảnh dựng sẵn có đáp án biết trước: xoay giữ khoảng cách và số điểm, tường trước che vật, vật đổ bóng lên tường sau, đặt tay trúng điểm chọn, nhãn 0 điểm bị bỏ.</li>
+  <li><b>Đúng theo checker</b>: E1–E5 trên từng vật, và checker được kiểm bằng bẫy: bắt 235/236.</li>
+  <li><b>Đúng theo dữ liệu checker chưa thấy</b>: đa giác bản đồ nuScenes (tâm vật ngoài đường: P1 0%, B0 42%, nhãn thật 20%), lidarseg trong <code>verify.py</code>.</li>
+  <li><b>Đúng theo một "người chấm" bên ngoài</b>: detector pretrained trên nuScenes, không biết vật nào là chèn. Vật chèn P1 được tìm ra 74% so với 78% của chính vật nguồn ở vị trí gốc; tâm hộp của detector lệch cuboid 0,12 m (vật nguồn cũng 0,12 m).</li>
+</ol>
+<p><b>Còn thiếu.</b> Người duyệt (30 scene có bẫy đã sẵn ở <code>out_nusc/review/</code>). Phép thử "phân biệt thật/giả": train một bộ phân loại nhỏ trên điểm của vật thật và vật chèn; độ chính xác gần 50% nghĩa là không phân biệt được.</p>
+</details>
+<details><summary>Checker dùng chung lớp <code>Ground</code> với bộ sinh. Vậy chẳng phải tự chấm bài của mình?</summary>
+<p><b>Đúng, với E1–E3.</b> Vì vậy 100% của P1 không được dùng làm bằng chứng chính. Mức "tự chấm" đã được đo: ở chế độ chỉ hình học, checker báo 99% scene hợp lệ, đáp án từ bản đồ + lidarseg cho tối đa 95%. Khoảng 4 điểm phần trăm đó là phần checker không thấy. Có lidarseg thì hai con số gần trùng (100% so với 99%).</p>
+<p>Ba phép đo không dùng <code>Ground</code>: bản đồ (<code>tools.py offroad</code>), lidarseg (<code>verify.py</code>), detector (<code>detcheck.py</code>).</p>
+</details>
+<details><summary>Mật độ điểm của vật chèn có đúng không?</summary>
+<p>Chèn ngẫu nhiên: xoay quanh cảm biến giữ nguyên khoảng cách nên mật độ giữ nguyên, không lấy mẫu lại. Đặt tay: vật nguồn lệch khoảng cách tối đa 10%; lấy từ gần hơn thì bỏ bớt điểm theo (r<sub>nguồn</sub>/r)². Checker so số điểm với dải của vật thật cùng lớp, cùng bin 10 m (W6). Điểm số trung vị của detector: 0,61 cho vật chèn, 0,64 cho vật nguồn.</p>
+<p><b>Còn thiếu:</b> bỏ điểm ngẫu nhiên không làm mất đúng từng vòng quét như khi vật ở xa thật.</p>
+</details>
+<details><summary>Che khuất làm đúng chưa? Có kiểm riêng không?</summary>
+<p><code>test_selfcheck.py</code> dựng tường trước, vật giữa, tường sau và kiểm: điểm vật sau tường trước bị xoá, điểm tường sau trong bóng vật bị xoá. Trên dữ liệu thật: tỉ lệ điểm scene sau vật ÷ điểm vật có P95 = 0,30 ở vật thật, trung vị 0,69 ở vật dán kiểu B0; P1 tạo bóng như vật thật nên qua W7. Detector cũng phản ứng: bẫy dời vào vật cản làm tỉ lệ tìm ra rơi từ 83% xuống 7%.</p>
+</details>
+<details><summary>Ngưỡng giữ vật của tool (≥ 5 điểm, ≥ 25%) có lỏng hơn các bài khác không?</summary>
+<p>Có. Real3D-Aug chỉ nhận vật còn đủ điểm theo lớp (ví dụ ≥ 20 cho người, ≥ 40 cho xe tải). Tool lấy 5 theo <code>filter_by_min_points</code> của OpenPCDet và 25% theo CA-aug, để giữ được vật ở xa. Hệ quả: một phần vật chèn rất thưa. Checker gắn W5 (dưới 5 điểm thấy) và W6 (lệch dải mật độ của vật thật) để người duyệt thấy. Muốn chặt hơn thì đổi <code>MIN_PTS</code>, <code>KEEP_FRAC</code>.</p>
+</details>
+<details><summary>Vật lấy từ cảm biến khác có lệch kiểu quét không?</summary>
+<p>Kho vật lấy từ chính bộ dữ liệu đích (nuScenes vào nuScenes, VF vào VF), nên cùng cảm biến, cùng kiểu vòng quét. Tool không trộn vật giữa hai cảm biến. Vật từ mô hình 3D thì bắn đúng chùm tia của scene đích. Intensity của vật mô hình 3D là ước lượng.</p>
+</details>
+<details><summary>Sao ô tô ở 20–50 m bị detector tìm kém hơn vật nguồn?</summary>
+<p>Chưa rõ, và README ghi là chưa rõ. Đã loại hai nguyên nhân bằng phép đo riêng: độ cao mặt đất tại chỗ đặt lệch trung vị 1 cm so với lidarseg; xoá thêm điểm scene sau thân hộp không đổi kết quả. Giả thuyết còn lại: detector dựa vào bối cảnh với vật thưa điểm (xe đỗ thành hàng ở frame gốc, đứng một mình sau khi chèn). Chỉ có 105 cặp, khoảng tin cậy rộng (−35 … −14 điểm).</p>
+</details>
+<details><summary>Ước lượng mặt đất sai thì sao?</summary>
+<p>Trong 20 m: sai số trung vị 3 cm (chỉ hình học) hoặc 1 cm (lidarseg). Ở 20–40 m không có lidarseg: P95 trên 1 m, nên 11% vật đặt đúng bị E3 oan. Tool phản ứng bằng cách thận trọng: ngoài 20 m chỉ 6–9% chỗ trống thật được cho qua. Lỗi ở đây là bỏ lỡ chỗ đặt, không phải đặt sai. Có bản đồ thì 55% chỗ ở 50 m được nhận.</p>
+</details>
+
+<h3>19.3 Mưa và sương có chính xác không?</h3>
+<details open><summary>Chứng minh rằng mưa mô phỏng hoạt động chính xác.</summary>
+<p><b>Trả lời ngắn.</b> Mưa được so với mưa thật, theo năm đại lượng đo được trên từng scene, và mô hình gần mưa thật hơn hẳn cách bỏ đều. Nhưng phép so là "khớp trên chính dữ liệu dùng để chỉnh", chưa phải kiểm chứng trên dữ liệu mới.</p>
+<p><b>Cách đo</b> (<code>calib_rain.py</code>): nuScenes trainval06, 56 scene mưa và 29 scene khô cùng ở Boston, 3.444 keyframe. Đo trên từng scene rồi mới lấy trung bình (có sai số chuẩn giữa các scene):</p>
+<ul>
+  <li>số tia có phản hồi mỗi lần quét (chỉ đếm điểm cách cảm biến ≥ 2,5 m, vì nuScenes ghi tia rỗng thành điểm sát gốc);</li>
+  <li>số điểm theo khoảng cách, bin 5 m, riêng cho mặt đất và cho mọi điểm;</li>
+  <li>số điểm lạ ở 2,5–6 m (dấu vết hạt mưa);</li>
+  <li>intensity trung vị của mặt đất.</li>
+</ul>
+<p>Áp từng cấu hình lên frame khô, so đường cong với mưa thật bằng</p>
+<p class="eq">sai lệch = trung bình<sub>bin</sub> | ln( <var>N</var><sub>mô phỏng</sub>(bin) / <var>N</var><sub>mưa thật</sub>(bin) ) |
+<small>0,079 nghĩa là trung bình lệch khoảng 8% mỗi bin; 0,409 là khoảng 50%; frame khô không làm gì: 0,634.</small></p>
+<p><b>Kết quả:</b> mô phỏng khớp ở ba chỗ mà bỏ đều sai: mặt đường tối đi (intensity 1,46 so với thật 1,23, khô 9,52), mặt đất mất theo khoảng cách (41% so với 45% ở 15–20 m; 33% so với 31% ở 25–30 m), vật thể gần như nguyên (100% so với 98%).</p>
+<p><b>Còn thiếu, nói thẳng:</b></p>
+<ul>
+  <li>Bốn tham số của đường ướt được khớp trên chính 85 scene này (trong mẫu). Cần kiểm ngoài mẫu: 16 scene mưa ở Singapore (gói trainval10, ngày khác, thành phố khác).</li>
+  <li>Mọi scene mưa ở Boston thu cùng ngày 18/09/2018, không ghi cường độ mưa. Nên kết luận là "giống mưa trong nuScenes", không phải "đúng ở X mm/giờ". Muốn nói theo mm/giờ cần dữ liệu buồng mưa có cường độ đo được.</li>
+  <li>Điểm lạ gần cảm biến tăng +32% nhưng chưa vượt sai số giữa các scene.</li>
+</ul>
+</details>
+<details><summary>Nhãn "mưa" của nuScenes chỉ là ghi chú, không có cường độ mưa. Khớp vào đó có nghĩa gì?</summary>
+<p>Đúng: nuScenes gắn nhãn mưa theo mô tả scene, không đo lượng mưa (theo khảo sát Dreissig, chưa bộ dữ liệu lái xe công khai nào ghi tầm nhìn hay cường độ mưa theo từng frame). Vì vậy phép hiệu chỉnh đo đúng thứ đã thấy trong point cloud (số tia, mặt đất mất theo khoảng cách, intensity), không gán nó cho một mức mm/giờ. README ghi rõ kết luận là "giống mưa trong nuScenes". Muốn nói theo mm/giờ cần buồng mưa: một nghiên cứu buồng mưa (Sensors 2023) dùng cùng dạng công thức và đo sai số suy giảm 16–32%.</p>
+</details>
+<details><summary>Chứng minh sương mù hoạt động chính xác.</summary>
+<p><b>Trả lời ngắn.</b> Chưa chứng minh được bằng dữ liệu, vì nuScenes không có sương. Những gì có:</p>
+<ul>
+  <li>Cơ sở vật lý chuẩn: suy giảm hai chiều e<sup>−2αR</sup> (Beer–Lambert), α = 3/V (Koschmieder), ngưỡng phát hiện theo biên độ dư của từng điểm. Đây cũng là khung của các mô hình sương LiDAR đã công bố.</li>
+  <li>Kiểm hành vi: <code>test_selfcheck.py</code> khẳng định sương xoá điểm xa nhiều hơn điểm gần (bỏ đều thì không).</li>
+  <li>Kiểm bậc độ lớn: V = 50 m cho α = 0,06/m, hệ số truyền ở 50 m là e<sup>−6</sup> ≈ 0,25%; bảng sống sót cho 0% nhãn còn ≥ 5 điểm ở 40–60 m, đúng chiều.</li>
+</ul>
+<p><b>Cách lấp:</b> so với bộ dữ liệu có sương thật và tầm nhìn ghi lại, hoặc dữ liệu buồng sương (số điểm và tầm phát hiện tối đa theo tầm nhìn). Các núm chỉnh sẵn có: <code>--alpha-scale</code>, <code>RHO_MIN</code>.</p>
+</details>
+<details><summary>Vì sao không làm đúng như đề (bỏ ngẫu nhiên p% số điểm)?</summary>
+<p>Có làm, và giữ làm baseline (<code>naive</code>). Dữ liệu cho thấy nó sai dạng: mưa thật làm mất điểm mặt đường 55–69% ở xa nhưng vật thể gần như nguyên; bỏ đều làm mất cả hai như nhau và không làm đường tối. Sai lệch so với mưa thật: 0,409 so với 0,079.</p>
+</details>
+<details><summary>Thanh "mm/giờ" có ý nghĩa gì nếu α của LISA nhỏ như vậy?</summary>
+<p>Ảnh hưởng của cường độ lên suy giảm trong không khí là nhỏ (ở 25 mm/giờ: α ≈ 0,0026/m), và đổi từ 2 lên 50 mm/giờ gần như không đổi kết quả hiệu chỉnh. Cường độ chủ yếu điều khiển số điểm giọt mưa (3·I điểm ở 1,5–8 m). Phần mất lớn đến từ mặt đường ướt (thanh "độ ướt"). Trên 30 mm/giờ là ngoại suy. Hệ số Goodin (mạnh hơn khoảng 26 lần) có sẵn để so, nhưng làm sai lệch tệ hơn không làm gì.</p>
+</details>
+<details><summary>Bụi nước và tuyết?</summary>
+<p>Bụi nước: mô hình hình hộp với tham số ước lượng, chưa khớp dữ liệu thật. Bộ dữ liệu để khớp: SemanticSpray (gán nhãn bụi nước, VLP-32C). Tuyết: chưa hỗ trợ.</p>
+</details>
+
+<h3>19.4 Dataset tạo ra có ích không?</h3>
+<details open><summary>Làm thế nào để biết các tệp dataset tạo ra có ích?</summary>
+<p><b>Trả lời ngắn.</b> Có ích cho việc train thì chưa chứng minh, vì chưa train. Đã chứng minh được điều kiện cần: vật chèn trông như vật thật với một detector đã train trên dữ liệu thật, và scene đúng hình học theo dữ liệu độc lập. Vật mà detector không nhận ra thì gần như chắc chắn không giúp detector học tốt hơn; điều ngược lại chưa chắc.</p>
+<p><b>Thí nghiệm cần chạy</b> (giao thức chuẩn của các bài về tăng cường dữ liệu LiDAR):</p>
+<ol>
+  <li><b>Train A/B</b>: cùng detector, cùng số epoch. A = dữ liệu thật; B = thật + scene P1; C = thật + scene B0. Đo AP trên tập val thật, từng lớp, nhất là lớp hiếm (trailer, construction_vehicle, bicycle). Nếu B &gt; A và B ≥ C thì dữ liệu có ích và P1 tốt hơn GT-sampling.</li>
+  <li><b>Đường cong hiệu quả dữ liệu</b>: train trên 10%, 25%, 50% dữ liệu thật, có và không có scene chèn.</li>
+  <li><b>Thời tiết</b>: train trên frame khô + mưa mô phỏng, đo trên <em>scene mưa thật</em> của nuScenes (165 scene mưa trong trainval). Đây là phép thử mạnh nhất cho mô hình mưa: mô phỏng đúng thì AP trên mưa thật tăng.</li>
+  <li><b>Lớp không có trong dữ liệu</b> (bò, trâu): không đo được bằng detector nuScenes (không có lớp đó). Cần bộ có lớp động vật (MAN TruckScenes, Zenseact, Argoverse 2) làm tập kiểm tra.</li>
+</ol>
+<p><b>Chi phí:</b> các phép đo hiện có chạy trên MacBook. Train A/B cần GPU: một detector cho nuScenes cỡ vài giờ đến một ngày mỗi lần chạy, ba nhánh × vài seed.</p>
+</details>
+<details><summary>Dữ liệu chèn có thể làm hại model không?</summary>
+<p>Có thể, theo ba cách đã biết và có biện pháp giảm:</p>
+<ul>
+  <li><b>Lặp vật nguồn</b>: cùng một chiếc xe xuất hiện nhiều lần. Giảm: không chèn vật vào chính scene gốc của nó, tối đa 3 vật nguồn từ một scene nguồn mỗi lần đặt tay, có thể loại mẫu khỏi kho.</li>
+  <li><b>Lệch phân bố khoảng cách</b>: 96% vật chèn trong 30 m. Model có thể học "vật hiếm thì ở gần". Biện pháp đề xuất: lấy mẫu vật nguồn theo khoảng cách.</li>
+  <li><b>Bối cảnh lạ</b>: trâu trên cao tốc Boston. Đúng vật lý không có nghĩa đúng ngữ cảnh. Bản mô tả cảnh lọc frame theo mô tả và vùng để giảm.</li>
+</ul>
+<p>Mọi cuboid chèn mang <code>origin = synthetic</code> và provenance, nên lọc hoặc đánh trọng số khi train được.</p>
+</details>
+<details><summary>Dữ liệu tổng hợp có thay được dữ liệu thật không?</summary>
+<p>Không, và không nhắm tới. Mục tiêu là lấp ca hiếm khi đã có dữ liệu thật của đúng cảm biến đó. Tool chỉ dùng điểm thật (hoặc tia của chính cảm biến) nên không tạo ra thứ cảm biến không thể đo, nhưng cũng không tạo ra hình dạng vật mới ngoài kho và mô hình 3D.</p>
+</details>
+
+<h3>19.5 Phương pháp và thống kê</h3>
+<details><summary>100% với khoảng tin cậy 99–100%: có quá lạc quan không?</summary>
+<p>Có hai lý do để thận trọng. 3 seed dùng chung 404 frame nên 1.212 scene không hoàn toàn độc lập; dải "từng seed" cho thấy độ dao động thật. Và 100% là theo checker; theo đáp án độc lập là 95% (chỉ hình học) đến 99% (lidarseg), và đó là cận trên vì đáp án không phủ hết mọi vật.</p>
+</details>
+<details><summary>Tiêu chí của đề loại cả dữ liệu thật thì so sánh có công bằng không?</summary>
+<p>Chạy checker trên nhãn thật nuScenes: 11% giao nhau, 47% không có cả đáy hộp trên vùng lái được. Vì vậy so sánh có nghĩa nhất là theo từng vật và so với mốc dữ liệu thật (bảng tâm vật ngoài đường: thật 20%, B0 42%, P1 0%). Hai câu hỏi cần chốt với mentor: có miễn "không chồng" cho rơ-moóc, rào chắn, nhóm người không; "đúng mặt đường" tính theo tâm hay cả đáy hộp.</p>
+</details>
+<details><summary>Mẫu nhỏ: VF 24 scene, detector chỉ một mô hình?</summary>
+<p>Đúng. VF 24/24 chỉ cho khoảng 86–100%. Phép thử detector: hai scene, một detector, một sweep. Kết luận chỉ nên nói "trên nuScenes mini", và các con số đều kèm khoảng tin cậy để người nghe thấy độ rộng.</p>
+</details>
+
+<h3>19.6 So với cách khác</h3>
+<details><summary>Tool khác gì Real3D-Aug và LiDAR-Aug?</summary>
+<p>Phần đặt vật thật theo đúng khuôn Real3D-Aug (xoay quanh cảm biến, đặt trên đường, va chạm, che khuất hai chiều); phần mô hình 3D theo ý LiDAR-Aug (bắn tia của chính scene). Nên trích hai bài này làm phương pháp nền. Phần thêm vào: kho lọc theo mức lộ và khe đáy; đặt tay chọn vật nguồn theo khoảng cách và góc nhìn; chỗ trống theo điểm vật cản không nhãn; chiều làn theo bản đồ; quỹ đạo, vật lật; thời tiết trong cùng công cụ; checker kèm bẫy; xuất CVAT 3D; giao diện, web, MCP; không cần GPU. Chỗ thua: hai bài kia có AP khi train, tool này chưa. Lưu ý khi trích: con số "+6,65 AP" trong tóm tắt của Real3D-Aug là so với LiDAR-Aug; so với không chèn là 54,51 → 62,17.</p>
+</details>
+<details><summary>Sao không dùng simulator như CARLA?</summary>
+<p>Simulator dựng cảnh ảo hoàn toàn: kiểm soát tốt nhưng có khoảng cách giữa mô phỏng và thực tế (vật liệu, nhiễu, kiểu quét của cảm biến cụ thể). Tool sửa scan thật của chính cảm biến người dùng có, nên nền, nhiễu và kiểu quét là thật; chỉ phần chèn là tổng hợp. Đổi lại, tool không tạo được cảnh mới hoàn toàn và không đổi được góc nhìn của cảm biến.</p>
+</details>
+<details><summary>Sao không dùng neural rendering (NeRF cho LiDAR)?</summary>
+<p>Neural rendering có thể dựng lại vật ở góc nhìn bất kỳ và chân thực hơn ở mép vật, nhưng cần GPU, cần train trên từng cảnh, và khó chạy trong trình duyệt. Tool chọn cách không cần GPU, chạy được trên laptop và trang web tĩnh. Đây là hướng nâng cấp cho lớp có ít vật nguồn.</p>
+</details>
+<details><summary>AI có thể tạo dữ liệu sai vật lý không?</summary>
+<p>AI chỉ viết bản mô tả cảnh. Mọi vị trí vẫn qua <code>insert.fit</code> và checker. Bản mô tả không có trường nào bỏ qua hai phép kiểm đó, trừ <code>zone: anywhere</code> (cảnh tai nạn), được checker ghi <code>I_free</code>.</p>
+</details>
+<details><summary>Dữ liệu có bị gửi đi đâu không?</summary>
+<p>Bản web chạy Python trong trình duyệt, không có máy chủ xử lý. Studio chỉ nghe 127.0.0.1. Qua MCP, AI chỉ nhận số liệu tóm tắt, không nhận point cloud.</p>
+</details>
+
+<h3>19.7 Các nghiên cứu khác trả lời ba câu này thế nào</h3>
+<p>Một khảo sát năm 2023 về tăng cường dữ liệu LiDAR trong thời tiết xấu (Dreissig và cộng sự) viết rằng còn thiếu "a method to evaluate the realism of the generated augmentations". Tức là chưa có thước đo chuẩn; mỗi bài chứng minh gián tiếp. Đây là lý do nên trình bày nhiều phép đo nhỏ thay vì một con số.</p>
+<div class="tw" role="region" tabindex="0" aria-labelledby="cap-lit">
+<table>
+<caption id="cap-lit">Cách kiểm chứng trong tài liệu, số đã công bố, và tool này đang ở đâu</caption>
+<thead><tr><td>Câu hỏi</td><th>Cách các bài khác đo</th><th>Số đã công bố</th><th>Tool này</th></tr></thead>
+<tbody>
+<tr><th rowspan="4">Vật chèn đúng?</th><td>Chỉ đo tính hữu ích bằng AP, không đo độ thật (Real3D-Aug)</td><td>PV-RCNN, người đi bộ Hard: 54,51 (không chèn) → 62,17; nhưng cyclist và truck giảm</td><td>Chưa train</td></tr>
+<tr><td>Chèn lại đúng chỗ cũ, cho detector đã train chấm cả hai bản (LiDAR-EDIT; LiDARsim gọi là κ<sub>det</sub>)</td><td>LiDAR-EDIT: mAP 0,340 bản tổng hợp so với 0,361 bản thật. LiDARsim: AP 90,2 so với 91,5, κ<sub>det</sub> = 94,7%</td><td class="good">Đã làm, cùng kiểu: 74% so với 78% (P1), 41% (B0)</td></tr>
+<tr><td>Thước đo phân bố: FPD/FSVD, JSD và MMD trên lưới chiếm chỗ BEV</td><td>LiDAR-EDIT JSD 0,584 so với 0,615 baseline (không so được giữa các bài)</td><td>Chưa làm; chạy được trên CPU</td></tr>
+<tr><td>Bộ phân loại thật/giả</td><td>Không tìm thấy bài chèn vật nào dùng</td><td>Chưa làm; là đóng góp nhỏ nhưng mới</td></tr>
+<tr><th rowspan="4">Mưa, sương đúng?</th><td>Train trên mô phỏng, đo trên thời tiết thật (Hahner, LISA)</td><td>Sương dày STF: PointPillars 27,95 → 30,68. Mưa Waymo: SECOND +5,73 mAP</td><td>Chưa làm</td></tr>
+<tr><td>"Mức sụt tương đương": detector trời quang chạy trên mưa mô phỏng và mưa thật, so mức sụt AP (LISA)</td><td>SECOND: mưa thật 58,37 → 39,97; LISA → 28,87 (quá mạnh); Goodin → 10,61</td><td>Chưa làm; chỉ cần suy luận, không cần train</td></tr>
+<tr><td>Buồng mưa, buồng sương: so suy giảm, tỉ lệ phát hiện, điểm giả với đo đạc (Sensors 2023, cùng dạng e<sup>−2Rσ</sup>, σ<sub>sương</sub> = 3/V)</td><td>Sai số trung bình: suy giảm mưa 16–32%, sương 14%; tỉ lệ phát hiện 2–8%; điểm giả 15–48%</td><td>Dẫn làm căn cứ cho công thức; chưa có dữ liệu buồng</td></tr>
+<tr><td>Định luật từ buồng sương CEREMA (Bijelic 2019)</td><td>Tầm nhìn dưới 40 m thì chỉ thấy được dưới 25 m</td><td>Chưa kiểm; chạy được trên CPU</td></tr>
+<tr><th rowspan="3">Dataset có ích?</th><td>Train có/không có tăng cường, AP từng lớp</td><td>D-Aug +0,2 đến +0,7 mAP nuScenes; LiDAR-EDIT +0,7 mAP (toàn ở lớp không phải ô tô)</td><td>Chưa làm, cần GPU</td></tr>
+<tr><td>Đường cong hiệu quả dữ liệu</td><td>LiDARsim: 10k thật = 60,0 AP; 10k thật + 100k mô phỏng = 73,5; 100k thật = 75,2</td><td>Chưa làm</td></tr>
+<tr><td>Benchmark độ bền (Robo3D nuScenes-C: mCE, mRR)</td><td>CenterPoint mCE 100, mRR 76,68</td><td>Chưa làm</td></tr>
+</tbody>
+</table>
+</div>
+<p>Mức tăng điển hình trong tài liệu là nhỏ (dưới 1 mAP trên nuScenes, vài AP trên lớp hiếm hoặc trên thời tiết xấu) và không đều giữa các lớp. Nếu sau này train, nên báo từng lớp kể cả lớp giảm.</p>
+
+<h3>19.8 Kế hoạch đánh giá còn thiếu</h3>
+<div class="grid2">
+  <div class="card">
+    <h4>Chạy trên MacBook (CPU)</h4>
+    <ol>
+      <li>Số điểm theo khoảng cách: vật chèn so với vật thật cùng lớp, kiểm định KS và JSD.</li>
+      <li>JSD/MMD trên lưới chiếm chỗ BEV (phương vị × khoảng cách) giữa scan thật và scan đã chèn.</li>
+      <li>Bộ phân loại thật/giả trên khoảng 2.000 vật (đặc trưng tay hoặc PointNet nhỏ); AUC gần 0,5 là tốt.</li>
+      <li>Mưa ngoài mẫu: khớp tham số trên một nửa scene mưa, so trên nửa còn lại; thêm 16 scene Singapore.</li>
+      <li>Sương: tái hiện "V &lt; 40 m thì thấy &lt; 25 m"; so với bộ mô phỏng sương mã nguồn mở của Hahner và <code>fog_sim</code> của 3D_Corruptions_AD trên cùng scan.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h4>Cần GPU (Colab T4 hoặc tương đương)</h4>
+    <ol>
+      <li>Chỉ suy luận, vài giờ: CenterPoint hoặc PointPillars đã train sẵn; mức sụt AP trên mưa thật so với mưa mô phỏng (mức sụt tương đương); mCE/mRR trên sương, mưa 3 mức.</li>
+      <li>Train, tốn nhất: PointPillars trên tập con nuScenes, có/không có dữ liệu chèn và thời tiết, ở 25% và 100% dữ liệu; AP từng lớp hiếm, AP trên scene mưa thật, AP trời quang (kiểm không tụt).</li>
+    </ol>
+    <p>Thiếu thời gian: làm bước 1, 3, 4 bên trái và hai phép suy luận. Đủ để trả lời cả ba câu bằng số.</p>
+  </div>
+</div>
+<details><summary>Nguồn của mục này</summary>
+<ul>
+  <li>Khảo sát Dreissig và cộng sự: <a href="https://arxiv.org/html/2304.06312">arxiv.org/html/2304.06312</a></li>
+  <li>Real3D-Aug: <a href="https://arxiv.org/html/2206.07634">arxiv.org/html/2206.07634</a>; LiDAR-EDIT: <a href="https://arxiv.org/html/2412.00592">arxiv.org/html/2412.00592</a>; D-Aug: <a href="https://arxiv.org/html/2404.11127">arxiv.org/html/2404.11127</a>; LiDARsim: <a href="https://arxiv.org/pdf/2006.09348">arxiv.org/pdf/2006.09348</a></li>
+  <li>Hahner fog: <a href="https://arxiv.org/html/2108.05249v3">arxiv.org/html/2108.05249v3</a>; snowfall: <a href="https://arxiv.org/html/2203.15118">arxiv.org/html/2203.15118</a>; LISA: <a href="https://arxiv.org/pdf/2107.07004">arxiv.org/pdf/2107.07004</a></li>
+  <li>Buồng mưa NIED và buồng sương CARISSMA: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10422612/">Sensors 2023, PMC10422612</a>; buồng sương CEREMA: <a href="https://ar5iv.labs.arxiv.org/html/1912.03251">arxiv 1912.03251</a></li>
+  <li>Robo3D: <a href="https://arxiv.org/html/2303.17597">arxiv.org/html/2303.17597</a>; 3D_Corruptions_AD: <a href="https://arxiv.org/abs/2303.11040">arxiv.org/abs/2303.11040</a></li>
+  <li>nuScenes: <a href="https://arxiv.org/pdf/1903.11027">arxiv.org/pdf/1903.11027</a>; STF: <a href="https://github.com/princeton-computational-imaging/SeeingThroughFog">github.com/princeton-computational-imaging/SeeingThroughFog</a></li>
+</ul>
+</details>
+</section>
+
+<!-- 20 -->
+<section id="thuat-ngu" tabindex="-1">
+<h2><span class="n">20</span>Thuật ngữ</h2>
+<dl class="gloss">
+  <dt>BEV</dt><dd>Bird's-eye view: nhìn từ trên xuống, chiếu lên mặt phẳng x–y.</dd>
+  <dt>GT-sampling</dt><dd>Dán vật thật (ground truth) từ scene khác vào scene đang train; cách tăng cường dữ liệu của SECOND/OpenPCDet.</dd>
+  <dt>Vật nguồn (donor)</dt><dd>Một vật thật đã gán nhãn, cắt ra cùng điểm của nó, để chèn vào scene khác.</dd>
+  <dt>Range image</dt><dd>Ảnh cầu: mỗi pixel là một hướng (góc ngẩng, góc phương vị), giá trị là độ sâu.</dd>
+  <dt>Z-buffer</dt><dd>Giữ điểm gần nhất trong mỗi pixel để xác định cái gì che cái gì.</dd>
+  <dt>Lidarseg</dt><dd>Nhãn phân đoạn từng điểm của nuScenes (24 = mặt đường lái được, 26 = vỉa hè).</dd>
+  <dt>RANSAC</dt><dd>Khớp mô hình bằng cách thử nhiều mẫu nhỏ ngẫu nhiên, giữ mô hình có nhiều điểm khớp nhất; bền với ngoại lai.</dd>
+  <dt>Koschmieder</dt><dd>Liên hệ tầm nhìn V và hệ số tắt dần: α ≈ 3/V.</dd>
+  <dt>SNR</dt><dd>Tỉ số tín hiệu/ngưỡng; ở đây SNR = m·e<sup>−2αR</sup>, dưới 1 thì mất điểm.</dd>
+  <dt>Wilson</dt><dd>Khoảng tin cậy cho tỉ lệ, dùng được khi tỉ lệ sát 0 hoặc 1.</dd>
+  <dt>MCP</dt><dd>Model Context Protocol: giao thức để Claude Code, Codex gọi công cụ của Studio.</dd>
+  <dt>Pyodide</dt><dd>CPython biên dịch sang WebAssembly, chạy trong trình duyệt.</dd>
+  <dt>Provenance</dt><dd>Nguồn gốc của mỗi vật chèn (frame, vật nguồn, góc xoay, Δz), ghi trong <code>manifest.jsonl</code>.</dd>
+</dl>
+</section>
+</main>
+
+<script type="module">
+const links = [...document.querySelectorAll('nav.toc a')];
+const mark = (cur) => links.forEach((a) => a.setAttribute('aria-current', a === cur ? 'true' : 'false'));
+if (CSS.supports('scroll-target-group: auto')) {
+  const sync = () => mark(document.querySelector('nav.toc a:target-current'));
+  requestAnimationFrame(sync);
+  document.addEventListener('scrollend', sync);
+} else {
+  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const cur = byId.get(e.target.id);
+      links.forEach((a) => a.classList.toggle('target-current', a === cur));
+      mark(cur);
+    }
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('main section').forEach((s) => io.observe(s));
+}
+</script>
+</body>
+</html>

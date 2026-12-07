@@ -1,0 +1,32 @@
+name: Deploy LiDAR Scene Studio (web) lên Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+    paths: ["source-tool/lidar-scene-studio/**", ".github/workflows/deploy-lidar-scene-studio.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source-tool/lidar-scene-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # web/py/ là bản chép của các module nhân ở gốc: chép lại để bản deploy luôn khớp với nhân
+      - run: sh web/sync.sh
+      - run: npx wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

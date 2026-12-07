@@ -1,0 +1,36 @@
+{
+ "name": "Xe máy đi dày đặc",
+ "prompt": "Tạo cảnh một đám xe máy đi sát nhau trên đường phía trước, kiểu giờ cao điểm ở Việt Nam",
+ "frames": {
+  "where": {},
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "motorcycle",
+   "count": [
+    5,
+    10
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     6,
+     30
+    ]
+   },
+   "heading": "along",
+   "group": {
+    "spacing": [
+     1.2,
+     2.5
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

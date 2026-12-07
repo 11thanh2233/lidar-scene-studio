@@ -1,0 +1,187 @@
+"""Tự kiểm trên dữ liệu dựng sẵn, không cần dataset: python test_selfcheck.py"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # để chạy được với python3 -I
+import io
+import math
+
+import numpy as np
+
+from adapters import quat_R
+from core import Ground, bev_overlap, in_box, occlude, recount, wilson
+from insert import bank_frames, obstacles, place_at, rotate, tip, trajectory
+from weather import SPRAY_LEN, simulate, spray_points
+
+rng = np.random.default_rng(0)
+box = dict(x=10.0, y=0.0, z=-1.0, length=4.0, width=2.0, height=1.6, yaw=0.0, label="Car")
+
+
+def flat_scene(n=40000):
+    """Mặt đường phẳng z = -1,8 trong bán kính 50 m, intensity ngẫu nhiên."""
+    xy = rng.uniform(-50, 50, (n, 2))
+    return np.column_stack([xy, np.full(n, -1.8), rng.uniform(0, 1, n)]).astype(np.float32)
+
+
+def demo():
+    # hình học hộp
+    assert bev_overlap(box, dict(box, x=13.0)) and not bev_overlap(box, dict(box, x=14.1))
+    assert bev_overlap(box, dict(box, x=14.1), margin=0.3)  # khe hở 0,1 m < 0,3 m
+    assert not bev_overlap(box, dict(box, y=2.5, yaw=math.pi / 2, x=15.5))
+    pts = np.array([[11.9, 0.9, -1.0, 0], [12.1, 0, -1.0, 0], [10, 0, 0.0, 0]], np.float32)
+    assert in_box(pts, box).tolist() == [True, False, False]
+
+    # xoay quanh cảm biến giữ nguyên khoảng cách và số điểm trong hộp
+    obj = np.column_stack([rng.uniform(8, 12, 200), rng.uniform(-1, 1, 200), rng.uniform(-1.8, -0.2, 200), np.ones(200)])
+    p, b = rotate(obj, box, 1.234)
+    assert np.allclose(np.hypot(p[:, 0], p[:, 1]), np.hypot(obj[:, 0], obj[:, 1]))
+    assert in_box(p, b).sum() == in_box(obj, box).sum() == 200
+
+    # z-buffer hai chiều: tường trước che vật, vật đổ bóng lên tường sau
+    yz = np.stack(np.meshgrid(np.linspace(-8, 8, 1600), np.linspace(-1.8, 1, 300)), -1).reshape(-1, 2)  # đủ dày: mọi pixel có tia
+    wall = lambda x: np.column_stack([np.full(len(yz), x), yz, np.ones(len(yz))])
+    keep_s, keep_o = occlude(wall(5.0), obj)
+    assert keep_o.mean() < 0.1 and keep_s.all()
+    keep_s, keep_o = occlude(wall(20.0), obj)
+    assert keep_o.all() and 0.05 < (~keep_s).mean() < 0.6
+
+    # mặt đất + vùng lái được trên mặt phẳng
+    scene = flat_scene()
+    g = Ground(scene)
+    assert abs(g.z(10.0, 5.0) + 1.8) < 0.05
+    assert g.on_road(dict(box, z=-1.0)) and not g.on_road(dict(box, x=80.0))
+    scene_wall = np.vstack([scene, np.column_stack([rng.uniform(19, 23, 500), rng.uniform(-1, 1, 500), rng.uniform(-1.2, 0, 500), np.ones(500)])]).astype(np.float32)
+    assert not Ground(scene_wall).on_road(dict(box, x=21.0))
+
+    # đặt tay: vật nguồn ở (10; 0) đặt tại (0; 10,5) thì tâm hộp trùng điểm chọn, hộp vẫn ôm đủ điểm;
+    # điểm chọn chồng lên hộp có sẵn thì bị loại, lý do ghi là overlap
+    donor = {"box": box, "pts": obj.astype(np.float32), "gz": -1.8}
+    why = {"overlap": 0}
+    _, o, b, info = place_at(donor, scene, [], g, obstacles(scene, g), 0.0, 10.5, why)
+    assert (b["x"], b["y"]) == (0.0, 10.5) and abs(b["yaw"] - math.pi / 2) < 1e-6 and info["dr"] == 0.5
+    assert len(o) > 150 and in_box(o, b).all()
+    assert place_at(donor, scene, [b], g, obstacles(scene, g), 0.0, 11.0, why) is None and why["overlap"] == 1
+    # chọn hướng: hộp quay đúng hướng yêu cầu, điểm quay theo nên vẫn nằm trọn trong hộp
+    _, o, b, info = place_at(donor, scene, [], g, obstacles(scene, g), 0.0, 10.5, why, yaw=math.pi / 2 + 0.2)
+    assert abs(b["yaw"] - math.pi / 2 - 0.2) < 1e-6 and abs(info["spin"] - 0.2) < 1e-3 and in_box(o, b).all() and len(o) > 150
+    _, o, b, info = place_at(donor, scene, [], g, obstacles(scene, g), 0.0, 10.5, why, yaw=math.pi / 2 - 0.2)
+    assert abs(info["spin"] + 0.2) < 1e-3 and in_box(o, b).all()  # lệch âm: xoay ngược lại, không phải gần đủ một vòng
+
+    # cảnh tai nạn: free cho phép chồng lên hộp có sẵn; xe lật nghiêng đổi chỗ rộng ↔ cao, đáy hộp giữ nguyên, điểm vẫn trong hộp
+    assert place_at(donor, scene, [b], g, obstacles(scene, g), 0.0, 11.0, why, free=True) is not None
+    p2, b2 = obj.astype(np.float32).copy(), dict(box)
+    tip(p2, b2, "side")
+    assert (b2["width"], b2["height"]) == (1.6, 2.0) and abs(b2["z"] - 1.0 + 1.8) < 1e-6 and in_box(p2, b2).all()
+    # quỹ đạo: xe mang cảm biến tiến 5 m theo +y giữa hai frame. Vật đứng yên thì lùi 5 m trong frame sau;
+    # vật đi ngang 4 m thì frame sau ở đúng điểm cuối, hướng 0 rad
+    pose = lambda t: {"R": np.eye(3).tolist(), "t": t}
+    seq = {"frames": {"f0": {"bin": "0", "group": "s", "ts": 0.0, "pose": pose([0, 0, 0])},
+                      "f1": {"bin": "1", "group": "s", "ts": 0.5, "pose": pose([0, 5, 0])}}}
+    assert trajectory(seq, "f0", (2, 10), (2, 10), 2)["f1"] == {"x": 2.0, "y": 5.0, "yaw": 0.0}
+    assert trajectory(seq, "f0", (2, 10), (6, 10), 2) == {"f0": {"x": 2.0, "y": 10.0, "yaw": 0.0}, "f1": {"x": 6.0, "y": 5.0, "yaw": 0.0}}
+
+    # nhãn 0 điểm bị bỏ
+    keep, dropped = recount(scene, [box, dict(box, z=0.5, height=0.3)])  # hộp thứ hai lơ lửng trên không: 0 điểm
+    assert len(dropped) == 1 and len(keep) == 1 and keep[0]["n_pts"] > 0
+
+    # thời tiết: sương xoá điểm xa nhiều hơn điểm gần; naive xoá đều
+    far = lambda a: (np.hypot(a[:, 0], a[:, 1]) > 30).mean()
+    fog, _ = simulate(scene, [], "fog", np.random.default_rng(1), v=40)
+    naive, _ = simulate(scene, [], "naive", np.random.default_rng(1), p=0.3)
+    assert len(fog) < len(scene) and far(fog) < 0.5 * far(scene)
+    assert abs(len(naive) / len(scene) - 0.7) < 0.02 and abs(far(naive) - far(scene)) < 0.02
+
+    # bụi nước: xe ở x = 15 chạy ra xa, tường ở x = 30. Tia tới tường xuyên qua khối bụi sau đuôi xe (x từ 6 tới 13):
+    # một phần điểm tường trượt về trong khối đó, đúng trên tia cũ; xe đỗ thì không có bụi
+    wall = np.column_stack([np.full(4000, 30.0), rng.uniform(-1.2, 1.2, 4000), rng.uniform(-1.7, -0.9, 4000), np.ones(4000)])
+    car = dict(box, x=15.0)
+    wet, n_spray = spray_points(wall, [car], np.random.default_rng(2), 1.0)
+    moved = wet[:, 0] < 29
+    assert n_spray == moved.sum() > 100 and wet[moved, 3].max() <= wall[:, 3].min()
+    assert wet[moved, 0].min() >= 13 - SPRAY_LEN - 1e-6 and wet[moved, 0].max() <= 13 + 1e-6
+    assert np.allclose(wet[moved, 1] / wet[moved, 0], wall[moved, 1] / wall[moved, 0])  # vẫn nằm trên tia cũ
+    assert spray_points(wall, [dict(car, moving=False)], np.random.default_rng(2), 1.0)[1] == 0
+
+    # lỗi cảm biến: vòng chết mất sạch điểm, góc bị che không còn điểm nào, điểm ma nằm trên tia cũ và gần hơn bề mặt thật
+    ringed = np.column_stack([flat_scene(20000), rng.integers(0, 32, 20000)]).astype(np.float32)
+    out, prm = simulate(ringed, [], "sensor", np.random.default_rng(3), rings=4, sector=60, ghosts=500)
+    real, ghost = out[:-500], out[-500:]
+    assert len(prm["dead_rings"]) == 4 and not np.isin(real[:, 4], prm["dead_rings"]).any()
+    az = np.degrees(np.arctan2(real[:, 1], real[:, 0]))
+    assert np.abs((az - prm["sector_at_deg"] + 180) % 360 - 180).min() > 30
+    assert (np.linalg.norm(ghost[:, :3], axis=1) >= 1.5 - 1e-4).all() and (ghost[:, 3] == real[:, 3].min()).all()
+    assert simulate(ringed, [], "sensor", rng)[0].shape == ringed.shape   # tham số 0: không đổi gì
+
+    # quaternion nuScenes (w, x, y, z): xoay 90° quanh z đưa trục x thành trục y
+    R = quat_R([math.cos(math.pi / 4), 0, 0, math.sin(math.pi / 4)])
+    assert np.allclose(R @ [1, 0, 0], [0, 1, 0]) and np.allclose(R @ R.T, np.eye(3))
+
+    # chiếu cuboid lên ảnh: camera nhìn theo +x của LiDAR; hộp phía trước vẽ quanh tâm ảnh, hộp phía sau không vẽ gì
+    from PIL import Image
+    from tools import project_boxes
+    blank = io.BytesIO()
+    Image.new("RGB", (200, 100)).save(blank, "JPEG")
+    cam = {"K": [[100, 0, 100], [0, 100, 50], [0, 0, 1]], "R": [[0, -1, 0], [0, 0, -1], [1, 0, 0]], "t": [0, 0, 0]}
+    shot = lambda b: np.asarray(Image.open(io.BytesIO(project_boxes(io.BytesIO(blank.getvalue()), cam, [b])))).max(2)
+    ahead = shot(dict(box, z=0.0))
+    assert ahead[35:65, 80:120].max() > 120 and ahead[:, :60].max() < 60 and ahead[:, 140:].max() < 60
+    assert shot(dict(box, x=-10.0, z=0.0)).max() < 60
+    assert shot(dict(box, x=1.5, z=0.0)).max() > 120  # hộp cắt qua camera: cạnh bị cắt ở mặt phẳng gần, không lỗi
+
+    # nd.py (bản numpy cho trình duyệt) phải cho cùng kết quả với scipy.ndimage ở đúng các cách gọi của core.py
+    import nd
+    from scipy import ndimage
+    a, m = rng.normal(size=(40, 50)), rng.random((40, 50)) < 0.45
+    d = np.where(rng.random((40, 50)) < 0.3, np.inf, rng.uniform(1, 50, (40, 50)))
+    assert np.allclose(nd.uniform_filter(a, 3, mode="nearest"), ndimage.uniform_filter(a, 3, mode="nearest"))
+    assert np.array_equal(nd.minimum_filter(d, size=5), ndimage.minimum_filter(d, size=5))
+    assert np.array_equal(nd.binary_closing(m, np.ones((5, 5), bool)), ndimage.binary_closing(m, np.ones((5, 5), bool)))
+    la, na = nd.label(m)
+    lb, nb = ndimage.label(m)
+    assert na == nb and len(set(zip(la[m].tolist(), lb[m].tolist()))) == na  # cùng cách chia vùng, chỉ khác số nhãn
+    q = rng.uniform(-3, 45, (2, 500))
+    assert np.allclose(nd.map_coordinates(a, q, order=1, mode="nearest"), ndimage.map_coordinates(a, q, order=1, mode="nearest"))
+
+    lo, hi = wilson(0, 30)
+    assert lo == 0 and 0.10 < hi < 0.12  # 0 lỗi trên 30 mẫu: tỉ lệ thật vẫn có thể tới ~11%
+
+    # detcheck: ghép detection với hộp. Điểm cao chọn trước, đúng lớp, trong khoảng cách, mỗi hộp một detection
+    from detcheck import diff_ci, match
+    gt = [dict(x=10.0, y=0.0, label="car"), dict(x=11.5, y=0.0, label="car"), dict(x=30.0, y=0.0, label="pedestrian")]
+    dt = [[10.6, 0, 0, 4, 2, 1.6, 0, 0.9, "car"], [10.1, 0, 0, 4, 2, 1.6, 0, 0.5, "car"],  # 0,9 lấy hộp 0; 0,5 chỉ còn hộp 1, cách 1,4 m
+          [30.2, 0, 0, 1, 1, 1.8, 0, 0.8, "car"], [30.0, 0.3, 0, 1, 1, 1.8, 0, 0.2, "pedestrian"]]
+    got, fp = match(gt, dt, 0.3, 1.0)
+    assert got[0][7] == 0.9 and got[1] is None and got[2] is None and fp == 2  # sai lớp và dưới ngưỡng đều không tính
+    got, fp = match(gt, dt, 0.1, 2.0)
+    assert [g and g[7] for g in got] == [0.9, 0.5, 0.2] and fp == 1
+    same = [dict(donor=str(i % 7), ins=1 if i % 3 else None, don=1 if i % 3 else None) for i in range(60)]
+    assert diff_ci(same) == (0.0, 0.0, 0.0)  # vật chèn và vật nguồn giống hệt nhau: hiệu đúng bằng 0
+
+    # một nhân, hai bản: web/py/ phải là bản chép nguyên của các module ở gốc, không được sửa riêng
+    # kho thưa: lớp hiếm (3 frame trong 1000) không được rơi mất khi lấy một trong mỗi 8 frame
+    fake = {"frames": {f"f{i}": {"boxes": [{"label": "car"}] + ([{"label": "child"}] if i in (5, 13, 21) else [])}
+                       for i in range(1000)}}
+    kept = bank_frames(fake, 8, per_label=50)
+    assert {"f5", "f13", "f21"} <= set(kept) and len(kept) == 125 + 3, len(kept)
+    web = Path(__file__).resolve().parent / "web" / "py"
+    stale = sorted(f.name for f in web.glob("*.py") if f.read_bytes() != (web.parent.parent / f.name).read_bytes())
+    assert not stale, f"web/py lệch với nhân: {stale}. Chạy: sh web/sync.sh"
+
+    # nhật ký MCP: dòng ghi dở bị bỏ qua, thống kê theo tool và phiên, mới nhất trước
+    import json, tempfile
+    from app import mcp_log
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "mcp_calls.jsonl"
+        rec = lambda **k: json.dumps({"session": "s1", "client": "cc 1", "ts": "t", **k})
+        f.write_text("\n".join([rec(method="initialize", ok=True, ms=0), rec(method="tools/call", tool="a", ok=True, ms=10),
+                                rec(method="tools/call", tool="a", ok=False, ms=30), rec(method="tools/call", tool="b", ok=True, ms=5), '{"cut']))
+        log = mcp_log(500, f)
+        assert [e["method"] for e in log["entries"]] == ["tools/call"] * 3 + ["initialize"]
+        assert log["tools"][0] == {"tool": "a", "calls": 2, "errors": 1, "max_ms": 30, "last": "t", "avg_ms": 20}, log["tools"]
+        assert log["sessions"][0]["calls"] == 3 and log["sessions"][0]["errors"] == 1
+        assert len(mcp_log(2, f)["entries"]) == 1   # 2 dòng cuối, một dòng hỏng
+    print("OK")
+
+
+if __name__ == "__main__":
+    demo()

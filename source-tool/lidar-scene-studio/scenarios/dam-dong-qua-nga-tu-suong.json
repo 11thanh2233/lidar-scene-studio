@@ -1,0 +1,42 @@
+{
+ "name": "Đám đông qua ngã tư trong sương",
+ "prompt": "Tạo cảnh đám đông người đi bộ băng qua ngã tư trong sương",
+ "frames": {
+  "where": {
+   "desc_any": [
+    "intersection",
+    "crosswalk"
+   ]
+  },
+  "scenes": 30,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "pedestrian",
+   "count": [
+    6,
+    10
+   ],
+   "where": {
+    "zone": "crossing",
+    "range": [
+     8,
+     25
+    ]
+   },
+   "heading": "across",
+   "group": {
+    "spacing": [
+     0.8,
+     2.0
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "fog",
+  "v": 80
+ },
+ "seed": 42
+}
