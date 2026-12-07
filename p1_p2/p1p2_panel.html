@@ -1,0 +1,16 @@
+<section class="card" id="p1p2-panel" hidden>
+  <h3>Camera 2D — RGB đồng bộ với LiDAR P1</h3>
+  <p class="muted">Chọn lớp và số vật thể. Dùng “Thử vị trí khác” để tìm bố cục mới trong cùng khung hình. Số vật thể thực tế phụ thuộc vào donor, mặt đường và góc camera.</p>
+  <p role="status" id="p1p2-status"></p>
+  <label for="p1p2-camera">Camera</label> <select id="p1p2-camera" style="max-width: 24rem"></select>
+  <label style="margin-inline-start:1rem"><input type="checkbox" id="p1p2-cuboids" checked> Hiện cuboid trên RGB</label>
+  <p id="p1p2-camera-status" class="muted"></p>
+  <div class="views" id="p1p2-images" hidden>
+    <figure><figcaption>RGB gốc</figcaption><img id="p1p2-before" alt="Ảnh camera gốc" style="width:100%;height:auto"></figure>
+    <figure><figcaption>RGB sau P1 + P2</figcaption><img id="p1p2-after" alt="Ảnh camera sau chèn" style="width:100%;height:auto"></figure>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap"><button type="button" id="p1p2-reject">Loại toàn bộ xe vừa chèn</button><button type="button" id="p1p2-approve" disabled>Duyệt tất cả camera (review only)</button></div><p id="p1p2-visual-status" class="muted">Chỉ xuất sau khi kiểm tra thực tế không còn xe mất thân hoặc lơ lửng.</p>
+  <div id="p1p2-object-summary" aria-label="Kết quả RGB theo vật thể"></div>
+  <div id="p1p2-details" class="muted" style="overflow-wrap:anywhere"></div>
+  <p class="muted">Khung xanh lá có RGB. Cam nét đứt là che khuất. Khung xanh dương “LiDAR only” chỉ là hình chiếu cuboid để tìm vị trí trên ảnh. Ảnh ghép được duyệt trước khi xuất CVAT.</p>
+</section>
