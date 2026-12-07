@@ -63,6 +63,20 @@ chèn được **0, 1, 1, 2, 2**. Ở khung 38a28a3a, search duyệt hết 17.40
 Kết luận: kho donor nhỏ là một nguyên nhân (5 donor → 2,2 ngay cả ở mức trần), nhưng khi kho đã lớn thì nút cổ chai là các
 phép kiểm mặt đất/hình học ảnh. Thêm donor một mình không đưa lên 6/6.
 
+Tắt từng luật để đo (`diag_gates.py`, chỉ để đo, không dùng để xuất; cùng 5 khung, 6 car, kho 136 mask):
+
+| Tắt luật | Số car chèn được | Trung bình |
+|---|---|---|
+| không tắt | 1, 2, 0, 1, 2 | 1,2 |
+| dốc mặt đường (`GROUND_SLOPE_REQUIRES_TILT`, chênh > 15 cm dưới gầm) | 6, 4, 2, 4, 3 | 3,8 |
+| bánh xe phải nghiêng (`GROUND_WHEEL_CONTACT_REQUIRES_TILT`) | 1, 2, 0, 1, 2 | 1,2 |
+| luật làn (vị trí có làn + hướng làn ±15°) | 4, 6, 2, 3, 4 | 3,8 |
+| dốc + bánh xe + làn | 6, 6, 6, 6, 5 | 5,8 |
+
+Hai luật chặn chính là dốc mặt đường và luật làn; luật bánh xe không đổi kết quả. Cả hai luật có lý do: hộp chỉ có yaw nên xe
+không nghiêng theo dốc (một đầu xe lơ lửng trên ảnh), và xe lệch làn trông sai. Nới luật nào, nới bao nhiêu là quyết định về
+độ thật của ảnh, cần xem ảnh trước/sau rồi mới đổi.
+
 ## Tạo thêm donor (kho `source_bank/`)
 
 `generate_source_bank.py` cắt mask từ ảnh gốc nuScenes: YOLO26n xác nhận đúng là xe (chỉ lớp car bắt buộc), SAM2.1-t tách
@@ -77,7 +91,7 @@ python generate_source_bank.py --project ../source-tool/lidar-scene-studio --dat
 # trainval: --ds <bộ có cams>.json --dataset <nuscenes-meta> --version v1.0-trainval --out source_bank/tv06
 ```
 
-Đo trên máy CPU: mini cho 136 mask car / 687 lần thử (~2,8 giây/lần, 33 phút). Lý do loại nhiều nhất: vật bị che (260),
+Đo trên máy CPU: mini cho 136 mask car / 687 lần thử (~2,8 giây/lần, 33 phút); trainval06 cho 411 / 1.934 (80 phút). Lý do loại nhiều nhất: vật bị che (260),
 YOLO không thấy xe khớp hộp (104), YOLO không chắc (72). Xem một tờ duyệt 12 mask đạt QC thì 4 mask còn mờ hoặc viền xấu,
 nên vẫn cần người duyệt. Donor của trainval chỉ dùng được khi Studio mở đúng bộ dữ liệu đó.
 
