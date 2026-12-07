@@ -70,6 +70,16 @@ class Api:
         url = url if url.startswith(app.CVAT) else app.CVAT
         webview.create_window("CVAT", url, width=1400, height=900)
 
+    def open_url(self, url: str = ""):
+        """Trang ngoài (CVAT online, tải Docker Desktop, bản phát hành): mở bằng trình duyệt mặc định, chỉ https."""
+        if url.startswith("https://"):
+            webbrowser.open(url)
+
+    def quit(self):
+        """Đóng app để bộ cài bản mới ghi đè được file."""
+        for w in list(webview.windows):
+            w.destroy()
+
 
 def start() -> str:
     """Nạp app, bật server; trả địa chỉ trang. localhost, không phải 127.0.0.1: cookie CVAT (localhost:8080) mới gửi kèm."""

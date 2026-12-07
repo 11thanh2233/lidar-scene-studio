@@ -27,7 +27,7 @@ Kết quả, trong `source-tool\lidar-scene-studio\dist\` (đã nằm trong `.gi
 - `LiDAR-Scene-Studio-<phiên bản>-setup.exe`: bộ cài, một file, để gửi cho người dùng.
 - `LiDAR Scene Studio\`: bản chạy thẳng không cần cài; file chạy là `LiDAR Scene Studio.exe`, phải đi cùng thư mục `_internal\` bên cạnh.
 
-Phiên bản ghi vào bộ cài: `build_exe.ps1 -Version 0.2.0` (mặc định 0.1.0).
+Phiên bản ghi vào bộ cài: `build_exe.ps1 -Version 0.2.1` (mặc định 0.2.0). Nhớ đổi cả `support.VERSION`: app so số này với tag `studio-v*` của bản phát hành để báo có bản mới.
 
 ## Bộ cài (setup.exe)
 
@@ -39,7 +39,8 @@ Bộ cài:
 - tạo lối tắt ở Start menu, tuỳ chọn lối tắt desktop;
 - gỡ được trong Settings > Apps;
 - cài bản mới đè lên bản cũ được; gỡ cài đặt **không** xoá dữ liệu người dùng (bộ dữ liệu, lô) ở `%LOCALAPPDATA%\LiDAR Scene Studio`;
-- các bước cài bằng tiếng Anh: Inno Setup không kèm bản dịch tiếng Việt.
+- hỏi ngôn ngữ khi mở (Tiếng Việt / English); ngôn ngữ đã chọn ghi vào `studio.ini` cạnh file .exe để app mở lần đầu bằng ngôn ngữ đó. Bản dịch tiếng Việt `desktop/Vietnamese.isl` lấy từ kho bản dịch không chính thức của Inno Setup (jrsoftware.org/files/istrans), giữ ghi công người dịch; các câu chào, câu kết thúc viết riêng trong `[Messages]` của `installer.iss`;
+- theo giao diện sáng/tối của Windows (`WizardStyle=modern dynamic`, cần Inno Setup 6.6 trở lên); ảnh ở trang chào là hình Hairline "scan" theo token màu của app, dựng lại mỗi lần build bằng `desktop/make_wizard.py` (cần Edge và Pillow) vào `desktop/wizard/` (gitignore).
 
 Đổi giao diện hoặc mã Python thì build lại. Biểu tượng `ui/brand/studio.ico` dựng từ `ui/brand/logo.svg` và `logo-small.svg` bằng `python desktop/make_icon.py` (cần Microsoft Edge).
 
@@ -61,7 +62,11 @@ Giống bản .exe nhưng dữ liệu ở thư mục công cụ (`data/`, `runs/
 | `data/` | bộ dữ liệu đã thêm (`<tên>.json`), kho bản đồ |
 | `runs/` | các lô, file xuất CVAT, nhật ký MCP |
 | `meshes/` | mô hình 3D .obj nhập thêm |
-| `settings.json` | địa chỉ CVAT, khoá Claude API nếu đã lưu |
+| `settings.json` | địa chỉ CVAT, token phiên CVAT online, khoá Claude API, token GitHub nếu đã lưu |
+| `logs/errors.jsonl` | nhật ký lỗi (tiếng Anh), xem trong app ở Nhật ký lỗi |
+| `exports/` | file zip báo lỗi đã xuất |
+| `updates/` | bộ cài bản mới đã tải |
+| `cvat/` | mã CVAT tải về khi cài CVAT trên máy bằng Docker |
 | `webview/` | bộ nhớ của cửa sổ: giao diện đã chọn, phiên đăng nhập CVAT |
 | `matplotlib/` | bộ đệm font của matplotlib, dựng ở lần mở đầu tiên |
 | `app.log` | lỗi và thông báo của server, đọc khi app báo lỗi |

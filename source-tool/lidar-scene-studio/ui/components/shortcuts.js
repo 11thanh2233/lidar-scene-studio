@@ -18,7 +18,7 @@ window.shortcuts = (groups) => {
   function render() {
     const want = norm(q.value);
     const parts = groups.map((g) => {
-      const rows = g.keys.filter(([label, keys]) => fuzzy(want, norm(g.title + label + keys.join(""))));
+      const rows = g.keys.filter(([label, keys]) => fuzzy(want, norm(t(g.title) + t(label) + keys.join(""))));   // tìm theo chữ đang hiện
       if (!rows.length) return null;
       const sec = document.createElement("section"), ul = document.createElement("ul");
       sec.append(Object.assign(document.createElement("h2"), { textContent: g.title }), ul);

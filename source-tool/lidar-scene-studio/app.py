@@ -34,7 +34,7 @@ import urllib.request
 from collections import Counter
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 import numpy as np
 
@@ -44,16 +44,19 @@ import maps
 import mesh
 import scenespec
 import assistant
+import support
 import tools
 import validate
 import weather
 from core import OBST_H, _abs, ground, in_box, load_ds, read_pts, recount, rng_m
+from support import Oops
 
 ROOT = Path(__file__).resolve().parent              # mã, app.html, ui/, scenarios/ (chỉ đọc)
 HOME = Path(os.environ.get("STUDIO_HOME") or ROOT)  # dữ liệu người dùng (ghi được)
 DATA, RUNS = HOME / "data", HOME / "runs"
 mesh.DIR, maps.CACHE = HOME / "meshes", DATA / "mapcache"   # chạy từ mã nguồn thì trùng chỗ cũ
 SETTINGS = HOME / "settings.json"
+support.HOME = HOME
 UI_TYPES = {".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 VIEW_M = 60.0
 MAX_PICKS = 12   # số vị trí đặt tay tối đa mỗi scene
@@ -68,12 +71,19 @@ SCENARIOS = ROOT / "scenarios"   # các bản mô tả cảnh mẫu (scenespec.p
 MCP_LOG = RUNS / "mcp_calls.jsonl"   # mcp_server.py ghi, màn Nhật ký MCP đọc
 REVIEW_FIELDS = ["reviewer", "scene", "verdict", "reasons", "seconds", "note"]
 COMPUTE = threading.Lock()   # trình duyệt mở nhiều kết nối nên server đa luồng; phép tính tương tác thì chạy lần lượt
-JOB = {"id": None, "stage": "", "done": 0, "total": 0}
+JOB = {"id": None, "stage": "", "done": 0, "total": 0, "cancel": False}
 _cache: dict = {}
 PORT = 8932
 CVAT = "http://localhost:8080"   # CVAT chạy trên máy; đổi bằng --cvat hoặc ở Cài đặt
 CVAT_OK = re.compile(r"http://(localhost|127\.0\.0\.1)(:[0-9]+)?")   # cookie phiên CVAT không được rời máy này
-IMPORT = {"busy": False, "stage": "", "error": "", "done": ""}   # nhập bộ dữ liệu nuScenes chạy nền, giao diện hỏi lại
+CVAT_ONLINE = re.compile(r"https://[A-Za-z0-9.-]+(:[0-9]+)?")   # CVAT online (ví dụ app.cvat.ai): đăng nhập bằng token, không dùng cookie
+TLS = threading.local()   # ngôn ngữ của yêu cầu đang xử lý (header X-Lang), cho L()
+IMPORT = {"busy": False, "stage": "", "error": "", "error_en": "", "done": ""}   # nhập bộ dữ liệu nuScenes chạy nền, giao diện hỏi lại
+
+
+def L(vi: str, en: str) -> str:
+    """Câu báo cho giao diện theo ngôn ngữ của yêu cầu đang xử lý (luồng nền nhận ngôn ngữ lúc bắt đầu việc)."""
+    return en if getattr(TLS, "lang", "vi") == "en" else vi
 
 
 # ---------------------------------------------------------------- dữ liệu
@@ -92,7 +102,7 @@ def dataset_names() -> list[str]:
 def ds_path(name: str) -> Path:
     """Đường dẫn của bộ dữ liệu; tên lạ thì báo lỗi dễ hiểu, không lộ đường dẫn trên máy."""
     if name not in dataset_names():
-        raise KeyError(f"Không có bộ dữ liệu “{name}”.")
+        raise Oops(f"Không có bộ dữ liệu “{name}”.", f"Dataset “{name}” not found.")
     return DATA / name
 
 
@@ -173,7 +183,7 @@ def bank_list(q: dict) -> dict:
 def bank_item(name: str, sid: str) -> dict:
     d = next((d for d in raw_bank(name) if d["id"] == sid), None)
     if d is None:
-        raise KeyError("Không có mẫu này trong kho (bộ dữ liệu đã đổi?).")
+        raise Oops("Không có mẫu này trong kho (bộ dữ liệu đã đổi?).", "This sample is not in the object bank (did the dataset change?).")
     b, p = d["box"], box_frame(d)
     return {**bank_card(d, excluded(name), None), "frame": sid.split("#")[0], "vis": b.get("vis"),
             "stats": {"z_top": round(float(p[:, 2].max()), 2), "z_bottom": round(float(p[:, 2].min()), 2),
@@ -183,7 +193,7 @@ def bank_item(name: str, sid: str) -> dict:
 def bank_exclude(body: dict) -> dict:
     name, sid = str(body.get("dataset", "")), str(body.get("id", ""))
     if sid not in {d["id"] for d in raw_bank(name)}:
-        raise KeyError("Không có mẫu này trong kho.")
+        raise Oops("Không có mẫu này trong kho.", "This sample is not in the object bank.")
     ex = excluded(name)
     (ex.add if body.get("on") else ex.discard)(sid)
     if ex:
@@ -309,12 +319,12 @@ def run_prompt(body: dict) -> dict:
     """POST /api/prompt: chạy vòng lặp Claude ở luồng nền; giao diện hỏi GET /api/prompt để lấy tiến độ và kết quả."""
     dataset, prompt = str(body.get("dataset", "")), str(body.get("prompt", "")).strip()
     if not assistant.available():
-        raise ValueError("Chưa đặt ANTHROPIC_API_KEY cho server Studio.")
+        raise Oops("Chưa có khoá Claude API: dán khoá ở Cài đặt, hoặc đặt ANTHROPIC_API_KEY.", "No Claude API key: paste one in Settings or set ANTHROPIC_API_KEY.")
     get_ds(dataset)
     if not 3 <= len(prompt) <= 2000:
-        raise ValueError("Câu lệnh cần 3 đến 2000 ký tự.")
+        raise Oops("Câu lệnh cần 3 đến 2000 ký tự.", "The prompt needs 3 to 2000 characters.")
     if PROMPT["busy"]:
-        raise ValueError("Đang xử lý một câu lệnh khác.")
+        raise Oops("Đang xử lý một câu lệnh khác.", "Another prompt is still running.")
     PROMPT.update(busy=True, log=[], result=None, error=None, prompt=prompt, dataset=dataset)
 
     def work():
@@ -428,7 +438,7 @@ def labels_arg(name: str, v) -> list[str]:
     """Danh sách lớp do giao diện gửi lên; rỗng = mọi lớp."""
     v = [x for x in ([v] if isinstance(v, str) else list(v or [])) if x]
     if not all(isinstance(x, str) for x in v) or set(v) - {c for c, _ in ds_summary(name)["classes"]}:
-        raise ValueError("Có lớp không thuộc bộ dữ liệu này.")
+        raise Oops("Có lớp không thuộc bộ dữ liệu này.", "Some classes are not in this dataset.")
     return v
 
 
@@ -456,9 +466,9 @@ def picks_arg(name: str, v) -> list[dict]:
                     raise TypeError
             out.append(q)
     except (TypeError, KeyError, AttributeError, ValueError):
-        raise ValueError("Vị trí đặt tay sai định dạng.") from None
+        raise Oops("Vị trí đặt tay sai định dạng.", "Manual placements are malformed.") from None
     if len(out) > MAX_PICKS or not all(math.isfinite(p["x"] + p["y"] + (p["yaw"] or 0)) and max(abs(p["x"]), abs(p["y"])) <= VIEW_M for p in out):
-        raise ValueError(f"Tối đa {MAX_PICKS} vị trí mỗi scene, mỗi vị trí trong ô ±{VIEW_M:.0f} m.")
+        raise Oops(f"Tối đa {MAX_PICKS} vị trí mỗi scene, mỗi vị trí trong ô ±{VIEW_M:.0f} m.", f"At most {MAX_PICKS} placements per scene, each within ±{VIEW_M:.0f} m.")
     labels_arg(name, [p["label"] for p in out if p["label"] not in mesh.names()])  # lớp mô hình 3D không nằm trong dữ liệu
     return out
 
@@ -467,10 +477,10 @@ def add_mesh(body: dict) -> dict:
     """Nhập một mô hình 3D .obj (mét, trục x = hướng đầu, trục z = lên trên) thành lớp chèn được bằng Đặt tay và bản mô tả."""
     name = re.sub(r"[^a-z0-9_-]", "", str(body.get("name", "")).lower().replace(" ", "_"))[:32]
     if not name:
-        raise ValueError("Tên mô hình chỉ gồm chữ thường không dấu, số, gạch dưới, gạch nối.")
+        raise Oops("Tên mô hình chỉ gồm chữ thường không dấu, số, gạch dưới, gạch nối.", "Model names may only use lowercase letters, digits, underscores and hyphens.")
     taken = {c for n in dataset_names() for c, _ in ds_summary(n)["classes"]}
     if name in {t.lower() for t in taken}:   # trùng tên lớp thật thì mọi lần chèn lớp đó sẽ thành mô hình 3D
-        raise ValueError(f"'{name}' trùng một lớp có thật trong dữ liệu. Đặt tên khác.")
+        raise Oops(f"'{name}' trùng một lớp có thật trong dữ liệu. Đặt tên khác.", f"'{name}' clashes with a real class in the data. Pick another name.")
     text = mesh.clean_obj(str(body.get("obj", "")))
     mesh.DIR.mkdir(exist_ok=True)
     (mesh.DIR / f"{name}.obj").write_text(text)
@@ -489,11 +499,11 @@ def place_zone(body: dict) -> dict:
     spec = {"frames": {"scenes": 1}, "objects": [o], "seed": int(num(body, "seed", 42, 0, 10 ** 6))}
     errors = scenespec.validate_spec(spec, ds)
     if errors:
-        raise ValueError(" ".join(errors))
+        raise Oops(" ".join(errors), "Scene spec errors: " + " ".join(errors))
     spec = scenespec.normalize(spec, ds)
     o = spec["objects"][0]
     if o.get("motion", {}).get("type", "static") != "static":
-        raise ValueError("Đặt theo vùng chỉ đặt vật đứng yên trên frame đang xem; vật di chuyển thì dùng Quỹ đạo.")
+        raise Oops("Đặt theo vùng chỉ đặt vật đứng yên trên frame đang xem; vật di chuyển thì dùng Quỹ đạo.", "Zone placement only places static objects on this frame; use Trajectory for moving objects.")
     existing = picks_arg(name, body.get("existing") or [])
     ctx, why = scenespec.Ctx(spec, ds, spec_bank(name, spec)), Counter()
     with scenespec._memo_ground(ctx):
@@ -511,9 +521,9 @@ def make_trajectory(body: dict) -> dict:
     try:
         a, b = [float(v) for v in body["a"]][:2], [float(v) for v in body["b"]][:2]
     except (TypeError, KeyError, ValueError):
-        raise ValueError("Cần điểm đầu và điểm cuối của quỹ đạo.") from None
+        raise Oops("Cần điểm đầu và điểm cuối của quỹ đạo.", "A trajectory needs a start and an end point.") from None
     if not all(math.isfinite(v) and abs(v) <= VIEW_M for v in a + b) or len(a + b) != 4:
-        raise ValueError(f"Điểm đầu và điểm cuối phải nằm trong ô ±{VIEW_M:.0f} m.")
+        raise Oops(f"Điểm đầu và điểm cuối phải nằm trong ô ±{VIEW_M:.0f} m.", f"Start and end must lie within ±{VIEW_M:.0f} m.")
     pts = insert.trajectory(ds, fid, a, b, int(num(body, "n", 6, 2, 40)))
     base = picks_arg(name, [{"x": a[0], "y": a[1], "label": label, "free": body.get("free"), "pose": body.get("pose")}])[0]
     base["track"] = int(time.time() * 1000) % 10 ** 9
@@ -589,7 +599,7 @@ def play(q: dict) -> dict:
 # ---------------------------------------------------------------- lô
 def run_dir(rid: str) -> Path:
     if not RUN_ID.match(rid) or not (RUNS / rid / "meta.json").exists():
-        raise KeyError(f"Không có lô “{rid}”.")
+        raise Oops(f"Không có lô “{rid}”.", f"Batch “{rid}” not found.")
     return RUNS / rid
 
 
@@ -606,14 +616,14 @@ def list_runs() -> list[dict]:
     for p in sorted(RUNS.glob("*/meta.json"), reverse=True):
         m = json.loads(p.read_text())
         if m["status"] == "running" and JOB["id"] != m["id"]:  # server bị tắt giữa chừng
-            m["status"], m["error"] = "error", "Bị ngắt giữa chừng (server đã tắt)."
+            m.update(status="error", error="Bị ngắt giữa chừng (server đã tắt).", error_en="Interrupted (the server was closed).")
         out.append(m)
     return out
 
 
 def start_run(body: dict) -> dict:
     if JOB["id"]:
-        raise ValueError("Đang có một lô chạy dở, chờ xong rồi tạo lô mới.")
+        raise Oops("Đang có một lô chạy dở, chờ xong rồi tạo lô mới.", "A batch is already running; wait for it to finish.")
     name, mode = body.get("dataset", ""), body.get("mode", "p1")
     ds = get_ds(name)
     if mode not in ("b0", "p1"):
@@ -625,12 +635,12 @@ def start_run(body: dict) -> dict:
     if spec is not None:
         errors = scenespec.validate_spec(spec, ds)
         if errors:
-            raise ValueError("Bản mô tả cảnh có lỗi: " + " ".join(errors))
+            raise Oops("Bản mô tả cảnh có lỗi: " + " ".join(errors), "The scene spec has errors: " + " ".join(errors))
         fs = spec.get("frames", {})
         manual, mode, targets = None, "p1", int(fs.get("scenes", 30)) * int(fs.get("length", 1))
     if manual is not None:
         if not isinstance(manual, dict) or len(manual) > 500 or set(manual) - set(ds["frames"]):
-            raise ValueError("Danh sách scene đặt tay không khớp bộ dữ liệu đang chọn.")
+            raise Oops("Danh sách scene đặt tay không khớp bộ dữ liệu đang chọn.", "The manual scene list does not match the selected dataset.")
         manual = {fid: picks_arg(name, v) for fid, v in sorted(manual.items())}
         mode, targets = "p1", len(manual)
     rid = time.strftime("%m%d-%H%M%S") + "-" + mode
@@ -656,6 +666,8 @@ def job(meta: dict):
     model = wx.pop("model")
 
     def tick():
+        if JOB["cancel"]:   # nút Huỷ: dừng ở scene kế tiếp, lô ghi trạng thái lỗi "đã huỷ"
+            raise Oops("Đã huỷ lô theo yêu cầu.", "Batch cancelled by the user.")
         JOB["done"] += 1
 
     try:
@@ -666,8 +678,9 @@ def job(meta: dict):
             res = scenespec.compile_spec(meta["spec"], ds, spec_bank(meta["dataset"], meta["spec"]), tick)
             meta["spec_report"] = res["report"]
             if not res["manual"]:
-                raise ValueError("Không cảnh nào đặt được theo bản mô tả. " + " ".join(res["report"]["notes"])
-                                 + " Lý do loại: " + json.dumps(res["report"]["rejects"], ensure_ascii=False))
+                why = " ".join(res["report"]["notes"]), json.dumps(res["report"]["rejects"], ensure_ascii=False)
+                raise Oops(f"Không cảnh nào đặt được theo bản mô tả. {why[0]} Lý do loại: {why[1]}",
+                           f"No scene could be placed from the spec. {why[0]} Rejects: {why[1]}")
             p["manual"] = {fid: picks_arg(meta["dataset"], v) for fid, v in res["manual"].items()}
             p["targets"] = len(p["manual"])
             JOB["done"] = 0
@@ -705,12 +718,17 @@ def job(meta: dict):
                     seconds=round(time.perf_counter() - t0, 1))
         if meta.get("spec"):
             write_card(meta, d)
-    except Exception as e:  # lỗi của lô phải hiện lên giao diện, không được nuốt
-        meta.update(status="error", error=f"{type(e).__name__}: {e}")
+    except Oops as e:   # lỗi của lô phải hiện lên giao diện, không được nuốt
+        meta.update(status="error", error=str(e), error_en=e.en)
+        if not JOB["cancel"]:   # tự bấm Huỷ thì không phải lỗi
+            support.log_error("server", "run.job", e.en, level="user")
+    except Exception as e:
+        meta.update(status="error", error=f"{type(e).__name__}: {e}", error_en=f"{type(e).__name__}: {e}")
         traceback.print_exc()
+        support.log_exception("server", "run.job", e)
     finally:
         write_meta(meta)
-        JOB.update(id=None, stage="", done=0, total=0)
+        JOB.update(id=None, stage="", done=0, total=0, cancel=False)
 
 
 def review_rows(d: Path) -> list[dict]:
@@ -796,13 +814,24 @@ def context_images(meta: dict, ds: dict) -> dict:
     return out
 
 
+def cvat_mode() -> str:
+    return "online" if read_settings().get("cvat_mode") == "online" else "local"
+
+
+def cvat_request(base: str, method: str, path: str, headers: dict, data: bytes | None = None, timeout: int = 600) -> dict:
+    """Một lời gọi REST tới CVAT. CVAT trên máy: không bao giờ qua proxy để cookie chỉ tới đúng máy này."""
+    req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if CVAT_OK.fullmatch(base) else urllib.request.build_opener()
+    with opener.open(req, timeout=timeout) as r:
+        return json.loads(r.read() or b"{}")
+
+
 def cvat_call(auth: dict, method: str, path: str, fields: dict | None = None, upload: tuple | None = None) -> dict:
-    """Một lời gọi REST tới CVAT trên máy bằng phiên đăng nhập sẵn có của trình duyệt; không dùng mật khẩu.
+    """Lời gọi REST bằng phiên đã có: cookie của CVAT trên máy (không dùng mật khẩu), hoặc token của CVAT online.
 
     fields: JSON, hoặc các trường form nếu có upload = (tên trường, tên file, bytes).
     """
-    headers = {"Cookie": f"sessionid={auth['sessionid']}; csrftoken={auth['csrftoken']}", "X-CSRFToken": auth["csrftoken"]}
-    data = None
+    headers, data = dict(auth["headers"]), None
     if upload:
         bnd, (name, filename, blob) = secrets.token_hex(16), upload
         parts = [f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in (fields or {}).items()]
@@ -812,42 +841,58 @@ def cvat_call(auth: dict, method: str, path: str, fields: dict | None = None, up
         headers["Content-Type"] = f"multipart/form-data; boundary={bnd}"
     elif fields is not None:
         data, headers["Content-Type"] = json.dumps(fields).encode(), "application/json"
-    req = urllib.request.Request(CVAT + path, data=data, method=method, headers=headers)
-    try:  # ProxyHandler({}): không bao giờ đi qua proxy, cookie chỉ tới đúng máy này
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=600) as r:
-            return json.loads(r.read() or b"{}")
+    base = auth["base"]
+    try:
+        return cvat_request(base, method, path, headers, data)
     except urllib.error.HTTPError as e:
+        body = e.read(300).decode(errors="replace")
         if e.code in (401, 403):
-            raise ValueError(f"CVAT từ chối phiên đăng nhập ({e.code}: {e.read(200).decode(errors='replace')}). "
-                             f"Đăng nhập lại ở {CVAT} trong cùng trình duyệt (bản ứng dụng: Cài đặt → Đăng nhập CVAT) rồi thử lại.") from None
-        raise ValueError(f"CVAT báo lỗi {e.code} ở {path.split('?')[0]}: {e.read(300).decode(errors='replace')}") from None
+            raise Oops(f"CVAT từ chối phiên đăng nhập ({e.code}: {body[:200]}). Đăng nhập lại (nút CVAT ở thanh trên) rồi thử lại.",
+                       f"CVAT rejected the session ({e.code}: {body[:200]}). Log in again.") from None
+        raise Oops(f"CVAT báo lỗi {e.code} ở {path.split('?')[0]}: {body}", f"CVAT returned HTTP {e.code} on {path.split('?')[0]}: {body}") from None
     except (urllib.error.URLError, OSError):
-        raise ValueError(f"Không kết nối được CVAT ở {CVAT}. Bật CVAT rồi thử lại.") from None
+        raise Oops(f"Không kết nối được CVAT ở {base}. Bật CVAT rồi thử lại (nút CVAT ở thanh trên).",
+                   f"Cannot connect to CVAT at {base}.") from None
 
 
-def cvat_wait(auth: dict, rq: dict, what: str):
+def cvat_wait(auth: dict, rq: dict, what: tuple[str, str]):
+    """Chờ một việc nền của CVAT. what = (tên việc tiếng Việt, tiếng Anh)."""
     if not rq.get("rq_id"):
-        raise ValueError(f"CVAT không trả mã theo dõi cho bước {what}.")
+        raise Oops(f"CVAT không trả mã theo dõi cho bước {what[0]}.", f"CVAT returned no request id for step: {what[1]}.")
     for _ in range(900):
         r = cvat_call(auth, "GET", f"/api/requests/{quote(str(rq['rq_id']), safe='')}")
         if r.get("status") == "finished":
             return
         if r.get("status") == "failed":
-            raise ValueError(f"CVAT không {what} được: {str(r.get('message', ''))[:300]}")
+            msg = str(r.get("message", ""))[:300]
+            raise Oops(f"CVAT không {what[0]} được: {msg}", f"CVAT failed to {what[1]}: {msg}")
         time.sleep(1)
-    raise ValueError(f"CVAT {what} quá 15 phút chưa xong.")
+    raise Oops(f"CVAT {what[0]} quá 15 phút chưa xong.", f"CVAT step '{what[1]}' did not finish in 15 minutes.")
 
 
-def cvat_auth(cookie_header: str | None) -> dict:
-    """Phiên đăng nhập CVAT lấy từ cookie của trình duyệt (cùng máy, cùng tên localhost); gọi thử một lần để biết sớm
-    CVAT có chạy và phiên còn hạn không, trước khi đóng gói."""
+def cvat_cookie_auth(cookie_header: str | None) -> dict | None:
+    """Phiên của CVAT trên máy lấy từ cookie (cùng máy, cùng tên localhost, cookie không phân biệt cổng). None nếu chưa đăng nhập."""
     c = SimpleCookie(cookie_header or "")
     auth = {"sessionid": c["sessionid"].value if "sessionid" in c else "",
             # CSRF của Django chỉ so cookie với header, nên chưa có cookie thì tự sinh một cặp khớp nhau
             "csrftoken": c["csrftoken"].value if "csrftoken" in c else secrets.token_hex(16)}
     if not all(re.fullmatch(r"[A-Za-z0-9]{8,128}", v) for v in auth.values()):
-        raise ValueError(f"Không thấy phiên đăng nhập CVAT. Đăng nhập ở {CVAT}, và mở ứng dụng này bằng "
-                         f"http://localhost:{PORT} (không dùng 127.0.0.1) trong cùng trình duyệt. Bản ứng dụng: Cài đặt → Đăng nhập CVAT.")
+        return None
+    return {"base": CVAT, "headers": {"Cookie": f"sessionid={auth['sessionid']}; csrftoken={auth['csrftoken']}", "X-CSRFToken": auth["csrftoken"]}}
+
+
+def cvat_auth(cookie_header: str | None) -> dict:
+    """Phiên dùng để đẩy task theo chế độ đang chọn ở Cài đặt; gọi thử một lần để biết sớm CVAT có chạy và phiên còn hạn không."""
+    if cvat_mode() == "online":
+        s = read_settings()
+        if not s.get("cvat_token"):
+            raise Oops("Chưa đăng nhập CVAT online. Bấm nút CVAT ở thanh trên rồi đăng nhập.", "Not logged in to CVAT online.")
+        auth = {"base": s.get("cvat_online") or "https://app.cvat.ai", "headers": {"Authorization": f"Token {s['cvat_token']}"}}
+    else:
+        auth = cvat_cookie_auth(cookie_header)
+        if auth is None:
+            raise Oops(f"Chưa đăng nhập CVAT trên máy. Bấm nút CVAT ở thanh trên, mở CVAT và đăng nhập (trình duyệt: mở Studio bằng "
+                       f"http://localhost:{PORT}, không dùng 127.0.0.1).", f"No CVAT session found for {CVAT}. Log in to local CVAT first.")
     cvat_call(auth, "GET", "/api/users/self")
     return auth
 
@@ -855,27 +900,83 @@ def cvat_auth(cookie_header: str | None) -> dict:
 def cvat_upload(auth: dict, name: str, labels: list[str], d: Path) -> int:
     """Tạo task 3D trong CVAT từ d/task.zip và d/annotations.zip; trả mã task."""
     if not labels:
-        raise ValueError("Không có cuboid nào nên chưa tạo được task CVAT (task cần ít nhất một nhãn).")
+        raise Oops("Không có cuboid nào nên chưa tạo được task CVAT (task cần ít nhất một nhãn).",
+                    "No cuboids, so no CVAT task was created (a task needs at least one label).")
     task = cvat_call(auth, "POST", "/api/tasks", {"name": name[:200],
                                                   "labels": [{"name": x, "type": "cuboid", "attributes": [tools.CVAT_ORIGIN]} for x in labels]})
     try:  # ponytail: đọc cả zip vào RAM; lô vài trăm scene (hàng trăm MB) thì chuyển sang upload TUS của CVAT
         cvat_wait(auth, cvat_call(auth, "POST", f"/api/tasks/{task['id']}/data", {"image_quality": 70},
-                                  ("client_files[0]", "task.zip", (d / "task.zip").read_bytes())), "tạo task")
+                                  ("client_files[0]", "task.zip", (d / "task.zip").read_bytes())), ("tạo task", "create the task"))
         cvat_wait(auth, cvat_call(auth, "POST", f"/api/tasks/{task['id']}/annotations?format={quote('Datumaro 3D 1.0')}", {},
-                                  ("annotation_file", "annotations.zip", (d / "annotations.zip").read_bytes())), "nạp cuboid")
-    except ValueError as e:
-        raise ValueError(f"{e} Task #{task['id']} đã tạo dở trong CVAT; xoá nó ở đó trước khi thử lại.") from None
+                                  ("annotation_file", "annotations.zip", (d / "annotations.zip").read_bytes())), ("nạp cuboid", "load cuboids"))
+    except Oops as e:
+        raise Oops(f"{e} Task #{task['id']} đã tạo dở trong CVAT; xoá nó ở đó trước khi thử lại.",
+                   f"{e.en} Task #{task['id']} was left half-created in CVAT; delete it there before retrying.") from None
     return task["id"]
 
 
-CVAT_HINT = "Chỉ xem vật chèn: trong CVAT mở Filters, chọn thuộc tính origin == synthetic."
+def cvat_status(cookie_header: str | None) -> dict:
+    """Màn CVAT: chế độ đang dùng; với CVAT trên máy thì Docker có chạy, container CVAT, server trả lời chưa, đã đăng nhập chưa."""
+    s = read_settings()
+    local = {"url": CVAT, "docker": support.docker_state(), "reachable": False, "version": "", "user": "", "install": support.INSTALL}
+    try:
+        local["version"] = str(cvat_request(CVAT, "GET", "/api/server/about", {}, timeout=4).get("version", ""))
+        local["reachable"] = True
+        auth = cvat_cookie_auth(cookie_header)
+        if auth:
+            local["user"] = str(cvat_request(CVAT, "GET", "/api/users/self", auth["headers"], timeout=4).get("username", ""))
+    except (urllib.error.URLError, OSError, ValueError):
+        pass
+    online = {"url": s.get("cvat_online") or "https://app.cvat.ai", "user": s.get("cvat_user", "") if s.get("cvat_token") else ""}
+    return {"mode": cvat_mode(), "local": local, "online": online}
+
+
+def cvat_login(body: dict) -> dict:
+    """Đăng nhập CVAT online bằng tài khoản CVAT; chỉ lưu token CVAT trả về, không lưu mật khẩu."""
+    url = str(body.get("url") or "https://app.cvat.ai").strip().rstrip("/")
+    user, pw = str(body.get("username", "")).strip(), str(body.get("password", ""))
+    if not CVAT_ONLINE.fullmatch(url):
+        raise Oops("Địa chỉ CVAT online phải bắt đầu bằng https://, ví dụ https://app.cvat.ai.", "The CVAT online address must start with https://.")
+    if not user or not pw:
+        raise Oops("Nhập tên đăng nhập và mật khẩu CVAT.", "Enter your CVAT username and password.")
+    try:
+        key = cvat_request(url, "POST", "/api/auth/login", {"Content-Type": "application/json"},
+                           json.dumps({"username": user, "password": pw}).encode(), timeout=20).get("key")
+    except urllib.error.HTTPError as e:
+        if e.code == 400:
+            raise Oops("CVAT không nhận tên đăng nhập hoặc mật khẩu này. Tài khoản đăng nhập bằng Google/GitHub cần đặt mật khẩu trong CVAT trước.",
+                       "CVAT rejected these credentials.") from None
+        raise Oops(f"CVAT báo lỗi {e.code} khi đăng nhập.", f"CVAT returned HTTP {e.code} on login.") from None
+    except (urllib.error.URLError, OSError):
+        raise Oops(f"Không kết nối được {url}. Kiểm tra mạng.", f"Cannot connect to {url}.") from None
+    if not key:
+        raise Oops("CVAT không trả token đăng nhập.", "CVAT returned no login token.")
+    s = read_settings()
+    s.update(cvat_mode="online", cvat_online=url, cvat_user=user, cvat_token=key)
+    write_settings(s)
+    return cvat_status(None)
+
+
+def cvat_settings(body: dict, cookie_header: str | None) -> dict:
+    """Đổi chế độ (local | online) hoặc đăng xuất CVAT online."""
+    s = read_settings()
+    if body.get("mode") in ("local", "online"):
+        s["cvat_mode"] = body["mode"]
+    if body.get("logout"):
+        s.pop("cvat_token", None)
+    write_settings(s)
+    return cvat_status(cookie_header)
+
+
+CVAT_HINT = ("Chỉ xem vật chèn: trong CVAT mở Filters, chọn thuộc tính origin == synthetic.",
+             "To see only inserted objects: in CVAT open Filters and pick attribute origin == synthetic.")
 
 
 def cvat_push(rid: str, cookie_header: str | None) -> dict:
     """Tạo task 3D trong CVAT từ lô đã xong: point cloud + mọi cuboid (thật và chèn)."""
     meta, d = read_meta(rid), run_dir(rid)
     if meta["status"] != "done":
-        raise ValueError("Lô chưa chạy xong.")
+        raise Oops("Lô chưa chạy xong.", "The batch has not finished.")
     auth = cvat_auth(cookie_header)
     ds = load_ds(d / meta["final"])
     images = context_images(meta, ds)
@@ -883,9 +984,10 @@ def cvat_push(rid: str, cookie_header: str | None) -> dict:
     n_img = sum(len(v) for v in images.values())
     labels = sorted({b["label"] for f in ds["frames"].values() for b in f["boxes"]})
     tid = cvat_upload(auth, f"N3-08C · {meta['name']}", labels, d / "cvat")
-    meta["cvat"] = {"task": tid, "url": f"{CVAT}/tasks/{tid}", "frames": n, "cuboids": m}
+    meta["cvat"] = {"task": tid, "url": f"{auth['base']}/tasks/{tid}", "frames": n, "cuboids": m}
     write_meta(meta)
-    return {"message": f"Đã tạo task #{tid} trong CVAT: {n} khung hình, {m} cuboid, {n_img} ảnh camera. {CVAT_HINT}",
+    return {"message": L(f"Đã tạo task #{tid} trong CVAT: {n} khung hình, {m} cuboid, {n_img} ảnh camera. {CVAT_HINT[0]}",
+                         f"Created CVAT task #{tid}: {n} frames, {m} cuboids, {n_img} camera images. {CVAT_HINT[1]}"),
             "url": meta["cvat"]["url"], "files": ["cvat/task.zip", "cvat/annotations.zip"]}
 
 
@@ -902,7 +1004,7 @@ def quick_export(body: dict, cookie_header: str | None) -> dict:
     if mode == "manual":
         manual = body.get("manual") or {}
         if not isinstance(manual, dict) or len(manual) > MAX_QUICK or set(manual) - set(ds["frames"]):
-            raise ValueError(f"Danh sách scene đặt tay không khớp bộ dữ liệu đang chọn (tối đa {MAX_QUICK} scene mỗi lần xuất).")
+            raise Oops(f"Danh sách scene đặt tay không khớp bộ dữ liệu đang chọn (tối đa {MAX_QUICK} scene mỗi lần xuất).", f"The manual scene list does not match the selected dataset (max {MAX_QUICK} scenes per export).")
         todo = {f: picks_arg(name, v) for f, v in sorted(manual.items())} or {fid: []}
     elif mode != "none":
         labels = labels_arg(name, body.get("labels"))
@@ -923,12 +1025,14 @@ def quick_export(body: dict, cookie_header: str | None) -> dict:
             MEM.clear()
     n_img = sum(len(v) for v in images.values())
     n_syn = sum(bool(b.get("synthetic")) for f in frames.values() for b in f["boxes"])
-    what = f"{n} scene, {m} cuboid (trong đó {n_syn} vật chèn), {n_img} ảnh camera"
+    what = L(f"{n} scene, {m} cuboid (trong đó {n_syn} vật chèn), {n_img} ảnh camera",
+             f"{n} scenes, {m} cuboids ({n_syn} inserted), {n_img} camera images")
     if kind == "cvat":
-        return {"message": f"Đã xuất {what}.", "files": list(QUICK_FILES)}
+        return {"message": L(f"Đã xuất {what}.", f"Exported {what}."), "files": list(QUICK_FILES)}
     labels = sorted({b["label"] for f in frames.values() for b in f["boxes"]})
     tid = cvat_upload(auth, f"N3-08C · Thử nhanh {time.strftime('%m%d-%H%M%S')}", labels, QUICK)
-    return {"message": f"Đã tạo task #{tid} trong CVAT: {what}. {CVAT_HINT}", "url": f"{CVAT}/tasks/{tid}", "files": list(QUICK_FILES)}
+    return {"message": L(f"Đã tạo task #{tid} trong CVAT: {what}. {CVAT_HINT[0]}", f"Created CVAT task #{tid}: {what}. {CVAT_HINT[1]}"),
+            "url": f"{auth['base']}/tasks/{tid}", "files": list(QUICK_FILES)}
 
 
 def export(rid: str, kind: str, cookie: str | None = None) -> dict:
@@ -939,7 +1043,8 @@ def export(rid: str, kind: str, cookie: str | None = None) -> dict:
         ds = load_ds(d / meta["final"])
         images = context_images(meta, ds)
         n, m = tools.cvat(ds, d / "cvat", images=images)
-        return {"message": f"Đã xuất {n} scene, {m} cuboid, {sum(len(v) for v in images.values())} ảnh camera.",
+        n_img = sum(len(v) for v in images.values())
+        return {"message": L(f"Đã xuất {n} scene, {m} cuboid, {n_img} ảnh camera.", f"Exported {n} scenes, {m} cuboids, {n_img} camera images."),
                 "files": ["cvat/task.zip", "cvat/annotations.zip"]}
     if kind != "report":
         raise ValueError("kind")
@@ -964,7 +1069,7 @@ def export(rid: str, kind: str, cookie: str | None = None) -> dict:
     if not meta["human"]:
         lines.append("- Chưa có ai duyệt.")
     (d / "REPORT.md").write_text("\n".join(lines) + "\n")
-    return {"message": "Đã tạo báo cáo.", "files": ["REPORT.md"]}
+    return {"message": L("Đã tạo báo cáo.", "Report created."), "files": ["REPORT.md"]}
 
 
 def mcp_log(limit: int, path: Path | None = None) -> dict:
@@ -1000,7 +1105,7 @@ def mcp_log(limit: int, path: Path | None = None) -> dict:
 def delete_run(rid: str) -> dict:
     d = run_dir(rid)
     if JOB["id"] == rid:
-        raise ValueError("Lô đang chạy, chưa xoá được.")
+        raise Oops("Lô đang chạy, chưa xoá được.", "The batch is running and cannot be deleted yet.")
     shutil.rmtree(d)
     return {"deleted": rid}
 
@@ -1023,10 +1128,25 @@ def apply_settings():
         CVAT = s["cvat"]
 
 
+def write_settings(s: dict):
+    HOME.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def install_lang() -> str:
+    """Ngôn ngữ người dùng chọn trong bộ cài (studio.ini cạnh file .exe); màn chào lần đầu chọn sẵn ngôn ngữ này."""
+    ini = Path(sys.executable).parent / "studio.ini"
+    m = re.search(r"^lang=(vi|en)\s*$", ini.read_text(encoding="utf-8", errors="ignore"), re.M) if getattr(sys, "frozen", False) and ini.is_file() else None
+    return m.group(1) if m else ""
+
+
 def settings_view() -> dict:
-    """Cài đặt cho giao diện: không bao giờ trả khoá API, chỉ nói đã có hay chưa."""
-    return {"cvat": CVAT, "has_key": bool(os.environ.get("ANTHROPIC_API_KEY")), "key_saved": bool(read_settings().get("anthropic_key")),
-            "home": str(HOME), "data": str(DATA), "frozen": bool(getattr(sys, "frozen", False))}
+    """Cài đặt cho giao diện: không bao giờ trả khoá API hay token, chỉ nói đã có hay chưa."""
+    s = read_settings()
+    return {"cvat": CVAT, "has_key": bool(os.environ.get("ANTHROPIC_API_KEY")), "key_saved": bool(s.get("anthropic_key")),
+            "gh_token": bool(s.get("gh_token")), "update_check": s.get("update_check", True), "cvat_mode": cvat_mode(),
+            "home": str(HOME), "data": str(DATA), "frozen": bool(getattr(sys, "frozen", False)), "version": support.VERSION,
+            "install_lang": install_lang(), "dev_email": support.DEV_EMAIL}
 
 
 def save_settings(body: dict) -> dict:
@@ -1034,19 +1154,30 @@ def save_settings(body: dict) -> dict:
     if "cvat" in body:
         url = str(body["cvat"]).strip().rstrip("/")
         if not CVAT_OK.fullmatch(url):
-            raise ValueError("Địa chỉ CVAT phải là CVAT chạy trên chính máy này, ví dụ http://localhost:8080.")
+            raise Oops("Địa chỉ CVAT trên máy phải có dạng http://localhost:<cổng>, ví dụ http://localhost:8080.",
+                       "The local CVAT address must look like http://localhost:<port>, e.g. http://localhost:8080.")
         s["cvat"] = url
     if "anthropic_key" in body:   # chuỗi rỗng = xoá khoá đã lưu
         key = str(body["anthropic_key"]).strip()
         if key and not key.startswith("sk-"):
-            raise ValueError("Khoá Claude API thường bắt đầu bằng sk-. Kiểm tra lại rồi dán lần nữa.")
+            raise Oops("Khoá Claude API thường bắt đầu bằng sk-. Kiểm tra lại rồi dán lần nữa.", "Claude API keys start with sk-. Check it and paste again.")
         if key:
             s["anthropic_key"] = os.environ["ANTHROPIC_API_KEY"] = key
         else:
             if s.pop("anthropic_key", None) == os.environ.get("ANTHROPIC_API_KEY"):
                 os.environ.pop("ANTHROPIC_API_KEY", None)
-    HOME.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+    if "gh_token" in body:   # chuỗi rỗng = xoá
+        tok = str(body["gh_token"]).strip()
+        if tok and not re.fullmatch(r"(ghp_|github_pat_|gho_)[A-Za-z0-9_]{20,255}", tok):
+            raise Oops("Token GitHub thường bắt đầu bằng github_pat_ hoặc ghp_. Kiểm tra lại rồi dán lần nữa.",
+                       "GitHub tokens start with github_pat_ or ghp_.")
+        if tok:
+            s["gh_token"] = tok
+        else:
+            s.pop("gh_token", None)
+    if "update_check" in body:
+        s["update_check"] = bool(body["update_check"])
+    write_settings(s)
     apply_settings()
     return settings_view()
 
@@ -1055,23 +1186,25 @@ def start_import(body: dict) -> dict:
     """Dựng data/<tên>.json từ một thư mục nuScenes (cùng việc với `adapters.py nusc`), chạy nền."""
     import adapters
     if IMPORT["busy"]:
-        raise ValueError("Đang nhập một bộ dữ liệu khác, chờ xong rồi thử lại.")
+        raise Oops("Đang nhập một bộ dữ liệu khác, chờ xong rồi thử lại.", "Another dataset import is running; wait for it to finish.")
     name = re.sub(r"[^a-z0-9_-]", "", str(body.get("name", "")).lower())[:40]
     if not name:
-        raise ValueError("Đặt tên bộ dữ liệu bằng chữ thường không dấu, số, gạch dưới hoặc gạch nối, ví dụ nusc_mini.")
+        raise Oops("Đặt tên bộ dữ liệu bằng chữ thường không dấu, số, gạch dưới hoặc gạch nối, ví dụ nusc_mini.", "Name the dataset with lowercase letters, digits, underscores or hyphens, e.g. nusc_mini.")
     if (DATA / f"{name}.json").exists() and not body.get("overwrite"):
-        raise ValueError(f"Đã có bộ dữ liệu {name}.json. Đặt tên khác, hoặc tích “Ghi đè”.")
+        raise Oops(f"Đã có bộ dữ liệu {name}.json. Đặt tên khác, hoặc tích “Ghi đè”.", f"Dataset {name}.json already exists. Pick another name or tick “Overwrite”.")
     root = Path(str(body.get("root", "")).strip().strip('"'))
     version = str(body.get("version") or "v1.0-mini")
     if not (root / version).is_dir():
         found = sorted(p.name for p in root.glob("v1.0-*")) if root.is_dir() else []
-        raise ValueError(f"Không thấy thư mục {version} trong {root}. " + (f"Thư mục này có: {', '.join(found)}; chọn đúng phiên bản."
-                         if found else "Chọn thư mục gốc nuScenes, là thư mục chứa samples/ và v1.0-mini/ (hoặc v1.0-trainval/)."))
+        raise Oops(f"Không thấy thư mục {version} trong {root}. " + (f"Thư mục này có: {', '.join(found)}; chọn đúng phiên bản."
+                   if found else "Chọn thư mục gốc nuScenes, là thư mục chứa samples/ và v1.0-mini/ (hoặc v1.0-trainval/)."),
+                   f"No {version} folder in {root}. " + (f"It has: {', '.join(found)}; pick the matching version." if found
+                   else "Pick the nuScenes root folder, the one that holds samples/ and v1.0-mini/ (or v1.0-trainval/)."))
     opt = {k: Path(str(body[k]).strip().strip('"')) if body.get(k) else None for k in ("seg_root", "map_root")}
     for k, p in opt.items():
         if p and not p.is_dir():
-            raise ValueError(f"Không thấy thư mục {p}.")
-    IMPORT.update(busy=True, stage="Đọc bảng nuScenes và dựng danh sách frame (bộ mini mất chừng 1 phút)", error="", done="")
+            raise Oops(f"Không thấy thư mục {p}.", f"Folder not found: {p}")
+    IMPORT.update(busy=True, stage="Đọc bảng nuScenes và dựng danh sách frame (bộ mini mất chừng 1 phút)", error="", error_en="", done="")
 
     def work():
         try:
@@ -1081,8 +1214,9 @@ def start_import(body: dict) -> dict:
             core.save_ds(ds, DATA / f"{name}.json")
             IMPORT["done"] = f"{name}.json"
         except Exception as e:  # lỗi phải hiện lên giao diện
-            IMPORT["error"] = f"{type(e).__name__}: {e}"
+            IMPORT["error"] = IMPORT["error_en"] = f"{type(e).__name__}: {e}"
             traceback.print_exc()
+            support.log_exception("server", "datasets.import", e)
         finally:
             IMPORT.update(busy=False, stage="")
 
@@ -1122,6 +1256,7 @@ class Handler(BaseHTTPRequestHandler):
         q, parts = parse_qs(u.query), [p for p in u.path.split("/") if p]
         if not self.local():
             return self.send(403, {"error": "chỉ nhận yêu cầu từ chính máy này"})
+        TLS.lang = "en" if self.headers.get("X-Lang") == "en" else "vi"
         try:
             if method == "GET" and not parts:
                 return self.send(200, (ROOT / "app.html").read_bytes(), "text/html; charset=utf-8")
@@ -1142,6 +1277,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, [ds_summary(n) for n in dataset_names()])
             if method == "GET" and a == ["job"]:
                 return self.send(200, JOB)
+            if method == "POST" and a == ["job", "cancel"]:
+                JOB["cancel"] = bool(JOB["id"])
+                return self.send(200, JOB)
+            if method == "POST" and a == ["errors", "mail"]:   # chỉ mở thư tới email dev ghi sẵn trong support.py, không tới địa chỉ do trang gửi lên
+                if not support.DEV_EMAIL or os.name != "nt":
+                    raise Oops("Chưa có email nhận báo lỗi trong bản này.", "No bug-report email is set in this build.")
+                os.startfile("mailto:" + support.DEV_EMAIL + "?" + urlencode({"subject": str(body.get("subject", ""))[:200],
+                                                                               "body": str(body.get("body", ""))[:1500]}, quote_via=quote))
+                return self.send(200, {"ok": True})
             if a == ["settings"]:
                 return self.send(200, save_settings(body) if method == "POST" else settings_view())
             if a == ["datasets", "import"]:
@@ -1150,12 +1294,51 @@ class Handler(BaseHTTPRequestHandler):
                 (DATA if body.get("what") == "data" else HOME).mkdir(parents=True, exist_ok=True)
                 os.startfile(DATA if body.get("what") == "data" else HOME)
                 return self.send(200, {"ok": True})
+            if a == ["errors"]:   # nhật ký lỗi: GET đọc, POST ghi lỗi của giao diện (JS)
+                if method == "POST":
+                    support.log_error("ui", str(body.get("where", "")), str(body.get("message", "")), str(body.get("detail", "")),
+                                      "user" if body.get("level") == "user" else "error")
+                    return self.send(200, {"ok": True})
+                return self.send(200, {"errors": support.read_errors(int(num(q, "limit", 500, 1, 2000))), "file": str(support.log_path())})
+            if method == "POST" and a == ["errors", "clear"]:
+                support.clear_errors()
+                return self.send(200, {"ok": True})
+            if method == "POST" and a == ["errors", "export"]:   # gói zip ở <dữ liệu>/exports, rồi mở thư mục chứa nó
+                path = support.export_report({"ui": body.get("ui") or {}})
+                if body.get("reveal") and os.name == "nt":
+                    support.run(["explorer", "/select,", str(path)], 10)
+                return self.send(200, {"path": str(path), "name": path.name})
+            if method == "GET" and a[:2] == ["errors", "file"] and len(a) == 3 and re.fullmatch(r"studio-error-report-[0-9-]+\.zip", a[2]) \
+                    and (HOME / "exports" / a[2]).is_file():
+                return self.send(200, (HOME / "exports" / a[2]).read_bytes(), "application/zip",
+                                 [("Content-Disposition", f'attachment; filename="{a[2]}"')])
+            if method == "GET" and a == ["about"]:
+                return self.send(200, {**support.system_info(), "docker": support.docker_state(), "has_key": bool(os.environ.get("ANTHROPIC_API_KEY"))})
+            if method == "GET" and a == ["update"]:
+                return self.send(200, support.check_update(read_settings().get("gh_token", "")))
+            if a == ["update", "download"]:
+                return self.send(200, support.start_download(read_settings().get("gh_token", ""), body.get("asset") or {}) if method == "POST" else support.UPD)
+            if method == "POST" and a == ["update", "install"]:
+                return self.send(200, support.run_installer())
+            if method == "GET" and a == ["cvat", "status"]:
+                return self.send(200, cvat_status(self.headers.get("Cookie")))
+            if method == "POST" and a == ["cvat", "settings"]:
+                return self.send(200, cvat_settings(body, self.headers.get("Cookie")))
+            if method == "POST" and a == ["cvat", "login"]:
+                return self.send(200, cvat_login(body))
+            if method == "POST" and a == ["cvat", "docker"]:
+                return self.send(200, support.start_docker())
+            if method == "POST" and a == ["cvat", "start"]:
+                return self.send(200, support.start_cvat())
+            if a == ["cvat", "install"]:
+                return self.send(200, support.install_cvat() if method == "POST" else support.INSTALL)
             if method == "GET" and a == ["frames"]:
                 ds = get_ds(q.get("dataset", [""])[0])
                 seen, out = Counter(), []
                 for fid, fr in sorted(ds["frames"].items(), key=lambda kv: (str(kv[1].get("group")), kv[1]["bin"])):
                     seen[fr.get("group")] += 1
-                    out.append({"id": fid, "name": f"{fr.get('group') or fid} · khung {seen[fr.get('group')]} · {len(fr['boxes'])} nhãn"})
+                    out.append({"id": fid, "name": f"{fr.get('group') or fid} · " + L(f"khung {seen[fr.get('group')]} · {len(fr['boxes'])} nhãn",
+                                                                                   f"frame {seen[fr.get('group')]} · {len(fr['boxes'])} labels")})
                 return self.send(200, {"frames": out, "flip": ds.get("name", "").startswith("vf"), "meshes": mesh.names(),
                                        "sequence": all("pose" in f for f in ds["frames"].values())})
             if method == "GET" and a == ["datasets", "brief"]:
@@ -1221,11 +1404,19 @@ class Handler(BaseHTTPRequestHandler):
                 if method == "POST" and rest == ["delete"]:
                     return self.send(200, delete_run(rid))
             return self.send(404, {"error": "không có API này"})
+        except Oops as e:   # lỗi người dùng sửa được: ghi nhật ký mức "user" để biết chỗ nào khó hiểu
+            support.log_error("server", f"{method} {u.path}", e.en, level="user")
+            return self.send(400, {"error": L(str(e), e.en)})
+        except ConnectionError:   # trang đóng hoặc tải lại giữa chừng: không ai nhận câu trả lời, không phải lỗi
+            return None
         except (KeyError, ValueError, FileNotFoundError) as e:
+            support.log_error("server", f"{method} {u.path}", f"{type(e).__name__}: {e}", traceback.format_exc(), "user")
             return self.send(400, {"error": str(e).strip("'")})
         except Exception as e:  # lỗi lạ: vẫn trả câu báo lỗi đọc được thay vì cắt kết nối
             traceback.print_exc()
-            return self.send(500, {"error": f"Lỗi bên trong Studio ({type(e).__name__}: {e}). Chi tiết ghi trong app.log ở thư mục dữ liệu."})
+            support.log_exception("server", f"{method} {u.path}", e)
+            return self.send(500, {"error": L(f"Lỗi bên trong Studio ({type(e).__name__}: {e}). Đã ghi vào Nhật ký lỗi.",
+                                              f"Internal Studio error ({type(e).__name__}: {e}). Saved to the error log.")})
 
     def do_GET(self):
         self.route("GET")

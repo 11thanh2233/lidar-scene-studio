@@ -15,7 +15,7 @@ window.checklist = (host, { title, tasks, key }) => {
     const head = document.createElement("div"); head.className = "checklist-head";
     const h = document.createElement("div");
     h.append(Object.assign(document.createElement("h3"), { textContent: title }),
-      Object.assign(document.createElement("p"), { className: "muted", textContent: n === tasks.length ? `Xong cả ${n} bước. Ẩn danh sách này khi không cần nữa.` : `Xong ${n}/${tasks.length} bước` }));
+      Object.assign(document.createElement("p"), { className: "muted", textContent: n === tasks.length ? t("Xong cả {n} bước. Ẩn danh sách này khi không cần nữa.", { n }) : t("Xong {n}/{total} bước", { n, total: tasks.length }) }));
     head.append(h, hide);
     const ol = document.createElement("ol");
     tasks.forEach((t, i) => {

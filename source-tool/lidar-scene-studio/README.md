@@ -39,8 +39,12 @@ python3 app.py     # rồi mở http://localhost:8932
 
 - Dữ liệu người dùng (bộ dữ liệu, lô, mô hình 3D nhập thêm, cài đặt, `app.log`) nằm ở `%LOCALAPPDATA%\LiDAR Scene Studio`, không nằm cạnh mã. Chạy `app.py` từ mã nguồn vẫn dùng `data/`, `runs/` như cũ (đặt biến `STUDIO_HOME` để trỏ nơi khác).
 - Thêm bộ dữ liệu ngay trong app (nút "Thêm bộ dữ liệu", chọn thư mục nuScenes), không cần gõ `adapters.py`.
-- Cài đặt (bánh răng ở thanh bên): khoá Claude API (lưu trong `settings.json` của thư mục dữ liệu, trang không đọc lại được; biến môi trường `ANTHROPIC_API_KEY` nếu có thì được ưu tiên), địa chỉ CVAT, giao diện sáng/tối. "Đăng nhập CVAT" mở CVAT trong cửa sổ phụ của chính app, chung phiên đăng nhập, nên nút "Đẩy sang CVAT" dùng được.
+- Cài đặt (bánh răng ở thanh bên): khoá Claude API (lưu trong `settings.json` của thư mục dữ liệu, trang không đọc lại được; biến môi trường `ANTHROPIC_API_KEY` nếu có thì được ưu tiên), địa chỉ CVAT, giao diện sáng/tối, ngôn ngữ, token GitHub để tìm bản mới.
 - Cho người mới: hướng dẫn nhanh lần đầu (F1 để xem lại), danh sách "Bắt đầu" 4 bước ở màn Dữ liệu, bảng phím tắt (`?`), thông báo khi lô xong hoặc lỗi. Giao diện dùng chung cho cả `app.py` chạy bằng trình duyệt.
+- Tiếng Việt và tiếng Anh: chọn ở bộ cài, ở màn chào lần đầu, hoặc trong Cài đặt. Một số phần vẫn chỉ có tiếng Việt: ghi chú của bản mô tả cảnh, báo cáo markdown xuất ra.
+- Nhật ký lỗi (thanh bên): lỗi của app ghi bằng tiếng Anh ở `logs/errors.jsonl` trong thư mục dữ liệu; lọc, sao chép, xuất file zip (kèm đuôi `app.log` và thông tin máy, không kèm khoá hay token). Nút "Gửi" mở email cho nhóm phát triển khi `support.DEV_EMAIL` có địa chỉ; email không tự đính kèm được file, nên app xuất zip và mở thư mục để kéo vào thư.
+- Thông tin (thanh bên): phiên bản, máy cần cài thêm gì (WebView2, Docker cho CVAT, khoá Claude, token GitHub), và kiểm tra bản mới. Repo riêng tư nên việc tìm bản mới cần token GitHub (Cài đặt > Cập nhật, quyền đọc Contents của repo này). Có token thì app tự tìm bản mới mỗi lần mở và chỉ báo khi có bản mới; tải bộ cài về `updates/` rồi chạy.
+- Nút CVAT trên đầu trang: CVAT trên máy thì app kiểm tra Docker Desktop đã cài và đang chạy chưa, CVAT đã cài chưa (cài bằng `docker compose` từ bản phát hành mới nhất của CVAT vào `cvat/`), đã bật chưa, đã đăng nhập chưa, và có nút cho từng bước. CVAT online (mặc định `https://app.cvat.ai`): đăng nhập bằng tài khoản CVAT, app chỉ lưu token phiên (không lưu mật khẩu) trong `settings.json`; khi đó dữ liệu được gửi lên máy chủ CVAT đó.
 
 Không cần gõ lệnh pipeline. Năm màn hình theo đúng thứ tự làm việc:
 
