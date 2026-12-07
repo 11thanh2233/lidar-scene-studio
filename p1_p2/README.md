@@ -43,6 +43,18 @@ và mọi vật đã chèn vẫn còn thấy trên ít nhất một camera. Kho 
 Mỗi bố cục thử tối đa `max(24, 12·k)` lần khớp đầy đủ, thử 3 bố cục và giữ bố cục nhiều vật nhất.
 Màn Thử nhanh ghi số donor của lớp và các lý do loại vị trí nhiều nhất.
 
+Đo trên nuScenes mini (`diag_shortfall.py`; 21 khung ban ngày, yêu cầu 6 car, seed 42; phép kiểm ảnh RGB coi như luôn đạt,
+nên đây là mức trần):
+
+| Cách chèn | Trung bình | Đủ 6/6 | 0 vật |
+|---|---|---|---|
+| P1 gốc của Studio | 6,0 | 21/21 | 0 |
+| P1–P2, kho = mọi car của mini (~1.000–1.200 donor) | 6,0 | 21/21 | 0 |
+| P1–P2, kho = 5 donor ngẫu nhiên (sau lọc còn 1–5) | 2,2 | 4/21 | 7 |
+
+Chín khung đêm của mini: 0 ở mọi cách P1–P2 (chỉ ghép cảnh ban ngày). Kết luận: thiếu vật chủ yếu do kho donor có mask đã duyệt
+còn nhỏ, không phải do giới hạn số lần thử. Muốn nhiều vật hơn thì cần thêm donor (thêm mask đã duyệt).
+
 ## Kiểm thử (không cần nuScenes, trọng số hay CVAT)
 
 ```powershell
