@@ -12,3 +12,8 @@ web/dev-samples/
 *.tar.bz2
 nuScenes-*.zip
 graphify-out/
+# bản .exe: môi trường build, thư mục build/dist của PyInstaller, ảnh chụp của Hallmark
+.venv-build/
+build/
+dist/
+.hallmark/

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="LiDAR Scene Studio">
+  <!-- Logo LiDAR Scene Studio: cảm biến (chấm dưới trái) quét hai vòng điểm, chạm vật đã chèn (hộp màu chanh). Màu lấy từ token Vantage. -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#0b1317" stroke="#26343b" stroke-width="2"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M60 156 A44 44 0 0 1 104 200" stroke="#8ea3ad" stroke-width="9" stroke-dasharray="0 15"/>
+    <path d="M60 116 A84 84 0 0 1 144 200" stroke="#5f7782" stroke-width="9" stroke-dasharray="0 15"/>
+    <g stroke="#d4f55c" stroke-width="9" stroke-linejoin="round">
+      <path d="M172 58 216 84 172 110 128 84Z"/>
+      <path d="M128 84V140L172 166 216 140V84M172 110V166"/>
+    </g>
+  </g>
+  <circle cx="60" cy="200" r="12" fill="#e9eff2"/>
+</svg>

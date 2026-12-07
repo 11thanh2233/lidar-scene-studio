@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Bản rút gọn cho cỡ 16–32 px: một vòng quét liền nét, hộp nét dày. -->
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="#0b1317"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 108 A92 92 0 0 1 144 200" stroke="#8ea3ad" stroke-width="22"/>
+    <path d="M178 46 228 76 178 106 128 76ZM128 76V146L178 176 228 146V76" stroke="#d4f55c" stroke-width="20"/>
+  </g>
+  <circle cx="52" cy="200" r="22" fill="#e9eff2"/>
+</svg>

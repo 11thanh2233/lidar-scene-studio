@@ -7,6 +7,8 @@ Mọi phép tính gọi lại đúng các hàm của insert.py / weather.py / va
 Mỗi lô lưu ở runs/<mã lô>/ (dataset, checks.csv, summary.json, reviews.csv, file xuất).
 Thử nhanh xuất thẳng sang CVAT không qua lô; hai file zip của lần xuất gần nhất nằm ở runs/quick/.
 Chỉ dùng thư viện chuẩn cho phần web; server chỉ nghe trên 127.0.0.1.
+Dữ liệu người dùng (data/, runs/, meshes/, settings.json) nằm ở STUDIO_HOME nếu có, không thì cạnh file này;
+bản .exe (desktop.py) đặt STUDIO_HOME là thư mục "LiDAR Scene Studio" trong %LOCALAPPDATA%.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import base64
 import csv
 import json
 import math
+import os
 import re
 import secrets
 import shutil
@@ -46,8 +49,12 @@ import validate
 import weather
 from core import OBST_H, _abs, ground, in_box, load_ds, read_pts, recount, rng_m
 
-ROOT = Path(__file__).resolve().parent
-DATA, RUNS = ROOT / "data", ROOT / "runs"
+ROOT = Path(__file__).resolve().parent              # mã, app.html, ui/, scenarios/ (chỉ đọc)
+HOME = Path(os.environ.get("STUDIO_HOME") or ROOT)  # dữ liệu người dùng (ghi được)
+DATA, RUNS = HOME / "data", HOME / "runs"
+mesh.DIR, maps.CACHE = HOME / "meshes", DATA / "mapcache"   # chạy từ mã nguồn thì trùng chỗ cũ
+SETTINGS = HOME / "settings.json"
+UI_TYPES = {".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 VIEW_M = 60.0
 MAX_PICKS = 12   # số vị trí đặt tay tối đa mỗi scene
 MAX_QUICK = 200  # số scene tối đa của một lần xuất thẳng từ Thử nhanh
@@ -64,7 +71,9 @@ COMPUTE = threading.Lock()   # trình duyệt mở nhiều kết nối nên serv
 JOB = {"id": None, "stage": "", "done": 0, "total": 0}
 _cache: dict = {}
 PORT = 8932
-CVAT = "http://localhost:8080"   # CVAT chạy trên máy; đổi bằng --cvat
+CVAT = "http://localhost:8080"   # CVAT chạy trên máy; đổi bằng --cvat hoặc ở Cài đặt
+CVAT_OK = re.compile(r"http://(localhost|127\.0\.0\.1)(:[0-9]+)?")   # cookie phiên CVAT không được rời máy này
+IMPORT = {"busy": False, "stage": "", "error": "", "done": ""}   # nhập bộ dữ liệu nuScenes chạy nền, giao diện hỏi lại
 
 
 # ---------------------------------------------------------------- dữ liệu
@@ -810,7 +819,7 @@ def cvat_call(auth: dict, method: str, path: str, fields: dict | None = None, up
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise ValueError(f"CVAT từ chối phiên đăng nhập ({e.code}: {e.read(200).decode(errors='replace')}). "
-                             f"Đăng nhập lại ở {CVAT} trong cùng trình duyệt rồi thử lại.") from None
+                             f"Đăng nhập lại ở {CVAT} trong cùng trình duyệt (bản ứng dụng: Cài đặt → Đăng nhập CVAT) rồi thử lại.") from None
         raise ValueError(f"CVAT báo lỗi {e.code} ở {path.split('?')[0]}: {e.read(300).decode(errors='replace')}") from None
     except (urllib.error.URLError, OSError):
         raise ValueError(f"Không kết nối được CVAT ở {CVAT}. Bật CVAT rồi thử lại.") from None
@@ -838,7 +847,7 @@ def cvat_auth(cookie_header: str | None) -> dict:
             "csrftoken": c["csrftoken"].value if "csrftoken" in c else secrets.token_hex(16)}
     if not all(re.fullmatch(r"[A-Za-z0-9]{8,128}", v) for v in auth.values()):
         raise ValueError(f"Không thấy phiên đăng nhập CVAT. Đăng nhập ở {CVAT}, và mở ứng dụng này bằng "
-                         f"http://localhost:{PORT} (không dùng 127.0.0.1) trong cùng trình duyệt.")
+                         f"http://localhost:{PORT} (không dùng 127.0.0.1) trong cùng trình duyệt. Bản ứng dụng: Cài đặt → Đăng nhập CVAT.")
     cvat_call(auth, "GET", "/api/users/self")
     return auth
 
@@ -996,6 +1005,98 @@ def delete_run(rid: str) -> dict:
     return {"deleted": rid}
 
 
+# ---------------------------------------------------------------- cài đặt, nhập dữ liệu, thư mục người dùng
+def read_settings() -> dict:
+    try:
+        return json.loads(SETTINGS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def apply_settings():
+    """Đưa cài đặt đã lưu vào tiến trình: khoá Claude API (biến môi trường có sẵn thì thắng) và địa chỉ CVAT."""
+    global CVAT
+    s = read_settings()
+    if s.get("anthropic_key") and not os.environ.get("ANTHROPIC_API_KEY"):
+        os.environ["ANTHROPIC_API_KEY"] = s["anthropic_key"]
+    if CVAT_OK.fullmatch(s.get("cvat", "")):
+        CVAT = s["cvat"]
+
+
+def settings_view() -> dict:
+    """Cài đặt cho giao diện: không bao giờ trả khoá API, chỉ nói đã có hay chưa."""
+    return {"cvat": CVAT, "has_key": bool(os.environ.get("ANTHROPIC_API_KEY")), "key_saved": bool(read_settings().get("anthropic_key")),
+            "home": str(HOME), "data": str(DATA), "frozen": bool(getattr(sys, "frozen", False))}
+
+
+def save_settings(body: dict) -> dict:
+    s = read_settings()
+    if "cvat" in body:
+        url = str(body["cvat"]).strip().rstrip("/")
+        if not CVAT_OK.fullmatch(url):
+            raise ValueError("Địa chỉ CVAT phải là CVAT chạy trên chính máy này, ví dụ http://localhost:8080.")
+        s["cvat"] = url
+    if "anthropic_key" in body:   # chuỗi rỗng = xoá khoá đã lưu
+        key = str(body["anthropic_key"]).strip()
+        if key and not key.startswith("sk-"):
+            raise ValueError("Khoá Claude API thường bắt đầu bằng sk-. Kiểm tra lại rồi dán lần nữa.")
+        if key:
+            s["anthropic_key"] = os.environ["ANTHROPIC_API_KEY"] = key
+        else:
+            if s.pop("anthropic_key", None) == os.environ.get("ANTHROPIC_API_KEY"):
+                os.environ.pop("ANTHROPIC_API_KEY", None)
+    HOME.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+    apply_settings()
+    return settings_view()
+
+
+def start_import(body: dict) -> dict:
+    """Dựng data/<tên>.json từ một thư mục nuScenes (cùng việc với `adapters.py nusc`), chạy nền."""
+    import adapters
+    if IMPORT["busy"]:
+        raise ValueError("Đang nhập một bộ dữ liệu khác, chờ xong rồi thử lại.")
+    name = re.sub(r"[^a-z0-9_-]", "", str(body.get("name", "")).lower())[:40]
+    if not name:
+        raise ValueError("Đặt tên bộ dữ liệu bằng chữ thường không dấu, số, gạch dưới hoặc gạch nối, ví dụ nusc_mini.")
+    if (DATA / f"{name}.json").exists() and not body.get("overwrite"):
+        raise ValueError(f"Đã có bộ dữ liệu {name}.json. Đặt tên khác, hoặc tích “Ghi đè”.")
+    root = Path(str(body.get("root", "")).strip().strip('"'))
+    version = str(body.get("version") or "v1.0-mini")
+    if not (root / version).is_dir():
+        found = sorted(p.name for p in root.glob("v1.0-*")) if root.is_dir() else []
+        raise ValueError(f"Không thấy thư mục {version} trong {root}. " + (f"Thư mục này có: {', '.join(found)}; chọn đúng phiên bản."
+                         if found else "Chọn thư mục gốc nuScenes, là thư mục chứa samples/ và v1.0-mini/ (hoặc v1.0-trainval/)."))
+    opt = {k: Path(str(body[k]).strip().strip('"')) if body.get(k) else None for k in ("seg_root", "map_root")}
+    for k, p in opt.items():
+        if p and not p.is_dir():
+            raise ValueError(f"Không thấy thư mục {p}.")
+    IMPORT.update(busy=True, stage="Đọc bảng nuScenes và dựng danh sách frame (bộ mini mất chừng 1 phút)", error="", done="")
+
+    def work():
+        try:
+            ds = adapters.nusc(root, version, opt["seg_root"], opt["map_root"], None, bool(body.get("extra")))
+            IMPORT["stage"] = "Ghi file bộ dữ liệu"
+            DATA.mkdir(parents=True, exist_ok=True)
+            core.save_ds(ds, DATA / f"{name}.json")
+            IMPORT["done"] = f"{name}.json"
+        except Exception as e:  # lỗi phải hiện lên giao diện
+            IMPORT["error"] = f"{type(e).__name__}: {e}"
+            traceback.print_exc()
+        finally:
+            IMPORT.update(busy=False, stage="")
+
+    threading.Thread(target=work, daemon=True).start()
+    return IMPORT
+
+
+def ui_file(rel: str) -> Path | None:
+    """File tĩnh của giao diện trong ui/; chặn đường dẫn ra ngoài thư mục và đuôi lạ."""
+    base = (ROOT / "ui").resolve()
+    p = (base / rel).resolve()
+    return p if p.is_relative_to(base) and p.suffix in UI_TYPES and p.is_file() else None
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     def send(self, code, body, ctype="application/json", extra=()):
@@ -1024,6 +1125,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and not parts:
                 return self.send(200, (ROOT / "app.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and parts[:1] == ["ui"] and (f := ui_file("/".join(parts[1:]))):
+                return self.send(200, f.read_bytes(), UI_TYPES[f.suffix])
             if parts[:1] != ["api"]:
                 return self.send(404, {"error": "không có trang này"})
             body = {}
@@ -1039,6 +1142,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, [ds_summary(n) for n in dataset_names()])
             if method == "GET" and a == ["job"]:
                 return self.send(200, JOB)
+            if a == ["settings"]:
+                return self.send(200, save_settings(body) if method == "POST" else settings_view())
+            if a == ["datasets", "import"]:
+                return self.send(200, start_import(body) if method == "POST" else IMPORT)
+            if method == "POST" and a == ["open-folder"]:   # chỉ Windows: mở thư mục dữ liệu trong Explorer
+                (DATA if body.get("what") == "data" else HOME).mkdir(parents=True, exist_ok=True)
+                os.startfile(DATA if body.get("what") == "data" else HOME)
+                return self.send(200, {"ok": True})
             if method == "GET" and a == ["frames"]:
                 ds = get_ds(q.get("dataset", [""])[0])
                 seen, out = Counter(), []
@@ -1112,6 +1223,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, {"error": "không có API này"})
         except (KeyError, ValueError, FileNotFoundError) as e:
             return self.send(400, {"error": str(e).strip("'")})
+        except Exception as e:  # lỗi lạ: vẫn trả câu báo lỗi đọc được thay vì cắt kết nối
+            traceback.print_exc()
+            return self.send(500, {"error": f"Lỗi bên trong Studio ({type(e).__name__}: {e}). Chi tiết ghi trong app.log ở thư mục dữ liệu."})
 
     def do_GET(self):
         self.route("GET")
@@ -1127,11 +1241,14 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8932)
-    ap.add_argument("--cvat", default=CVAT, help="địa chỉ CVAT trên máy cho nút 'Đẩy sang CVAT'")
+    ap.add_argument("--cvat", help=f"địa chỉ CVAT trên máy cho nút 'Đẩy sang CVAT' (mặc định {CVAT}, hoặc địa chỉ đã lưu ở Cài đặt)")
     a = ap.parse_args()
-    PORT, CVAT = a.port, a.cvat.rstrip("/")
-    if not re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:[0-9]+)?", CVAT):  # cookie phiên CVAT không được rời máy này
+    PORT = a.port
+    apply_settings()
+    if a.cvat:   # --cvat ghi rõ thì thắng địa chỉ trong Cài đặt
+        CVAT = a.cvat.rstrip("/")
+    if not CVAT_OK.fullmatch(CVAT):
         ap.error("--cvat chỉ nhận CVAT chạy trên chính máy này, ví dụ http://localhost:8080")
-    RUNS.mkdir(exist_ok=True)
+    RUNS.mkdir(parents=True, exist_ok=True)
     print(f"Mở http://localhost:{PORT}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
