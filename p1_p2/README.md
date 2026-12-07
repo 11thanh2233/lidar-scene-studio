@@ -43,17 +43,43 @@ và mọi vật đã chèn vẫn còn thấy trên ít nhất một camera. Kho 
 Mỗi bố cục thử tối đa `max(24, 12·k)` lần khớp đầy đủ, thử 3 bố cục và giữ bố cục nhiều vật nhất.
 Màn Thử nhanh ghi số donor của lớp và các lý do loại vị trí nhiều nhất.
 
-Đo trên nuScenes mini (`diag_shortfall.py`; 21 khung ban ngày, yêu cầu 6 car, seed 42; phép kiểm ảnh RGB coi như luôn đạt,
-nên đây là mức trần):
+Đo trên nuScenes mini (`diag_shortfall.py`; 21 khung ban ngày, yêu cầu 6 car, seed 42). Script này coi các phép kiểm ảnh
+(khớp hình học ảnh nguồn/đích, bánh xe trong ảnh, mặt đường đích, kiểm RGB cuối) là luôn đạt, nên đây là mức trần
+và **cao hơn thực tế nhiều**:
 
 | Cách chèn | Trung bình | Đủ 6/6 | 0 vật |
 |---|---|---|---|
 | P1 gốc của Studio | 6,0 | 21/21 | 0 |
 | P1–P2, kho = mọi car của mini (~1.000–1.200 donor) | 6,0 | 21/21 | 0 |
 | P1–P2, kho = 5 donor ngẫu nhiên (sau lọc còn 1–5) | 2,2 | 4/21 | 7 |
+| P1–P2, kho = `source_bank/` tạo bằng `generate_source_bank.py` (136 mask car, sau lọc còn 92–130) | 6,0 | 21/21 | 0 |
 
-Chín khung đêm của mini: 0 ở mọi cách P1–P2 (chỉ ghép cảnh ban ngày). Kết luận: thiếu vật chủ yếu do kho donor có mask đã duyệt
-còn nhỏ, không phải do giới hạn số lần thử. Muốn nhiều vật hơn thì cần thêm donor (thêm mask đã duyệt).
+Chín khung đêm của mini: 0 ở mọi cách P1–P2 (chỉ ghép cảnh ban ngày).
+
+Chạy thật qua Studio P1–P2 (đủ mọi phép kiểm) với kho 136 mask car (sau lọc còn 73 donor), 5 khung ban ngày, 6 car:
+chèn được **0, 1, 1, 2, 2**. Ở khung 38a28a3a, search duyệt hết 17.401 vị trí; chỉ 3 vị trí qua được mặt đất + hình học
+ảnh, không chạm giới hạn số lần thử. Lý do loại theo vị trí: dốc mặt đường cần nghiêng xe (`GROUND_SLOPE_REQUIRES_TILT`,
+9.117), bánh xe cần nghiêng (1.013), cùng hai luật làn (hướng làn ±15°, vị trí có làn xác định).
+Kết luận: kho donor nhỏ là một nguyên nhân (5 donor → 2,2 ngay cả ở mức trần), nhưng khi kho đã lớn thì nút cổ chai là các
+phép kiểm mặt đất/hình học ảnh. Thêm donor một mình không đưa lên 6/6.
+
+## Tạo thêm donor (kho `source_bank/`)
+
+`generate_source_bank.py` cắt mask từ ảnh gốc nuScenes: YOLO26n xác nhận đúng là xe (chỉ lớp car bắt buộc), SAM2.1-t tách
+mask theo hộp chú thích + điểm LiDAR, rồi qua QC (che khuất, độ phủ LiDAR, mảnh vỡ, mờ). Kết quả ghi `OFFLINE_QC_REVIEW_ONLY`,
+Studio tự đọc mọi thư mục con có `generation.json` trong `p1_p2/source_bank/` (không cần `approved_masks.json`).
+Mask xấu thì ghi vào `quarantined.json` cạnh `generation.json` để loại. `source_bank/` không commit (đã có trong `.gitignore`).
+
+```powershell
+# cần torch (CPU được) + ultralytics >= 8.4 (8.3 không đọc được YOLO26); trọng số yolo26n.pt, sam2.1_t.pt trong <models>
+python generate_source_bank.py --project ../source-tool/lidar-scene-studio --dataset <nuscenes-mini> `
+  --models <models> --approved-bank <thư mục trống> --out source_bank --limit 1000 --max-attempts 1500
+# trainval: --ds <bộ có cams>.json --dataset <nuscenes-meta> --version v1.0-trainval --out source_bank/tv06
+```
+
+Đo trên máy CPU: mini cho 136 mask car / 687 lần thử (~2,8 giây/lần, 33 phút). Lý do loại nhiều nhất: vật bị che (260),
+YOLO không thấy xe khớp hộp (104), YOLO không chắc (72). Xem một tờ duyệt 12 mask đạt QC thì 4 mask còn mờ hoặc viền xấu,
+nên vẫn cần người duyệt. Donor của trainval chỉ dùng được khi Studio mở đúng bộ dữ liệu đó.
 
 ## Kiểm thử (không cần nuScenes, trọng số hay CVAT)
 

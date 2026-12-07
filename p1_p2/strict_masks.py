@@ -46,9 +46,9 @@ OFFLINE_BANK_SCHEMA = 'p2-offline-source-qc-v1'
 
 
 def offline_bank(project, quarantine):
-    root = SOURCE_BANK
-    return {**read_offline_bank(root/'multiview', quarantine), **read_offline_bank(root, quarantine),
-            **read_offline_bank(root/'classes', quarantine)}
+    # Every folder with a generation.json (root, multiview, classes, one per dataset...).
+    return {k: v for index in sorted(SOURCE_BANK.rglob('generation.json'))
+            for k, v in read_offline_bank(index.parent, quarantine).items()}
 
 
 def read_offline_bank(root, quarantine):

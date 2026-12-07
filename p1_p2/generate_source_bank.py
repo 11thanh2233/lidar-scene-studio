@@ -178,8 +178,8 @@ def run(args):
 
     torch.set_num_threads(args.threads)
     render.cv2.setNumThreads(min(4, args.threads))
-    ds = core.load_ds(project/'data'/'nusc.json')
-    ann = render.read(args.dataset/'v1.0-mini'/'sample_annotation.json')
+    ds = core.load_ds(project/'data'/args.ds)
+    ann = render.read(args.dataset/args.version/'sample_annotation.json')
     visibility = {row['token']: row['visibility_token'] for row in ann}
     bank = insert.build_bank(ds, every=1)
     excluded = set()
@@ -285,6 +285,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ('project', 'dataset', 'models', 'approved-bank', 'out'):
         parser.add_argument('--'+option, type=Path, required=True)
+    parser.add_argument('--ds', default='nusc.json', help='dataset JSON in <project>/data (must have camera images)')
+    parser.add_argument('--version', default='v1.0-mini', help='nuScenes table folder in --dataset, e.g. v1.0-trainval')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--longitudinal-only', action='store_true',
                         help='Prioritize forward and rear views for lane-aligned cars')
