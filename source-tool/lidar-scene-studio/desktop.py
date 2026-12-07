@@ -19,14 +19,20 @@ if FROZEN:
 HOME = Path(os.environ.get("STUDIO_HOME") or Path(__file__).resolve().parent)
 for d in ("data", "runs"):
     (HOME / d).mkdir(parents=True, exist_ok=True)
+if FROZEN:   # PyInstaller cho matplotlib thư mục tạm mới mỗi lần mở -> dựng lại bộ đệm font (~1 phút) mỗi lần; giữ nó lại
+    os.environ["MPLCONFIGDIR"] = str(HOME / "matplotlib")
 if FROZEN or sys.stdout is None:   # bản không có cửa sổ console: print và traceback ghi vào app.log
     sys.stdout = sys.stderr = open(HOME / "app.log", "a", encoding="utf-8", buffering=1)
 
 from http.server import ThreadingHTTPServer  # noqa: E402
 
-import app  # noqa: E402
-
+OWN = []     # server do chính tiến trình này bật (None: dùng lại Studio đang chạy)
+app = None   # nạp trong start(): numpy, scipy, matplotlib mất vài giây, nên cửa sổ hiện trước
 TITLE = "LiDAR Scene Studio"
+# trang chờ trong lúc nạp app; màu viết thẳng vì trang này chưa có tokens.css
+BOOT = """<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b1317;color:#e9eff2;font:15px 'Segoe UI',sans-serif">
+<div style="text-align:center"><p style="font-size:20px;margin:0 0 8px">Đang mở LiDAR Scene Studio…</p>
+<p style="color:#8ea3ad;margin:0">Lần mở đầu tiên mất khoảng một phút; các lần sau nhanh hơn.</p></div>"""
 
 
 def studio_at(port: int) -> bool:
@@ -65,20 +71,28 @@ class Api:
         webview.create_window("CVAT", url, width=1400, height=900)
 
 
-if __name__ == "__main__":
+def start() -> str:
+    """Nạp app, bật server; trả địa chỉ trang. localhost, không phải 127.0.0.1: cookie CVAT (localhost:8080) mới gửi kèm."""
+    global app
+    import app as mod
+    app = mod
     app.apply_settings()
     port, srv = serve()
-    url = f"http://localhost:{port}/"   # localhost, không phải 127.0.0.1: cookie CVAT (localhost:8080) mới gửi kèm
+    OWN.append(srv)
+    url = f"http://localhost:{port}/"
     print(f"{TITLE}: {url}  dữ liệu ở {HOME}", flush=True)
+    return url
+
+
+if __name__ == "__main__":
     try:
         import webview
         webview.settings["ALLOW_DOWNLOADS"] = True   # nút Tải file xuất, báo cáo
-        webview.create_window(TITLE, url, js_api=Api(), width=1440, height=920, min_size=(1024, 680), background_color="#0b1317")
-        webview.start(private_mode=False, storage_path=str(HOME / "webview"))   # nhớ cài đặt giao diện và phiên CVAT giữa các lần mở
-    except Exception as e:  # máy thiếu WebView2: mở bằng trình duyệt mặc định, server vẫn chạy tới khi tắt tiến trình
+        win = webview.create_window(TITLE, html=BOOT, js_api=Api(), width=1440, height=920, min_size=(1024, 680), background_color="#0b1317")
+        # start() chạy ở luồng riêng sau khi cửa sổ hiện; nhớ cài đặt giao diện và phiên CVAT giữa các lần mở (storage_path)
+        webview.start(lambda: win.load_url(start()), private_mode=False, storage_path=str(HOME / "webview"))
+    except Exception as e:  # máy thiếu WebView2: mở bằng trình duyệt mặc định, server chạy tới khi tắt tiến trình
         print(f"Không mở được cửa sổ ứng dụng ({e}); mở bằng trình duyệt.", flush=True)
-        webbrowser.open(url)
-        if srv:
+        webbrowser.open(start())
+        if any(OWN):
             threading.Event().wait()
-    if srv:
-        srv.shutdown()

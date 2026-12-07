@@ -35,7 +35,7 @@ Mọi con số dưới đây do các lệnh đó sinh ra.
 python3 app.py     # rồi mở http://localhost:8932
 ```
 
-**Bản ứng dụng Windows (.exe), không cần cài Python:** mở `LiDAR Scene Studio.exe` là chạy, đóng cửa sổ là tắt. Dựng bản này bằng `desktop/build_exe.ps1`, chi tiết ở [desktop/BUILD.md](desktop/BUILD.md). Khác với chạy `app.py`:
+**Bản ứng dụng Windows (.exe), không cần cài Python:** tải `LiDAR-Scene-Studio-<phiên bản>-setup.exe` ở mục Releases của repo, cài (không cần quyền admin) rồi mở từ Start menu; đóng cửa sổ là tắt. Dựng bản này và bộ cài bằng `desktop/build_exe.ps1`, chi tiết ở [desktop/BUILD.md](desktop/BUILD.md). Khác với chạy `app.py`:
 
 - Dữ liệu người dùng (bộ dữ liệu, lô, mô hình 3D nhập thêm, cài đặt, `app.log`) nằm ở `%LOCALAPPDATA%\LiDAR Scene Studio`, không nằm cạnh mã. Chạy `app.py` từ mã nguồn vẫn dùng `data/`, `runs/` như cũ (đặt biến `STUDIO_HOME` để trỏ nơi khác).
 - Thêm bộ dữ liệu ngay trong app (nút "Thêm bộ dữ liệu", chọn thư mục nuScenes), không cần gõ `adapters.py`.
