@@ -15,7 +15,7 @@ import p2_render as p2
 from p1p2 import CAMERAS, array_hash, clean, read, require, write
 from phase2a_diagnostic import Scene, lane_pose_hypotheses
 from phase2b_validate import raycast_scene, render_camera
-from phase2c_asset import Candidate
+from phase2c_asset import Candidate, asset_path
 from phase2c_benchmark import revalidate
 from phase2c_cycles_compare import BASE
 from phase2c_cycles_review import render_color
@@ -50,7 +50,7 @@ class MeshReview:
             details = dict(sha256=row["sha256"], dimensions_m=row["dimensions_native_m"],
                            training_export_allowed=False, source_class=row["class_mapping"])
             self.bank[name] = details
-            asset = Candidate(Path(row["path"]))
+            asset = Candidate(asset_path(row["path"]))
             require(asset.sha256==row["sha256"] and row["integration"]["review_only"]
                     and not row["integration"]["training_export_allowed"]
                     and np.allclose(asset.size,row["dimensions_native_m"]), "Asset review approval mismatch")

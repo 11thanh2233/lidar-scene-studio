@@ -2,7 +2,8 @@
 import hashlib
 import io
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PureWindowsPath
 import re
 import struct
 
@@ -18,6 +19,19 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "runs" / "phase2c"
 GLB_LICENSE = "https://creativecommons.org/licenses/by/4.0/"
 FRENCH_VAN_SCALE = 4.28 / 165.116
+
+
+def asset_path(path):
+    """Manifest ghi đường dẫn GLB theo máy tác giả (E:/BuildPhase/assets/<lớp>/...).
+    Biến môi trường P1P2_ASSETS (hoặc --assets của p1p2.py) trỏ sang thư mục assets trên máy khác;
+    không đặt thì giữ nguyên đường dẫn cũ."""
+    root = os.environ.get("P1P2_ASSETS")
+    if not root:
+        return Path(path)
+    parts = PureWindowsPath(path).parts
+    return Path(root).joinpath(*parts[[p.lower() for p in parts].index("assets") + 1:])
+
+
 # Forward axes and contact regions correspond to the unmodified source GLBs.
 VEHICLE_PRESETS = {
     "Jersey_Barrier": ("barrier",(0,0,1),1.0,"emran.bayati",

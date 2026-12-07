@@ -1133,7 +1133,9 @@ def handler(app,bridge):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--project',type=Path,required=True);p.add_argument('--bank-dir',type=Path,required=True);p.add_argument('--ai-python',type=Path,required=True);p.add_argument('--threads',type=int,default=4);p.add_argument('--port',type=int,default=8933);p.add_argument('--cvat',default='http://localhost:8080')
     p.add_argument('--cycles-blender',type=Path,help='Portable Blender executable for optional mesh review')
+    p.add_argument('--assets',type=Path,help='Thư mục assets GLB (thay cho E:/BuildPhase/assets trong manifest); tiến trình con p2_render cũng dùng')
     a=p.parse_args()
+    if a.assets:os.environ['P1P2_ASSETS']=str(a.assets.resolve())
     require(1<=a.threads<=16 and 1024<=a.port<=65535,'Invalid threads/port');require(re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:[0-9]+)?',a.cvat),'CVAT must be local');require(a.ai_python.is_file(),'Missing AI Python: '+str(a.ai_python))
     require(Path(sys.executable).resolve()==a.ai_python.resolve(),'Run this launcher with the camera-ai Python (same as --ai-python).')
     project=a.project.resolve();sys.path.insert(0,str(project));import app

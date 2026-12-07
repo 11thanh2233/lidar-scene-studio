@@ -137,6 +137,21 @@ async function p1p2ShowCamera() {
   }
 }
 
+/* Vì sao chèn thiếu: lỗi kho donor viết bằng lời, kèm số donor RGB của lớp đã chọn. */
+function p1p2PoolNote(report, shortfall) {
+  const pre = report.p2_preflight || {}, err = pre.pool_error || "";
+  const POOL = {
+    TARGET_SCENE_NOT_DAYLIGHT: "Khung này là cảnh đêm, mưa hoặc sương: P2 chỉ ghép RGB cho cảnh ban ngày trời quang",
+    MISSING_TARGET_CAMERA: "Khung này thiếu ảnh camera",
+    NO_SAVED_DONOR_FROM_OTHER_FRAME: "Kho donor chưa có mask đã duyệt nào lấy từ khung khác",
+    NO_VALIDATED_RGB_DONOR: "Không có donor RGB hợp lệ cho lớp đã chọn"
+  };
+  const key = Object.keys(POOL).find((k) => err.startsWith(k));
+  if (err) return " " + (key ? POOL[key] : err) + ".";
+  if (!shortfall || pre.eligible_donors == null) return "";
+  return " Kho có " + pre.eligible_donors + " donor RGB cho lớp đã chọn. Mỗi donor chỉ đặt được ở gần đúng khoảng cách (±10%) và góc nhìn như trong ảnh gốc của nó, lại phải khớp hướng làn, nên kho ít donor thì ít chỗ đặt.";
+}
+
 function p1p2ShowCoverage(report) {
   const objects = new Map();
   for (const row of report.records) {
@@ -233,7 +248,7 @@ async function p1p2Start(token, ticket) {
           Object.values(report.eligible_poses_by_asset).filter(n => n > 0).length + "/" +
           Object.keys(report.eligible_poses_by_asset).length + " mẫu trước khi kiểm tra RGB." : "") +
       (rejected.length ? " Các lý do loại vị trí nhiều nhất: " + rejected.join(", ") + "." : "") +
-      (report.p2_preflight?.pool_error ? " " + report.p2_preflight.pool_error + "." : "") +
+      p1p2PoolNote(report, shortfall) +
       " Che hoàn toàn " + report.fully_occluded_object_camera_pairs +
       " cặp vật thể–camera. Chưa ghép " + pairs.reduce((n, c) => n + c.failed, 0) + " cặp." +
       (report.status === "P2_ERROR" || (!report.fixed_preview && report.errors.length)

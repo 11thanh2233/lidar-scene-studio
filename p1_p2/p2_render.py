@@ -676,6 +676,13 @@ def fit_saved_pair(target,cam,box,pr,others,obstacles,obj,srcbox,views,occupied=
     raise ValueError('NO_COMPATIBLE_RGB_FIT: '+('; '.join(errors) or 'NO_VERIFIED_SAVED_MASK'))
 
 
+# Màu nền theo lớp cho mô hình 3D không có texture (lưới của mesh.py hoặc .obj người dùng); tô bóng Lambert ở fit_mesh.
+# ponytail: một màu cho cả vật; texture thật chỉ có ở GLB (buffalo, cow qua animal_donors).
+MESH_RGB = {'buffalo': (81, 71, 60), 'cow': (163, 132, 103), 'dog': (122, 92, 62), 'goat': (186, 176, 158),
+            'deer': (139, 101, 66), 'tire': (34, 34, 37), 'cargo_box': (176, 136, 90), 'branch': (92, 72, 50),
+            'vendor_cart': (150, 152, 158), 'motorcycle_cargo': (62, 62, 72)}
+
+
 def fit_mesh(target, cam, box, pr, others, obstacles, points):
     """Rasterize the same triangle surface used by the P1 LiDAR ray caster."""
     import mesh
@@ -699,7 +706,7 @@ def fit_mesh(target, cam, box, pr, others, obstacles, points):
         uv = m.uv(camera,cam)
         zbuf = np.full((h,w), np.inf, np.float32)
         colors = np.zeros_like(target)
-        base = np.array([81.,71.,60.] if name=='buffalo' else [163.,132.,103.])
+        base = np.array(MESH_RGB.get(name, MESH_RGB['cow']), float)
         light=np.array([-.36,.48,.8])
         for face in faces:
             xy = uv[face]

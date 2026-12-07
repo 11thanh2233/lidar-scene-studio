@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
-from phase2c_asset import ASSETS, Candidate, node_matrix, require
+from phase2c_asset import ASSETS, Candidate, asset_path, node_matrix, require
 
 SOURCES = {
     "buffalo": ("African_Buffalo", "african_buffalo.glb", (-.72, 0, .69), 77.,
@@ -54,7 +54,7 @@ def animal_asset(label):
     if label not in SOURCES:
         return None
     name, filename, axis, scale, credit, uid = SOURCES[label]
-    path = Path(r"E:\BuildPhase") / "assets" / label / "candidates" / name / filename
+    path = asset_path(Path(r"E:\BuildPhase") / "assets" / label / "candidates" / name / filename)
     if not path.is_file():
         raise FileNotFoundError(f"ANIMAL_DONOR_MISSING: {path}")
     ASSETS[name] = dict(axis=axis, scale=scale, vehicle_credit=(credit, uid))

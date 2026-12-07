@@ -12,12 +12,12 @@ import psutil
 from PIL import Image, ImageDraw
 
 from phase2b_raster import transform_points
-from phase2c_asset import Candidate, ROOT
+from phase2c_asset import Candidate, ROOT, asset_path
 
 BASE = ROOT/"runs/phase2c"
 CASE = BASE/"Rusty_Truck/scene-0103_f29_single"
 OUT = BASE/"cycles_compare"
-ASSET = Path("E:/BuildPhase/assets/truck/candidates/Rusty_Truck/rusty_truck.glb")
+ASSET = asset_path("E:/BuildPhase/assets/truck/candidates/Rusty_Truck/rusty_truck.glb")
 
 
 def prepare():
