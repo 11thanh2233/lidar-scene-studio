@@ -35,8 +35,9 @@ def patch_page(page, mesh_review=False):
     rep('<button type="button" id="p-next">Frame sau</button>',
         '<button type="button" id="p-next">Frame sau</button> '
         '<button type="button" id="p1p2-random-scene">Thử scene ngẫu nhiên</button>')
-    rep('<div><button type="button" id="p-reroll">Thử vị trí khác</button></div>',
-        '<div><button type="button" id="p-reroll">Thử vị trí khác</button></div>'
+    # Hàng nút của P1 nay có thêm "Kho mẫu vật": chèn ô chế độ RGB ngay sau hàng nút đó.
+    rep('<button type="button" id="p-bank">Kho mẫu vật</button></div>',
+        '<button type="button" id="p-bank">Kho mẫu vật</button></div>'
         '<div id="p2-policy-field"><label class="top-l" for="p2-policy">Chế độ LiDAR và RGB</label>'
         '<select id="p2-policy" name="p2_policy"><option value="preserve">Giữ vị trí LiDAR P1</option>'
         '<option value="optimize">Tối ưu RGB trong cùng scene</option>'
@@ -326,7 +327,7 @@ class DiverseRGBEligibility:
         self.pose_plans[key]=(plan,reason)
         return plan,reason
 
-    def corrected_fit(self,d,p,b,scene,boxes,g,obst,why,info,original_fit,free,max_dz):
+    def corrected_fit(self,d,p,b,scene,boxes,g,obst,why,info,original_fit,free,max_dz,contra=False):
         # All placements, including radial variants, retain P1's collision,
         # road, dz, direction, occupancy, point-occlusion and P2 quality gates.
         if self.collision_screen is None or self.collision_screen[0] is not boxes or self.collision_screen[1] != len(boxes):
@@ -345,7 +346,7 @@ class DiverseRGBEligibility:
             why[reason]+=1;return None
         adjusted,metrics=plan
         self.counts['p1_full_fit_attempts']+=1
-        result=original_fit(adjusted,p,b,scene,boxes,g,obst,why,{**info,'p2_ground':metrics},free=free,max_dz=max_dz)
+        result=original_fit(adjusted,p,b,scene,boxes,g,obst,why,{**info,'p2_ground':metrics},free=free,max_dz=max_dz,contra=contra)
         if result is not None and not self.check(d,result,boxes,g):
             why['p2_rgb_precommit']+=1;return None
         return result
@@ -547,11 +548,11 @@ class Bridge:
             policy=getattr(self.local,'policy',None)
             if policy is None:return self.original_bank(name)
             bank=policy.expanded_bank();return bank,Counter(d['box']['label'] for d in bank)
-        def fit(d,p,b,scene,boxes,g,obst,why,info,free=False,max_dz=app.insert.MAX_DZ):
+        def fit(d,p,b,scene,boxes,g,obst,why,info,free=False,max_dz=app.insert.MAX_DZ,contra=False):  # contra: luật xe ngược chiều của P1
             policy=getattr(self.local,'policy',None)
             if policy is not None:
-                return policy.corrected_fit(d,p,b,scene,boxes,g,obst,why,info,self.original_fit,free,max_dz)
-            return self.original_fit(d,p,b,scene,boxes,g,obst,why,info,free=free,max_dz=max_dz)
+                return policy.corrected_fit(d,p,b,scene,boxes,g,obst,why,info,self.original_fit,free,max_dz,contra)
+            return self.original_fit(d,p,b,scene,boxes,g,obst,why,info,free=free,max_dz=max_dz,contra=contra)
         def insert_one(ds,fid,bank,freq,mode,k,seed,balance=False,why=None,labels=None,picks=None,log=None):
             policy=getattr(self.local,'policy',None)
             if policy is not None and mode=='p1' and picks is None:

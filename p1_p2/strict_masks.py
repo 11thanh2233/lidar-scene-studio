@@ -4,6 +4,7 @@ from pathlib import Path
 from p2_classes import PHOTO_CLASSES
 
 APPROVAL_FILE = Path(__file__).resolve().with_name('approved_masks.json')
+SOURCE_BANK = APPROVAL_FILE.parent / 'source_bank'
 
 def file_sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -28,13 +29,15 @@ def candidates(project, bank):
                 yield p.parent,r,key
             except (OSError,ValueError,KeyError,TypeError):continue
 
-def approved(path=APPROVAL_FILE):
+def approved(path=None):
+    # path=None: đọc APPROVAL_FILE lúc gọi, để test trỏ sang file tạm mà không ghi đè danh sách duyệt thật
+    path=path or APPROVAL_FILE
     if not Path(path).is_file():return set()
     doc=json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if doc.get('schema')!='p2-human-reviewed-masks-v1':raise ValueError('Invalid mask approval manifest')
     return {(x['donor_id'],x['camera'],x['source_image_sha256'],x['mask_file_sha256']) for x in doc['approved']}
 
-def allowed_bank(project,bank,path=APPROVAL_FILE):
+def allowed_bank(project,bank,path=None):
     keys=approved(path)
     return {(k[0],k[1]):(folder,r) for folder,r,k in candidates(project,bank) if k in keys}
 
@@ -43,7 +46,7 @@ OFFLINE_BANK_SCHEMA = 'p2-offline-source-qc-v1'
 
 
 def offline_bank(project, quarantine):
-    root = APPROVAL_FILE.parent / 'source_bank'
+    root = SOURCE_BANK
     return {**read_offline_bank(root/'multiview', quarantine), **read_offline_bank(root, quarantine),
             **read_offline_bank(root/'classes', quarantine)}
 

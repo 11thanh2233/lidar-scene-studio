@@ -39,7 +39,8 @@ def main():
             folder=bank/f'donor_{i:03d}';(folder/'recommended').mkdir(parents=True);mask.save(folder/'recommended'/'mask_full.png');cam=sourcecams[name]
             write(folder/'report.json',{'qc_status':'REVIEW_REQUIRED','recommended_method':'FIXTURE_MASK','donor_id':'source#0','camera':name,'source_box':box,'camera_calibration':{k:cam[k] for k in ('K','R','t')},'source_image_sha256':sha(Path(cam['path']))})
         import strict_masks, p2_review_masks
-        approval=strict_masks.APPROVAL_FILE; original_approval=approval.read_text()
+        # Danh sách duyệt tạm: không bao giờ ghi vào approved_masks.json thật (test hỏng giữa chừng cũng không sao)
+        approval=strict_masks.APPROVAL_FILE=Path(t)/'approved_masks.json'
         write(approval,{'schema':'p2-human-reviewed-masks-v1','approved':[]})
         b=Bridge(app,p,bank,args.ai_python.resolve(),2)
         try:
@@ -85,5 +86,4 @@ def main():
             print('PASS: rejected snapshot cannot be exported or reapproved')
         finally:
             b.close()
-            approval.write_text(original_approval,encoding='utf-8')
 if __name__=='__main__':main()
