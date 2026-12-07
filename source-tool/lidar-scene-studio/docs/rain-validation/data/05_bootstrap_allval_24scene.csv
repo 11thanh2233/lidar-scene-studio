@@ -1,0 +1,13 @@
+model,metric,value,ci95_lo,ci95_hi,p_le_0
+CenterPoint,mAP6_real_rain,0.6643,0.6076,0.7004,
+CenterPoint,mAP6_dry,0.6368,0.5724,0.6984,
+CenterPoint,drop_real_%,-4.3213,-17.1160,8.0591,
+CenterPoint,mAP6_v2_rain25,0.6315,0.5644,0.6926,
+CenterPoint,drop_v2_rain25_%,0.8355,-1.5676,3.9857,
+CenterPoint,gap_real_minus_v2_rain25_%,-5.1568,-17.8929,7.1788,0.7390
+PointPillars,mAP6_real_rain,0.4565,0.3803,0.5012,
+PointPillars,mAP6_dry,0.5045,0.4302,0.5667,
+PointPillars,drop_real_%,9.5174,-8.7077,27.9565,
+PointPillars,mAP6_v2_rain25,0.4884,0.4143,0.5530,
+PointPillars,drop_v2_rain25_%,3.1911,1.4294,4.9672,
+PointPillars,gap_real_minus_v2_rain25_%,6.3263,-12.2844,25.1373,0.1935
