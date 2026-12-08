@@ -1,0 +1,114 @@
+22:16:43 torch 2.11.0+cu128 | GPU: [0] ['NVIDIA GeForce RTX 3070']
+22:16:43 model lượt 2: {'A_s1': 'D:\\n3exp\\luot3\\models_luot2\\A_s1\\model.pt', 'A_s2': 'D:\\n3exp\\luot3\\models_luot2\\A_s2\\model.pt', 'A_s3': 'D:\\n3exp\\luot3\\models_luot2\\A_s3\\model.pt', 'W_s1': 'D:\\n3exp\\luot3\\models_luot2\\W_s1\\model.pt', 'W_s2': 'D:\\n3exp\\luot3\\models_luot2\\W_s2\\model.pt', 'W_s3': 'D:\\n3exp\\luot3\\models_luot2\\W_s3\\model.pt'}
+22:16:43 $ D:\n3exp\.venv\Scripts\python.exe -I D:\n3exp\luot3\work\lss\adapters.py nusc --root D:\n3exp\nusc_root --version v1.0-trainval --out D:\n3exp\luot3\work\nusc_all.json
+22:17:31 D:\n3exp\luot3\work\nusc_all.json: 12318 frame, 418158 hộp
+ 
+22:17:36 dataset: 12318 frame, 307 scene (lượt 2 trên Kaggle: 12318 frame, 307 scene)
+22:17:36 $ D:\n3exp\.venv\Scripts\python.exe -I D:\n3exp\luot3\work\lss\trainexp.py weather --tv D:\n3exp\luot3\work\lss\data\nusc_tv06.json --out D:\n3exp\luot3\work\pack_wx --procs 14 --only train_real test_real test_rain_real test_rain_syn test_fog_syn
+22:22:16 {"train": 160, "test_dry": 54, "rain_real": 93}
+train_real {"frames": 6389, "points": 210893284, "inserted": {}, "why": {}, "s": 71}
+test_real {"frames": 2158, "points": 71357750, "inserted": {}, "why": {}, "s": 30}
+test_rain_real {"frames": 3771, "points": 125254506, "inserted": {}, "why": {}, "s": 35}
+test_rain_syn {"frames": 2158, "points": 67444294, "inserted": {}, "why": {"rain": 2158, "labels_dropped": 1187}, "s": 72}
+test_fog_syn {"frames": 2158, "points": 72454825, "inserted": {}, "why": {"fog": 2158, "labels_dropped": 28545}, "s": 66}
+ 
+22:22:16 cách chia khớp lượt 2: {'train': 160, 'test': 54, 'rain_real': 93}
+22:22:16 $ D:\n3exp\.venv\Scripts\python.exe D:\n3exp\luot3\work\ctl.py noise --tv D:\n3exp\luot3\work\lss\data\nusc_tv06.json --pack D:\n3exp\luot3\work\pack_wx --procs 14
+22:22:16  Fatal Python error: preconfig_init_utf8_mode: invalid PYTHONUTF8 environment variable value
+Python runtime state: preinitializing
+
+
+22:22:58 torch 2.11.0+cu128 | GPU: [0] ['NVIDIA GeForce RTX 3070']
+22:22:58 model lượt 2: {'A_s1': 'D:\\n3exp\\luot3\\models_luot2\\A_s1\\model.pt', 'A_s2': 'D:\\n3exp\\luot3\\models_luot2\\A_s2\\model.pt', 'A_s3': 'D:\\n3exp\\luot3\\models_luot2\\A_s3\\model.pt', 'W_s1': 'D:\\n3exp\\luot3\\models_luot2\\W_s1\\model.pt', 'W_s2': 'D:\\n3exp\\luot3\\models_luot2\\W_s2\\model.pt', 'W_s3': 'D:\\n3exp\\luot3\\models_luot2\\W_s3\\model.pt'}
+22:22:58 cách chia khớp lượt 2: {'train': 160, 'test': 54, 'rain_real': 93}
+22:22:58 $ D:\n3exp\.venv\Scripts\python.exe D:\n3exp\luot3\work\ctl.py noise --tv D:\n3exp\luot3\work\lss\data\nusc_tv06.json --pack D:\n3exp\luot3\work\pack_wx --procs 14
+22:25:54 train_noise {"frames": 6389, "points": 205268191, "inserted": {}, "why": {"noise_fog": 3170, "labels_dropped": 40081, "pts_in": 210893284, "pts_dropped": 6823574, "pts_added": 1944209, "pts_weather": 215386259, "noise_rain": 3219}, "s": 174}
+N: trung bình mỗi frame bỏ 1068 điểm (3.2%), thêm 304 điểm giả
+ 
+22:25:54 $ D:\n3exp\.venv\Scripts\python.exe D:\n3exp\luot3\work\ctl.py levels --tv D:\n3exp\luot3\work\lss\data\nusc_tv06.json --pack D:\n3exp\luot3\work\pack_wx --out D:\n3exp\luot3\work\pack_lv --procs 14
+22:32:00 test_rain_10 {"frames": 2158, "points": 67574760, "inserted": {}, "why": {"rain": 2158, "labels_dropped": 1101}, "s": 73}
+test_rain_50 {"frames": 2158, "points": 67696419, "inserted": {}, "why": {"rain": 2158, "labels_dropped": 1235}, "s": 74}
+test_fog_30 {"frames": 2158, "points": 72919913, "inserted": {}, "why": {"fog": 2158, "labels_dropped": 48742}, "s": 66}
+test_fog_100 {"frames": 2158, "points": 71898432, "inserted": {}, "why": {"fog": 2158, "labels_dropped": 8470}, "s": 76}
+test_fog_150 {"frames": 2158, "points": 71471305, "inserted": {}, "why": {"fog": 2158, "labels_dropped": 3406}, "s": 75}
+ 
+22:32:01 việc: 12 | chạy song song trên 1 GPU
+22:32:01 bắt đầu N_s1 trên GPU 0
+23:01:01 xong N_s1 (GPU 0) sau 29 phút
+23:01:01 bắt đầu N_s2 trên GPU 0
+23:30:01 xong N_s2 (GPU 0) sau 58 phút
+23:30:01 bắt đầu N_s3 trên GPU 0
+23:59:01 xong N_s3 (GPU 0) sau 87 phút
+23:59:01 bắt đầu A_s1 trên GPU 0
+00:04:01 xong A_s1 (GPU 0) sau 92 phút
+00:04:01 bắt đầu A_s2 trên GPU 0
+00:09:01 xong A_s2 (GPU 0) sau 97 phút
+00:09:01 bắt đầu A_s3 trên GPU 0
+00:14:01 xong A_s3 (GPU 0) sau 102 phút
+00:14:01 bắt đầu W_s1 trên GPU 0
+00:19:01 xong W_s1 (GPU 0) sau 107 phút
+00:19:01 bắt đầu W_s2 trên GPU 0
+00:24:01 xong W_s2 (GPU 0) sau 112 phút
+00:24:01 bắt đầu W_s3 trên GPU 0
+00:29:01 xong W_s3 (GPU 0) sau 117 phút
+00:29:01 bắt đầu N_s1 trên GPU 0
+00:34:01 xong N_s1 (GPU 0) sau 122 phút
+00:34:01 bắt đầu N_s2 trên GPU 0
+00:39:01 xong N_s2 (GPU 0) sau 127 phút
+00:39:01 bắt đầu N_s3 trên GPU 0
+00:44:01 xong N_s3 (GPU 0) sau 132 phút
+00:44:03            set     A     N     W   W-N  W>N seed          W vs N    N-A  N>A seed          N vs A    W-A  W>A seed          W vs A        cls
+  test_fog_syn 0.858 0.867 0.881 0.014         3 hơn (cả 3 seed)  0.009         3 hơn (cả 3 seed)  0.023         3 hơn (cả 3 seed)        car
+test_rain_real 0.838 0.842 0.848 0.006         3 hơn (cả 3 seed)  0.003         3 hơn (cả 3 seed)  0.009         3 hơn (cả 3 seed)        car
+ test_rain_syn 0.853 0.855 0.866 0.011         3 hơn (cả 3 seed)  0.002         3 hơn (cả 3 seed)  0.013         3 hơn (cả 3 seed)        car
+     test_real 0.865 0.865 0.867 0.002         3 hơn (cả 3 seed)  0.000         1  không kết luận  0.002         3 hơn (cả 3 seed)        car
+  test_fog_syn 0.397 0.409 0.410 0.001         2  không kết luận  0.012         3 hơn (cả 3 seed)  0.013         3 hơn (cả 3 seed)      truck
+test_rain_real 0.375 0.382 0.384 0.003         2  không kết luận  0.006         3 hơn (cả 3 seed)  0.009         3 hơn (cả 3 seed)      truck
+ test_rain_syn 0.392 0.401 0.404 0.004         2  không kết luận  0.008         3 hơn (cả 3 seed)  0.012         2  không kết luận      truck
+     test_real 0.406 0.405 0.406 0.001         1  không kết luận -0.001         1  không kết luận -0.000         1  không kết luận      truck
+  test_fog_syn 0.770 0.767 0.777 0.009         3 hơn (cả 3 seed) -0.003         1  không kết luận  0.006         3 hơn (cả 3 seed) pedestrian
+test_rain_real 0.594 0.609 0.610 0.001         2  không kết luận  0.015         3 hơn (cả 3 seed)  0.017         3 hơn (cả 3 seed) pedestrian
+ test_rain_syn 0.753 0.752 0.763 0.011         3 hơn (cả 3 seed) -0.001         2  không kết luận  0.010         3 hơn (cả 3 seed) pedestrian
+     test_real 0.766 0.764 0.766 0.001         2  không kết luận -0.001         2  không kết luận -0.000         1  không kết luận pedestrian
+  test_fog_syn 0.410 0.402 0.421 0.019         3 hơn (cả 3 seed) -0.008         0 kém (cả 3 seed)  0.011         3 hơn (cả 3 seed)    cyclist
+test_rain_real 0.094 0.112 0.114 0.001         1  không kết luận  0.018         3 hơn (cả 3 seed)  0.020         3 hơn (cả 3 seed)    cyclist
+ test_rain_syn 0.389 0.395 0.399 0.004         1  không kết luận  0.006         2  không kết luận  0.010         2  không kết luận    cyclist
+     test_real 0.410 0.396 0.400 0.005         2  không kết luận -0.014         0 kém (cả 3 seed) -0.010         1  không kết luận    cyclist
+  test_fog_syn 0.675 0.681 0.689 0.008         3 hơn (cả 3 seed)  0.006         3 hơn (cả 3 seed)  0.014         3 hơn (cả 3 seed)       mAP3
+test_rain_real 0.602 0.611 0.614 0.003         3 hơn (cả 3 seed)  0.008         3 hơn (cả 3 seed)  0.012         3 hơn (cả 3 seed)       mAP3
+ test_rain_syn 0.666 0.669 0.678 0.009         3 hơn (cả 3 seed)  0.003         3 hơn (cả 3 seed)  0.012         3 hơn (cả 3 seed)       mAP3
+     test_real 0.679 0.678 0.680 0.001         2  không kết luận -0.001         1  không kết luận  0.001         1  không kết luận       mAP3
+  test_fog_syn 0.609 0.611 0.622 0.011         3 hơn (cả 3 seed)  0.002         3 hơn (cả 3 seed)  0.013         3 hơn (cả 3 seed)       mAP4
+test_rain_real 0.475 0.486 0.489 0.003         2  không kết luận  0.011         3 hơn (cả 3 seed)  0.014         3 hơn (cả 3 seed)       mAP4
+ test_rain_syn 0.597 0.601 0.608 0.007         3 hơn (cả 3 seed)  0.004         2  không kết luận  0.011         3 hơn (cả 3 seed)       mAP4
+     test_real 0.612 0.607 0.610 0.002         2  không kết luận -0.004         0 kém (cả 3 seed) -0.002         1  không kết luận       mAP4
+00:44:03 
+CÂU HỎI CHÍNH, mưa thật mAP4: A 0.475 | N 0.486 | W 0.489 → W so với N: không kết luận | N so với A: hơn (cả 3 seed)
+00:44:03 
+mAP4 theo khoảng cách
+           set    bin     A     N     W    W-N  W>N seed          W vs N    N-A  N>A seed          N vs A    W-A  W>A seed          W vs A
+  test_fog_syn  0-20m 0.688 0.695 0.709  0.014         3 hơn (cả 3 seed)  0.007         3 hơn (cả 3 seed)  0.021         3 hơn (cả 3 seed)
+  test_fog_syn 20-30m 0.480 0.479 0.477 -0.002         0 kém (cả 3 seed) -0.000         1  không kết luận -0.003         0 kém (cả 3 seed)
+  test_fog_syn 30-40m 0.280 0.284 0.298  0.015         3 hơn (cả 3 seed)  0.004         2  không kết luận  0.019         3 hơn (cả 3 seed)
+test_rain_real  0-20m 0.578 0.589 0.591  0.002         2  không kết luận  0.011         3 hơn (cả 3 seed)  0.013         3 hơn (cả 3 seed)
+test_rain_real 20-30m 0.398 0.405 0.410  0.005         3 hơn (cả 3 seed)  0.007         3 hơn (cả 3 seed)  0.012         3 hơn (cả 3 seed)
+test_rain_real 30-40m 0.245 0.247 0.254  0.008         3 hơn (cả 3 seed)  0.002         2  không kết luận  0.010         3 hơn (cả 3 seed)
+ test_rain_syn  0-20m 0.694 0.701 0.707  0.006         3 hơn (cả 3 seed)  0.007         3 hơn (cả 3 seed)  0.013         3 hơn (cả 3 seed)
+ test_rain_syn 20-30m 0.474 0.476 0.481  0.005         2  không kết luận  0.002         2  không kết luận  0.007         3 hơn (cả 3 seed)
+ test_rain_syn 30-40m 0.305 0.296 0.315  0.019         3 hơn (cả 3 seed) -0.009         0 kém (cả 3 seed)  0.010         3 hơn (cả 3 seed)
+     test_real  0-20m 0.709 0.705 0.710  0.005         3 hơn (cả 3 seed) -0.004         1  không kết luận  0.001         2  không kết luận
+     test_real 20-30m 0.501 0.499 0.490 -0.009         0 kém (cả 3 seed) -0.001         1  không kết luận -0.011         0 kém (cả 3 seed)
+     test_real 30-40m 0.313 0.310 0.317  0.006         3 hơn (cả 3 seed) -0.003         1  không kết luận  0.003         2  không kết luận
+00:44:03 
+mAP4 theo cường độ
+          set     A     N     W   W-N  W>N seed          W vs N    N-A  N>A seed          N vs A    W-A  W>A seed          W vs A  kind      x
+    test_real 0.612 0.607 0.610 0.002         2  không kết luận -0.004         0 kém (cả 3 seed) -0.002         1  không kết luận   mưa  0.000
+ test_rain_10 0.601 0.603 0.609 0.006         3 hơn (cả 3 seed)  0.002         2  không kết luận  0.008         3 hơn (cả 3 seed)   mưa 10.000
+test_rain_syn 0.597 0.601 0.608 0.007         3 hơn (cả 3 seed)  0.004         2  không kết luận  0.011         3 hơn (cả 3 seed)   mưa 25.000
+ test_rain_50 0.593 0.598 0.607 0.010         3 hơn (cả 3 seed)  0.005         2  không kết luận  0.015         3 hơn (cả 3 seed)   mưa 50.000
+    test_real 0.612 0.607 0.610 0.002         2  không kết luận -0.004         0 kém (cả 3 seed) -0.002         1  không kết luận sương  0.000
+ test_fog_150 0.611 0.607 0.609 0.002         2  không kết luận -0.004         0 kém (cả 3 seed) -0.002         1  không kết luận sương  0.007
+ test_fog_100 0.610 0.608 0.611 0.003         2  không kết luận -0.002         0 kém (cả 3 seed)  0.001         2  không kết luận sương  0.010
+ test_fog_syn 0.609 0.611 0.622 0.011         3 hơn (cả 3 seed)  0.002         3 hơn (cả 3 seed)  0.013         3 hơn (cả 3 seed) sương  0.020
+  test_fog_30 0.602 0.610 0.637 0.026         3 hơn (cả 3 seed)  0.008         3 hơn (cả 3 seed)  0.034         3 hơn (cả 3 seed) sương  0.033
+00:44:03 XONG. Gửi lại thư mục D:\n3exp\luot3\work\runs_ctl (trừ */model.pt nếu nặng) cho Khai.
