@@ -605,7 +605,9 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 
 Đọc kết quả:
 
-1. **Trên vật chèn, dữ liệu chèn có tác dụng rõ.** Không có nó, model không bao giờ gán lớp trâu (AP 0) và bỏ sót 81% số trâu. Có nó, model bắt 90% và gán đúng lớp. Con trâu ở tập thử dùng mô hình 3D khác con bò ở train, nên model không chỉ thuộc lòng một hình.
+Điểm 1 dưới đây đo trên `test_syn`, tức trên dữ liệu sinh bằng chính bộ dựng: đó là phép **chẩn đoán**, không phải bằng chứng trên dữ liệu thật. Kết luận về dữ liệu thật chỉ dựa trên `child_real` và `test_real` (điểm 2–4). Tiêu chí báo nhầm không được chốt trước khi chạy thí nghiệm này; thí nghiệm thời tiết đã chốt (xem dưới).
+
+1. **Trên vật chèn (chẩn đoán), dữ liệu chèn có tác dụng rõ.** Không có nó, model không bao giờ gán lớp trâu (AP 0) và bỏ sót 81% số trâu. Có nó, model bắt 90% và gán đúng lớp. Con trâu ở tập thử dùng mô hình 3D khác con bò ở train, nên model không chỉ thuộc lòng một hình.
 2. **Lớp thường không tụt về AP.** Ở ngưỡng điểm 0,3, recall của ô tô giảm 0,8 điểm phần trăm và của người đi bộ giảm 1,6 điểm; báo nhầm của hai lớp này cũng giảm theo. Điểm tin cậy của model bị dịch xuống, chứ model không mất khả năng phát hiện.
 3. **Chưa chứng minh được tác dụng trên trẻ em thật.** Trên 17 trẻ em thật, bắt được tăng từ 45% lên 55%, nhưng các seed chồng nhau, nên chưa đạt tiêu chí. Cả hai nhánh gần như không gán đúng lớp "trẻ em" (AP khoảng 0,01).
 4. **Cái giá phải trả là báo nhầm.** Trên frame thật không có trâu bò, nhánh C báo nhầm 0,22 con trâu và 0,37 trẻ em mỗi frame, tức khoảng 400 và 670 hộp trên 1.824 frame. Để so sánh: ô tô có 8,5 báo nhầm mỗi frame ở cùng ngưỡng.
@@ -614,7 +616,7 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 
 - Tập thử trâu bò cũng là dữ liệu chèn, cùng bộ dựng. Model có thể đã học dấu vết của bộ dựng chứ không phải hình dạng con vật. Muốn khẳng định cần LiDAR thật có trâu bò, mà nuScenes không có.
 - Chỉ có 17 trẻ em thật để thử. Trẻ em chèn có ít điểm (khoảng 6–7 điểm), gần ngưỡng 5 điểm.
-- Chỉ một kiến trúc nhỏ, một thành phố, 12.000 bước. Chưa thử tỉ lệ chèn khác 50%.
+- Chỉ một kiến trúc nhỏ, một thành phố, 12.000 bước. Chưa thử tỉ lệ chèn khác 50% (đổi bằng `pillarnet.py train --p-ins`; synthetic quá nhiều có thể làm lệch phân bố train). `pillarnet.py check` in phân bố nhãn thật/sinh theo tầm, số điểm và lớp cho từng tập của gói.
 
 **Đối chiếu với một detector pretrained** (`pillarnet.py pretrained`): PointPillars-FPN của MMDetection3D, cùng checkpoint với `detcheck.py`, train trên split train của toàn bộ nuScenes (khoảng 700 scene, 10 sweep gộp; ở đây nó nhận một sweep, như mọi model khác trong bảng). Model này có 10 lớp nhưng không có trẻ em hay trâu bò, nên với hai lớp đó chỉ đo được tỉ lệ bắt được dưới lớp bất kỳ. Chạy trên Mac bằng CPU, khoảng 13 phút cho cả ba tập.
 
@@ -665,6 +667,7 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
   - `test_rain_real`: mọi scene mưa thật (56 scene). Đây là tập quyết định.
   - `test_rain_syn`, `test_fog_syn`: `test_real` phủ mưa 25 mm/giờ, sương tầm nhìn 50 m.
 - Tiêu chí: như thí nghiệm trên, chỉ tính là khác nếu cả 3 seed của W cùng nằm một phía so với cả 3 seed của A. Chỉ số chính: AP car / pedestrian trên `test_rain_real`.
+- Chốt thêm trước khi chạy (2026-12-08): W chỉ được tính là **có ích** nếu đồng thời (1) AP car hoặc pedestrian trên `test_rain_real` tốt hơn A theo tiêu chí 3 seed, (2) AP car / pedestrian trên `test_real` không kém A quá 0,01, và (3) báo nhầm mỗi frame (`fp_per_frame`, điểm ≥ 0,3) của car / pedestrian trên `test_real` và `test_rain_real` không tăng quá 10% so với A. Ngoài ra báo theo lát cắt: recall ở 0–20 m, 20–40 m và vật xa ít điểm (≥ 20 m, < 20 điểm; `pillarnet.py report`); lát cắt chỉ để đọc, không đổi kết luận.
 
 **Kết luận được và không được:**
 

@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -209,12 +210,19 @@ def ap_of(tp, conf, npos):
     return float(np.sum(np.diff(np.concatenate([[0], rec])) * prec)) if len(rec) else 0.0
 
 
+def slices_of(b):
+    """Lát cắt của một nhãn thật: tầm, số điểm, thật/chèn. Tình huống khó thường là tổ hợp (xa + ít điểm)."""
+    far, sparse = math.hypot(b[0], b[1]) >= 20, b[8] < 20
+    return ["20-40m" if far else "0-20m", "5-19pts" if sparse else "20+pts", "syn" if b[9] else "real"] + \
+        ["far_sparse"] * (far and sparse)
+
+
 def score_set(pack: Pack, dets, nc):
     """AP và recall từng lớp, ghép theo khoảng cách tâm BEV; recall không phân lớp; số báo nhầm mỗi frame."""
     res = {}
     for c in range(nc):
         name = pack.classes[c]
-        r = {}
+        r, sn, sf = {}, {}, {}
         for thr in THRS:
             tp, conf, npos, found, nfound = [], [], 0, 0, 0
             for f, ds in zip(pack.frames, dets):
@@ -236,13 +244,18 @@ def score_set(pack: Pack, dets, nc):
                 if thr == 1.0:  # recall ở ngưỡng điểm SCORE; recall không phân lớp: có phát hiện bất kỳ lớp nào trong 1 m
                     for b in ok:
                         nfound += any(d[8] >= SCORE and math.hypot(d[0] - b[0], d[1] - b[1]) <= 1.0 for d in ds)
-                        found += any(d[8] >= SCORE and d[7] == c and math.hypot(d[0] - b[0], d[1] - b[1]) <= 1.0 for d in ds)
+                        hit = any(d[8] >= SCORE and d[7] == c and math.hypot(d[0] - b[0], d[1] - b[1]) <= 1.0 for d in ds)
+                        found += hit
+                        for sl in slices_of(b):
+                            sn[sl] = sn.get(sl, 0) + 1
+                            sf[sl] = sf.get(sl, 0) + hit
             r[f"ap@{thr}"] = ap_of(tp, conf, npos)
             if thr == 1.0:
                 r.update(n=npos, recall=found / npos if npos else None, recall_any=nfound / npos if npos else None)
         aps = [r[f"ap@{t}"] for t in THRS]
         r["ap"] = None if aps[0] is None else float(np.mean(aps))
         r["fp_per_frame"] = sum(d[7] == c and d[8] >= SCORE for ds in dets for d in ds) / max(len(dets), 1)
+        r["slices"] = {sl: {"n": sn[sl], "recall": sf[sl] / sn[sl]} for sl in sorted(sn)}
         res[name] = r
     return res
 
@@ -252,7 +265,7 @@ def train(a):
     torch.manual_seed(a.seed)
     np.random.seed(a.seed)
     dev = torch.device(a.device if a.device else ("cuda" if torch.cuda.is_available() else "cpu"))
-    ds = TrainSet(a.pack / "train_real", a.pack / "train_ins" if a.arm != "A" else None, a.seed)
+    ds = TrainSet(a.pack / "train_real", a.pack / "train_ins" if a.arm != "A" else None, a.seed, a.p_ins)
     nc = len(ds.real.classes)
     dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, shuffle=True, num_workers=a.workers, collate_fn=collate,
                                      drop_last=True, persistent_workers=a.workers > 0,
@@ -286,7 +299,7 @@ def train(a):
             if step >= a.steps:
                 break
     torch.save(net.state_dict(), a.out / "model.pt")
-    res = {"arm": a.arm, "seed": a.seed, "steps": a.steps, "train_s": round(time.time() - t0)}
+    res = {"arm": a.arm, "seed": a.seed, "steps": a.steps, "p_ins": a.p_ins, "train_s": round(time.time() - t0)}
     for name in sorted(d.name for d in a.pack.iterdir() if (d / "meta.json").exists() and not d.name.startswith("train")):
         pk = Pack(a.pack / name)
         res[name] = score_set(pk, detect(net, pk, dev), nc)
@@ -315,6 +328,18 @@ def check(a):
     res = score_set(pk, detect(Oracle(), pk, torch.device("cpu"), thr=0.5), len(pk.classes))
     assert all(r["ap@0.5"] is None or abs(r["ap@0.5"] - 1) < 1e-9 for r in res.values()), res
     print("OK", {c: r["n"] for c, r in res.items()})
+    # Phân bố nhãn được chấm (≥ MIN_PTS_EVAL điểm, trong R): vật sinh dồn về gần hay lệch lớp thì thấy ở đây
+    print("tập | loại | n | 0-20m | 20-40m | 5-19 điểm | lớp")
+    for d in sorted(x for x in a.pack.iterdir() if (x / "meta.json").exists()):
+        pk = Pack(d)
+        for kind in (0, 1):
+            bs = [b for f in pk.frames for b in f["boxes"]
+                  if bool(b[9]) == kind and b[8] >= MIN_PTS_EVAL and math.hypot(b[0], b[1]) < R]
+            if bs:
+                near = sum(math.hypot(b[0], b[1]) < 20 for b in bs) / len(bs)
+                sparse = sum(b[8] < 20 for b in bs) / len(bs)
+                cls = dict(Counter(pk.classes[int(b[7])] for b in bs).most_common(4))
+                print(f"{d.name} | {'sinh' if kind else 'thật'} | {len(bs)} | {near:.0%} | {1 - near:.0%} | {sparse:.0%} | {cls}")
 
 
 # ---------------------------------------------------------------- detector pretrained (mmdet3d)
@@ -461,18 +486,34 @@ def report(a):
     rows += [("test_real", c, "ap") for c in ("car", "truck", "pedestrian", "cyclist")]
     rows += [("child_real", "pedestrian", "ap")]
     rows += [(s, c, "ap") for s in ("test_rain_real", "test_rain_syn", "test_fog_syn") for c in ("car", "truck", "pedestrian", "cyclist")]
-    rows = [x for x in rows if any(x[0] in r for r in runs)]   # gói thời tiết không có test_syn, child_real
+    # Tiêu chí báo nhầm và lát cắt khó (xa, ít điểm) của lớp thường, trên tập thật
+    rows += [(s, c, m) for s in ("test_real", "test_rain_real") for c in ("car", "pedestrian")
+             for m in ("fp_per_frame", "recall@0-20m", "recall@20-40m", "recall@far_sparse")]
+
+    def val(r, s, c, m):
+        q = r[s][c]
+        if m.startswith("recall@"):
+            sl = q.get("slices", {}).get(m[7:])
+            return sl and sl["recall"], sl and sl["n"]
+        return q[m], q["n"]
+
+    # gói thời tiết không có test_syn, child_real; res.json cũ không có lát cắt
+    rows = [x for x in rows if any(x[0] in r and val(r, *x)[0] is not None for r in runs)]
+
+    lines.append("Tập có đuôi `_syn` là dữ liệu sinh: chỉ để chẩn đoán, kết luận dựa trên tập thật "
+                 "(test_real, test_rain_real, child_real).\n")
     lines.append("| tập | lớp | chỉ số | " + " | ".join(f"{x} (từng seed)" for x in arms) + " |")
     lines.append("|---|---|---|" + "---|" * len(arms))
     for s, c, m in rows:
         cells = []
         for arm in arms:
-            v = [r[s][c][m] for r in runs if r["arm"] == arm and s in r and r[s][c][m] is not None]
+            v = [val(r, s, c, m)[0] for r in runs if r["arm"] == arm and s in r]
+            v = [x for x in v if x is not None]
             cells.append(f"{np.mean(v):.3f} ({', '.join(f'{x:.3f}' for x in v)})" if v else "—")
-        n = next((r[s][c]["n"] for r in runs if s in r), "")
+        n = next((val(r, s, c, m)[1] for r in runs if s in r), "")
         lines.append(f"| {s} | {c} (n={n}) | {m} | " + " | ".join(cells) + " |")
     print("\n".join(lines))
-    (a.runs / "report.md").write_text("\n".join(lines) + "\n")
+    (a.runs / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
@@ -486,6 +527,7 @@ if __name__ == "__main__":
     t.add_argument("--bs", type=int, default=4)
     t.add_argument("--lr", type=float, default=2e-3)
     t.add_argument("--workers", type=int, default=4)
+    t.add_argument("--p-ins", type=float, default=0.5, help="tỉ lệ frame train được thay bằng bản sinh (nhánh C/W)")
     t.add_argument("--device")
     t.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("check")
