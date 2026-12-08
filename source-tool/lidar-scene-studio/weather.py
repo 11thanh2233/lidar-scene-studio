@@ -3,7 +3,8 @@
 Ba mô hình, cùng giao diện, để so baseline -> pilot:
   naive  đúng câu chữ của đề: bỏ ngẫu nhiên ĐỀU p% số điểm + nhiễu Gauss (baseline; thực chất là lỗi mật độ cảm biến)
   sensor lỗi cảm biến, không phải thời tiết: vòng quét chết, góc bị che kín, điểm ma do nhiễu chéo (sensor_fault)
-  fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + điểm tán xạ ngược gần cảm biến
+  fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + tán xạ ngược của sương: β = 0,046/V,
+         công suất dọc tia ∝ β·exp(-2αr)/r² nên điểm sương dồn sát cảm biến (Hahner 2021)
   rain   cùng cơ chế với α theo cường độ mưa (mm/h) + mặt đường ướt (khớp với mưa thật nuScenes) + điểm giọt mưa gần
 
 Cơ chế chung (phụ thuộc KHOẢNG CÁCH và ĐỘ PHẢN XẠ, không bỏ đều):
@@ -64,8 +65,34 @@ def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
     return m
 
 
-def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.15, clutter=0):
-    """Trả point cloud mới. scatter = tỉ lệ điểm mất biến thành điểm tán xạ gần; clutter = số điểm giọt mưa.
+# Tán xạ ngược của sương (Hahner và cộng sự 2021, theo Rasshofer 2011): β = 0,046/V (1/(m·sr)).
+# ponytail: FOG_GAIN gộp π·(độ dài xung c·τ/2)·hàm chồng lấp tia–thu thành một hằng số, chưa khớp sương thật
+# (bộ DENSE có sương buồng 10–100 m là nguồn để khớp). Mốc hiện tại: 20 frame nuScenes, sương 50 m cho 1,4% điểm sương
+# (bản cũ 1,0%), 20 m cho 9,5%, từ 100 m gần như không có; điểm sương nằm ở 1,5–2,2 m.
+FOG_GAIN = 0.04
+R_NEAR = 1.5  # tầm gần nhất cảm biến còn đo (m)
+
+
+def backscatter(R, alpha, beta, rng):
+    """Mỗi tia (tầm R): chọn chỗ tán xạ r trên [R_NEAR, R] theo mật độ exp(-2αr)/r², trả (r, snr của điểm sương).
+
+    snr cùng mốc với margin(): vật phản xạ ρ_min ở tầm xa nhất vừa đủ ngưỡng. Lớp sương dày dr ở tầm r dội về như
+    một vật có ρ tương đương FOG_GAIN·β, nên snr = FOG_GAIN·β/ρ_min·(R_max/r)²·exp(-2αr).
+    ponytail: lấy một chỗ ngẫu nhiên theo mật độ thay cho đỉnh của dạng sóng (cần mô hình xung và hàm chồng lấp).
+    """
+    g = np.geomspace(R_NEAR, max(R.max(), 2 * R_NEAR), 512)
+    pdf = np.exp(-2 * alpha * g) / g ** 2
+    cdf = np.concatenate([[0.0], np.cumsum((pdf[1:] + pdf[:-1]) / 2 * np.diff(g))])
+    r = np.interp(rng.random(len(R)) * np.interp(R, g, cdf), cdf, g)
+    snr = FOG_GAIN * beta / RHO_MIN * (np.percentile(R, 99.5) / r) ** 2 * np.exp(-2 * alpha * r)
+    return r, np.where(R > R_NEAR, snr, 0.0)
+
+
+def attenuate(pts, alpha, rng, ground=None, wet=0.0, beta=0.0, clutter=0):
+    """Trả point cloud mới. beta = hệ số tán xạ ngược (1/(m·sr)), 0 = không có điểm sương; clutter = số điểm giọt mưa.
+
+    Tia nào có điểm sương mạnh hơn cả ngưỡng lẫn vật thật trên tia thì cảm biến trả điểm sương thay cho vật:
+    sương càng dày càng nhiều điểm sương, vật xa và tối bị thay trước.
 
     wet ∈ [0, 1] = độ ướt mặt đường; 1 tái hiện ngày mưa của nuScenes. Mặt đường ướt phản xạ gương nên điểm mặt đất
     mất dần theo khoảng cách (góc tới càng sượt càng mất), điểm tối mất trước, điểm còn lại tối đi.
@@ -89,11 +116,12 @@ def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.15, clutter=0):
     pts[:, 3] *= t
     if ground is not None and wet > 0:
         pts[ground, 3] *= 1 - WET_DIM * wet
-    near = lost & (rng.random(len(pts)) < scatter)
-    # điểm tán xạ ngược: cùng tia, kéo về gần cảm biến. ponytail: phân bố mũ với trung bình 1/(2α), cắt 1,5 m–R.
-    r_new = np.clip(rng.exponential(1 / (2 * alpha), near.sum()), 1.5, R[near])
-    pts[near, :3] *= (r_new / R[near])[:, None]
-    pts[near, 3] = pts[:, 3].min()
+    near = np.zeros(len(pts), bool)
+    if beta > 0:
+        r_fog, snr_fog = backscatter(R, alpha, beta, rng)
+        near = (snr_fog >= 1) & (snr_fog > np.where(lost, 0, snr))
+        pts[near, :3] *= (r_fog[near] / R[near])[:, None]
+        pts[near, 3] = pts[:, 3].min()
     out = pts[~lost | near]
     if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–8 m
         src = pts[rng.integers(0, len(pts), clutter)].copy()
@@ -186,13 +214,15 @@ def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0,
     ground = np.abs(Ground(pts, boxes).h) < 0.15
     if model == "fog":
         alpha = 3.0 / v * alpha_scale
-        return attenuate(pts, alpha, rng, ground), {"model": "fog", "visibility_m": v, "alpha": round(alpha, 5)}
+        beta = 0.046 / v
+        return (attenuate(pts, alpha, rng, ground, beta=beta),
+                {"model": "fog", "visibility_m": v, "alpha": round(alpha, 5), "beta": round(beta, 6)})
     n_spray = 0
     if spray > 0:
         pts, n_spray = spray_points(pts, boxes, rng, spray)
         ground = np.abs(Ground(pts, boxes).h) < 0.15
     alpha = rain_alpha(rate, rain_model) * alpha_scale
-    out = attenuate(pts, alpha, rng, ground, wet, scatter=0.0, clutter=int(3 * rate))
+    out = attenuate(pts, alpha, rng, ground, wet, clutter=int(3 * rate))
     return out, {"model": "rain", "rate_mm_h": rate, "alpha": round(alpha, 5), "rain_model": rain_model,
                  "wetness": wet, "spray": spray, "spray_points": n_spray}
 

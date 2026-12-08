@@ -11,7 +11,7 @@ import numpy as np
 from adapters import quat_R
 from core import Ground, bev_overlap, in_box, occlude, recount, wilson
 from insert import bank_frames, obstacles, place_at, rotate, tip, trajectory
-from weather import SPRAY_LEN, simulate, spray_points
+from weather import SPRAY_LEN, attenuate, simulate, spray_points
 
 rng = np.random.default_rng(0)
 box = dict(x=10.0, y=0.0, z=-1.0, length=4.0, width=2.0, height=1.6, yaw=0.0, label="Car")
@@ -89,6 +89,20 @@ def demo():
     fog, _ = simulate(scene, [], "fog", np.random.default_rng(1), v=40)
     naive, _ = simulate(scene, [], "naive", np.random.default_rng(1), p=0.3)
     assert len(fog) < len(scene) and far(fog) < 0.5 * far(scene)
+
+    # điểm sương (tán xạ ngược ∝ β·exp(-2αr)/r²): dồn sát cảm biến ở mọi tầm nhìn, sương càng loãng càng ít,
+    # không trôi ra xa theo V. Tia gốc đều ở 3–80 m nên điểm nào dưới 3 m là điểm sương
+    n_ray = 20000
+    g = np.random.default_rng(3)
+    R_ray, az_ray = g.uniform(3, 80, n_ray), g.uniform(0, 2 * np.pi, n_ray)
+    rays = np.column_stack([R_ray * np.cos(az_ray), R_ray * np.sin(az_ray), np.zeros(n_ray), g.random(n_ray)])
+    near_r = {}
+    for v in (20, 50, 300):
+        out = attenuate(rays, 3 / v, np.random.default_rng(4), beta=0.046 / v)
+        r = np.linalg.norm(out[:, :3], axis=1)
+        near_r[v] = r[r < 3]
+    assert len(near_r[20]) > len(near_r[50]) > 0 and len(near_r[300]) == 0
+    assert np.median(near_r[20]) < 2.5 and np.median(near_r[50]) < 2.5
     assert abs(len(naive) / len(scene) - 0.7) < 0.02 and abs(far(naive) - far(scene)) < 0.02
 
     # bụi nước: xe ở x = 15 chạy ra xa, tường ở x = 30. Tia tới tường xuyên qua khối bụi sau đuôi xe (x từ 6 tới 13):
