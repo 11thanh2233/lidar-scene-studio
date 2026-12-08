@@ -87,13 +87,16 @@ không nghiêng theo dốc (một đầu xe lơ lửng trên ảnh), và xe lệ
 - **Bãi đỗ**: chỗ không có làn nhưng nằm trong `carpark_area` của map expansion thì hướng hợp lệ là hướng bãi + k·90°.
 - **Điểm mặt đường từ khung lân cận**: gộp keyframe cùng scene trong ±1,1 s, đưa về hệ khung đích bằng pose, bỏ điểm
   trong hộp chú thích (lề 30 cm) và chỉ giữ điểm gần mặt đường (±30 cm, ≤ 60 m).
+- **Không lặp donor trong một frame**: một donor chỉ được dùng lại khi mọi donor cùng lớp trong kho đã dùng ở frame đó
+  (lý do loại `p2_donor_already_used`). Xe y hệt nhau trong cùng ảnh là dấu vết detector có thể học vẹt.
 - **`diag_footprint.py`**: vẽ hộp lên bản đồ (vùng lái được, vỉa hè, bãi đỗ, điểm đường) để xem vị trí bị loại
   "ngoài vùng lái được" là do bản đồ lệch hay thân xe lấn ra thật.
 
-Đo lại bằng Studio thật, cùng 5 khung, 6 car, kho 136 mask: **2, 4, 3, 6, 1 (trung bình 3,2; trước 1,2)**. Khung e63b83b4
+Đo lại bằng Studio thật, cùng 5 khung, 6 car, kho 136 mask: **2, 3, 2, 4, 1 (trung bình 2,4; trước 1,2)**. Trước luật không lặp
+donor là 2, 4, 3, 6, 1 (3,2), nhưng 4 trong 16 xe là donor dùng lại trong cùng frame. Khung e63b83b4
 giảm 2 → 1 (thứ tự thử vị trí đổi khi có thêm điểm đường). Lý do loại chính giờ là luật làn (hướng làn, vị trí có làn)
 và khe hở gầm hộp. Xem ảnh: chưa thấy xe nghiêng 1–3° trông sai, nhưng ảnh ghép còn lỗi có sẵn: một donor dùng
-lặp cho nhiều xe, màu donor tối hơn cảnh, xe chèn dồn cụm, và một xe đè vạch giữa (luật làn chỉ kiểm hướng tại tâm xe).
+lặp cho nhiều xe (đã chặn, xem trên), màu donor tối hơn cảnh, xe chèn dồn cụm, và một xe đè vạch giữa (luật làn chỉ kiểm hướng tại tâm xe).
 
 ponytail (đã biết, chưa làm):
 - Thứ tự Euler XYZ cho CVAT chưa thử trên CVAT thật.

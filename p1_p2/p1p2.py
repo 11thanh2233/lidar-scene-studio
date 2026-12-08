@@ -417,6 +417,9 @@ class DiverseRGBEligibility:
             if self.repair['nearby_only']:
                 candidates = [c for c in candidates if c in nearby]
         best_scene=orig;best_boxes=base;best_views={};best_count=0;best_rendered=0;best_layout=None
+        class_donors = {}
+        for d in pool:
+            class_donors.setdefault(d['box']['label'], set()).add(d['id'])
         tested=0;layout_budget=max(24,12*k)
         # Retain the most complete layout. A different greedy order can avoid
         # a first car blocking several feasible later cars. Never mix layouts.
@@ -425,6 +428,8 @@ class DiverseRGBEligibility:
             scene=orig.copy();boxes=[dict(b) for b in base];placed=0;self.accepted_views={};self.rendered_objects=0
             obstacles=ins.obstacles(scene,g);start=tested;start_full=self.counts['p1_full_fit_attempts']
             by_class = Counter()
+            # Xe y hệt lặp lại trong một frame là dấu vết model học vẹt: chỉ dùng lại donor khi mọi donor cùng lớp đã dùng.
+            used = set()
             if layout==0:
                 rank=[]
                 for tier in range(3):
@@ -446,7 +451,11 @@ class DiverseRGBEligibility:
                 rank.sort(key=lambda c: c not in nearby)
             for tier,di,fi,ai,x,y in rank:
                 if placed>=k or self.counts['p1_full_fit_attempts']-start_full>=layout_budget:break
-                d=pool[di];did=d['id'];tested+=1;self.donor_search[did]['proposals']+=1
+                d=pool[di];did=d['id']
+                if did in used and len(used & class_donors[d['box']['label']]) < len(class_donors[d['box']['label']]):
+                    why['p2_donor_already_used'] += 1
+                    continue
+                tested+=1;self.donor_search[did]['proposals']+=1
                 # place_at calls the bridge's patched fit -> corrected_fit ->
                 # real P1 fit and full multi-object RGB precommit. No free mode.
                 yaw = None
@@ -488,6 +497,7 @@ class DiverseRGBEligibility:
                             break
                 rest,obj,b,info=res;scene=np.vstack([rest,obj]);boxes.append(dict(b,synthetic=True,donor=did,**info));placed+=1
                 by_class[b['label']] += 1
+                used.add(did)
                 self.donor_search[did]['accepted_proposals']+=1
                 if placed<k:obstacles=ins.obstacles(scene,g)
             phases.append({'phase':layout+1,'donor_attempts':tested-start,'new_objects':placed,'total_objects':placed,'full_fit_attempts':self.counts['p1_full_fit_attempts']-start_full})
