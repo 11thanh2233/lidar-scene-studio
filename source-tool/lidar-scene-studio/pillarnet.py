@@ -77,7 +77,7 @@ def targets(b, nc):
         if n < 1 or abs(x) >= R or abs(y) >= R or k >= MAXOBJ:
             continue
         cx, cy = (x + R) / (V * S), (y + R) / (V * S)
-        i, j = int(cx), int(cy)
+        i, j = min(int(cx), H - 1), min(int(cy), H - 1)  # numpy 2: (x + R) / 0,4 ở float32 có thể làm tròn thành H
         r = max(2, round(max(l, w) / (V * S) / 4))
         sig = (2 * r + 1) / 6
         ii, jj = np.arange(max(0, i - r), min(H, i + r + 1)), np.arange(max(0, j - r), min(H, j + r + 1))
@@ -521,7 +521,7 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("train")
     t.add_argument("--pack", type=Path, required=True)
-    t.add_argument("--arm", choices=["A", "C", "W"], required=True, help="A thật; C thật + vật chèn; W thật + thời tiết (đều đọc train_ins)")
+    t.add_argument("--arm", choices=["A", "C", "W", "N"], required=True, help="A thật; C thật + vật chèn; W thật + thời tiết (đều đọc train_ins)")
     t.add_argument("--seed", type=int, default=1)
     t.add_argument("--steps", type=int, default=12000)
     t.add_argument("--bs", type=int, default=4)
