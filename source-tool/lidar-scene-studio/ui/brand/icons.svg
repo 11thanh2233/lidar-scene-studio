@@ -26,6 +26,7 @@
 <symbol id="i-fog" viewBox="0 0 24 24"><path d="M3 8h13M7 12h14M3 16h11M17 16h3M5 20h9"/></symbol>
 <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
 <symbol id="i-scan" viewBox="0 0 24 24"><circle cx="5" cy="19" r="1.5"/><path d="M5 13a6 6 0 0 1 6 6M5 7a12 12 0 0 1 12 12" stroke-dasharray="0 3"/></symbol>
+<symbol id="i-mark" viewBox="0 0 24 24"><circle cx="4.5" cy="19.5" r="1.5"/><path d="M4.5 14a5.5 5.5 0 0 1 5.5 5.5M4.5 8.5a11 11 0 0 1 11 11" stroke-dasharray="0 3"/><path d="m17 2.5 4.5 2.5v5L17 12.5 12.5 10V5Z"/><path d="m12.5 5 4.5 2.5L21.5 5M17 7.5v5"/></symbol>
 <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
 <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>

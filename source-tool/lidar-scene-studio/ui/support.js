@@ -190,7 +190,9 @@ async function downloadUpdate() {
 async function installUpdate() {
   const busyJob = $("job").textContent;
   if (!confirm(busyJob ? t("Đang có lô chạy dở; cài bây giờ thì lô đó dừng. Vẫn cài?") : t("Studio sẽ đóng để bộ cài thay file. Tiếp tục?"))) return;
-  try { await api("update/install", {}); } catch (err) { $("up-msg").textContent = err.message; return; }
+  let r;
+  try { r = await api("update/install", {}); } catch (err) { $("up-msg").textContent = err.message; return; }
+  if (r.manual) { $("up-msg").textContent = t("Đã mở file bản mới. macOS: kéo LiDAR Scene Studio vào Applications rồi mở lại. Linux: đóng Studio rồi chạy file AppImage mới."); return; }
   if (inApp()) setTimeout(() => window.pywebview.api.quit(), 800);
   else $("up-msg").textContent = t("Bộ cài đã chạy. Đóng Studio để bộ cài thay file.");
 }
@@ -300,12 +302,7 @@ function welcomeSetup() {
   return false;
 }
 
-/* ---------- Tạo lô: ba cách tạo thành ba thẻ; chú giải gập được ---------- */
-const MK_HINT = {
-  "mk-spec": "Dễ nhất cho người mới: chọn một mẫu cảnh có sẵn, bấm Thử 2 cảnh để xem trước, rồi tạo lô.",
-  "mk-run": "Tự chọn số vật, số scene, thời tiết. P1 là cách chèn của nhóm; B0 là cách cũ, chỉ để so sánh.",
-  "mk-ai": "Gõ yêu cầu bằng lời; Claude viết bản mô tả cảnh để bạn xem lại trước khi tạo lô. Cần khoá Claude API.",
-};
+/* ---------- chú giải gập được ---------- */
 function legendSet(open) {
   $("legend").classList.toggle("folded", !open);
   $("legend-x").setAttribute("aria-expanded", open); $("legend-x").textContent = open ? t("Ẩn chú giải") : t("Chú giải");
@@ -314,12 +311,14 @@ function legendSet(open) {
 
 async function supportInit() {
   if (!store.get("n3.lang", "") && settings.install_lang && settings.install_lang !== LANG) return setLang(settings.install_lang);   // lần mở đầu: theo ngôn ngữ chọn lúc cài
-  tabs($("make-tabs"), "n3.make.tab", (b) => { $("mk-hint").textContent = t(MK_HINT[b.id]); });
   $("legend-x").addEventListener("click", () => legendSet($("legend").classList.contains("folded")));
   legendSet(store.get("n3.legend", "1") === "1");
   $("btn-about").addEventListener("click", openAbout);
   $("offline-retry").addEventListener("click", () => location.reload());
   errSetup(); updSetup(); cvatSetup();
+  const seen = store.get("n3.version", "");   // vừa cài đè bản mới: cảm ơn một lần
+  if (seen && seen !== settings.version) toast(t("Đã lên bản {v}. Cảm ơn bạn đã tiếp tục dùng LiDAR Scene Studio!", { v: settings.version }), "thanks", 8000);
+  store.set("n3.version", settings.version);
   errBadge();
   if (!welcomeSetup() && store.get("n3.tour", "") !== "done") startTour();
   if (settings.update_check && settings.gh_token) checkUpdate(false);

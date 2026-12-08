@@ -21,13 +21,33 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 REPO = "AI20K-Build-Phase-Cohort-5/A-001"   # nơi phát hành bản .exe (tag studio-v<phiên bản>)
 TAG = "studio-v"
 DEV_EMAIL = ""   # email nhận báo lỗi; trống thì nút Gửi chỉ xuất file zip và mở thư mục chứa nó
 HOME = Path(".")   # app.py đặt lại bằng thư mục dữ liệu người dùng
 LOCK = threading.Lock()
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # gọi docker không bật cửa sổ console
+# file cài của bản phát hành theo hệ điều hành: Windows bộ cài Inno Setup, macOS ổ đĩa .dmg, Linux AppImage
+ASSET = {"win32": "-setup.exe", "darwin": ".dmg"}.get(sys.platform, ".AppImage")
+
+
+def open_path(p) -> None:
+    """Mở file, thư mục hoặc liên kết mailto: bằng ứng dụng mặc định của hệ điều hành."""
+    if sys.platform == "win32":
+        os.startfile(p)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(p)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def reveal(p: Path) -> None:
+    """Mở thư mục chứa file và chọn sẵn file (Linux không chọn được, chỉ mở thư mục)."""
+    if sys.platform == "win32":
+        subprocess.run(["explorer", "/select,", str(p)], timeout=10)
+    elif sys.platform == "darwin":
+        subprocess.run(["open", "-R", str(p)], timeout=10)
+    else:
+        open_path(p.parent)
 
 
 class Oops(ValueError):
@@ -145,7 +165,7 @@ def check_update(token: str) -> dict:
         return {"current": VERSION, "status": "none"}
     top = max(rel, key=lambda x: vtuple(x["tag_name"]))
     latest = top["tag_name"][len(TAG):]
-    asset = next((a for a in top.get("assets", []) if a["name"].endswith("-setup.exe")), None)
+    asset = next((a for a in top.get("assets", []) if a["name"].endswith(ASSET)), None)
     return {"current": VERSION, "status": "ok", "latest": latest, "newer": vtuple(latest) > vtuple(VERSION),
             "title": top.get("name") or top["tag_name"], "notes": (top.get("body") or "")[:6000], "url": top.get("html_url"),
             "published": top.get("published_at"), "asset": asset and {"id": asset["id"], "name": asset["name"], "size": asset["size"]}}
@@ -159,7 +179,7 @@ def start_download(token: str, asset: dict) -> dict:
     if UPD["busy"]:
         return UPD
     name = re.sub(r"[^\w.\-]", "", str(asset.get("name", "")))
-    if not name.endswith("-setup.exe") or not str(asset.get("id", "")).isdigit():
+    if not name.endswith(ASSET) or not str(asset.get("id", "")).isdigit():
         raise Oops("Thông tin bản cập nhật không hợp lệ.", "Invalid update asset.")
     UPD.update(busy=True, done=0, total=int(asset.get("size") or 0), path="", error="", error_en="")
 
@@ -193,8 +213,13 @@ def run_installer() -> dict:
     p = Path(UPD["path"])
     if not UPD["path"] or not p.is_file() or p.parent != HOME / "updates":
         raise Oops("Chưa tải xong bản cập nhật.", "The update has not been downloaded yet.")
-    os.startfile(p)   # bộ cài tự đóng app đang mở (CloseApplications) rồi cài đè
-    return {"ok": True}
+    if sys.platform == "win32":
+        os.startfile(p)   # bộ cài tự đóng app đang mở (CloseApplications) rồi cài đè
+        return {"ok": True, "manual": False}
+    if sys.platform != "darwin":
+        p.chmod(0o755)   # AppImage tải về chưa có quyền chạy
+    reveal(p) if sys.platform != "darwin" else open_path(p)   # macOS: mở .dmg để kéo app vào Applications; Linux: chỉ chỗ file mới
+    return {"ok": True, "manual": True}
 
 
 # ---------------------------------------------------------------- Docker và CVAT trên máy
@@ -204,7 +229,8 @@ def run(cmd: list[str], timeout: int = 20) -> subprocess.CompletedProcess:
 
 def docker_cli() -> str | None:
     """docker.exe: trong PATH, hoặc chỗ Docker Desktop hay cài (cho máy cài theo người dùng mà PATH chưa cập nhật)."""
-    for c in (shutil.which("docker"), *(Path(b) / "resources" / "bin" / "docker.exe" for b in docker_desktop_dirs())):
+    extra = [Path(b) / "resources" / "bin" / "docker.exe" for b in docker_desktop_dirs()] if sys.platform == "win32" else         [Path("/usr/local/bin/docker"), Path("/Applications/Docker.app/Contents/Resources/bin/docker")]   # macOS: app mở từ Finder không có PATH của shell
+    for c in (shutil.which("docker"), *extra):
         if c and Path(c).is_file():
             return str(c)
     return None
@@ -216,6 +242,10 @@ def docker_desktop_dirs() -> list[Path]:
 
 
 def docker_desktop() -> Path | None:
+    if sys.platform == "darwin":
+        return next((a for a in (Path("/Applications/Docker.app"), Path.home() / "Applications" / "Docker.app") if a.is_dir()), None)
+    if sys.platform != "win32":
+        return next((a for a in (Path("/opt/docker-desktop/bin/docker-desktop"),) if a.is_file()), None)
     return next((d / "Docker Desktop.exe" for d in docker_desktop_dirs() if (d / "Docker Desktop.exe").is_file()), None)
 
 
@@ -240,7 +270,10 @@ def start_docker() -> dict:
     if not exe:
         raise Oops("Không tìm thấy Docker Desktop trên máy. Cài Docker Desktop trước (docker.com).",
                    "Docker Desktop is not installed.")
-    os.startfile(exe)
+    if sys.platform.startswith("linux"):
+        subprocess.Popen([str(exe)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        open_path(exe)
     return {"ok": True}
 
 

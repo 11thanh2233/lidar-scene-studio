@@ -343,3 +343,25 @@ ul.needs li.warn .mark { border-color: var(--color-error); color: var(--color-er
 /* ---------- chú giải gập được ---------- */
 .legend button { min-block-size: 1.75rem; font-size: var(--text-xs); padding: 0 var(--space-xs); }
 .legend.folded > span { display: none; }
+
+/* lời cảm ơn: dấu của logo (chấm quét tới khối hộp) màu vật chèn */
+.thanks { display: flex; align-items: center; gap: var(--space-xs); margin: 0; color: var(--color-ink-2); }
+.thanks .i, .toast[data-kind=thanks] > .i { color: var(--ok); }
+
+/* ---------- AI Prompter: câu lệnh mẫu, các bước ngang, bộ dữ liệu đặc sắc ---------- */
+#pr-text { font-size: var(--text-md); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.chip { inline-size: auto; padding: var(--space-3xs) var(--space-sm); border-radius: 999px; font-size: var(--text-sm); color: var(--color-ink-2); }
+.chip:hover { color: var(--color-ink); border-color: var(--color-accent); }
+#pr-steps .stepper { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); }
+#pr-steps .stepper li { grid-template-columns: minmax(0, 1fr); align-content: start; padding-block-end: 0; }
+#pr-steps .stepper li:not(:last-child)::before { inset-block: 1rem auto; inset-inline: 2.5rem calc(-1 * var(--space-sm) + 0.5rem); border-inline-start: 0; border-block-start: var(--rule-hair) solid var(--color-rule-2); }
+#pr-steps .stepper li[data-state=done]:not(:last-child)::before { border-color: var(--color-accent); }
+#pr-result h4 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-sm); }
+.tile { inline-size: 100%; block-size: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3xs) var(--space-xs); align-content: start; justify-content: stretch; text-align: start; padding: var(--space-sm); white-space: normal; }
+.tile > .i { grid-row: span 2; color: var(--color-accent); }
+.tile > .muted { font-size: var(--text-xs); font-weight: 400; }
+.tile:hover { border-color: var(--color-accent); }
+#pr-adv > form { display: grid; gap: var(--space-sm); }
+@media (max-width: 40rem) { #pr-steps .stepper { grid-template-columns: minmax(0, 1fr); } #pr-steps .stepper li:not(:last-child)::before { display: none; } }

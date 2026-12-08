@@ -9,7 +9,7 @@
     return s;
   };
   let box = null;
-  /* kind: "info" | "ok" | "err"; msg: chuỗi, node, hoặc mảng các thứ đó */
+  /* kind: "info" | "ok" | "err" | "thanks" (dấu của logo); msg: chuỗi, node, hoặc mảng các thứ đó */
   window.toast = (msg, kind = "info", ms) => {
     if (!box) {
       box = Object.assign(document.createElement("div"), { className: "toasts" });
@@ -21,7 +21,7 @@
     const p = document.createElement("p"); p.append(...[].concat(msg));
     const x = Object.assign(document.createElement("button"), { type: "button" });
     x.setAttribute("aria-label", "Đóng thông báo"); x.append(icon("x"));
-    t.append(icon(kind === "ok" ? "check" : kind === "err" ? "alert" : "info"), p, x);
+    t.append(icon({ ok: "check", err: "alert", thanks: "mark" }[kind] || "info"), p, x);
     const close = () => { t.dataset.leaving = ""; setTimeout(() => t.remove(), 230); };
     x.addEventListener("click", close);
     box.append(t);

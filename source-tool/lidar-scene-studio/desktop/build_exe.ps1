@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File source-tool\lidar-scene-studio\desktop\build_exe.ps1
 # Lần đầu tạo môi trường riêng .venv-build (không đụng Python của máy); các lần sau dùng lại.
 # Có Inno Setup 6 thì dựng thêm bộ cài dist\LiDAR-Scene-Studio-<phiên bản>-setup.exe (desktop\installer.iss).
-param([string]$Version = "0.2.0")
+param([string]$Version = "0.3.0")
 $ErrorActionPreference = "Stop"
 $env:PYTHONIOENCODING = "utf-8"   # in tiếng Việt ra console không lỗi
 # (chuỗi in ra để không dấu: PowerShell 5.1 đọc file .ps1 không BOM theo mã ANSI)
@@ -13,10 +13,11 @@ if (-not (Test-Path $py)) {
     Write-Host "Tao moi truong build .venv-build..."
     python -m venv .venv-build
     & $py -m pip install --upgrade pip
-    & $py -m pip install numpy scipy matplotlib pywebview pyinstaller pillow
+    & $py -m pip install -r desktop\requirements-build.txt
 }
 & $py test_selfcheck.py
 if ($LASTEXITCODE -ne 0) { throw "test_selfcheck.py khong ra OK: sua loi truoc khi build." }
+$env:STUDIO_VERSION = $Version
 & $py -m PyInstaller --noconfirm --clean desktop\studio.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller loi." }
 Write-Host "Xong: $tool\dist\LiDAR Scene Studio\LiDAR Scene Studio.exe"

@@ -60,10 +60,14 @@ vi.WelcomeLabel1=Chào mừng đến với [name]
 en.WelcomeLabel1=Welcome to [name]
 vi.WelcomeLabel2=Bộ cài sẽ đặt [name/ver] vào máy bạn.%n%nỨng dụng lấy vật thể có nhãn (kèm cuboid) từ scene LiDAR này chèn sang scene khác, thêm mưa hoặc sương mù, rồi tự kiểm tra scene còn hợp lệ không.%n%nKhông cần quyền admin, không cần cài Python. Docker chỉ cần khi bạn muốn bật CVAT ngay trên máy.
 en.WelcomeLabel2=Setup will install [name/ver] on your computer.%n%nThe app takes labelled objects (with their cuboids) from one LiDAR scene, inserts them into another, adds rain or fog, then checks whether each scene is still valid.%n%nNo admin rights and no Python needed. Docker is only needed if you want to run CVAT on this machine.
-vi.FinishedLabelNoIcons=Đã cài xong [name].%n%nLần đầu mở, app hỏi ngôn ngữ và giao diện sáng/tối rồi dẫn bạn qua từng bước. Gặp lỗi: mở Nhật ký lỗi trong app để sao chép hoặc xuất file gửi nhóm phát triển.
-en.FinishedLabelNoIcons=[name] is installed.%n%nOn first start the app asks for your language and light or dark theme, then walks you through each step. If something goes wrong, open the Error log in the app to copy it or export a file for the developers.
-vi.FinishedLabel=Đã cài xong [name]. Mở app từ Start menu hoặc lối tắt vừa tạo.%n%nLần đầu mở, app hỏi ngôn ngữ và giao diện sáng/tối rồi dẫn bạn qua từng bước. Gặp lỗi: mở Nhật ký lỗi trong app để sao chép hoặc xuất file gửi nhóm phát triển.
-en.FinishedLabel=[name] is installed. Open it from the Start menu or the shortcut just created.%n%nOn first start the app asks for your language and light or dark theme, then walks you through each step. If something goes wrong, open the Error log in the app to copy it or export a file for the developers.
+vi.FinishedLabelNoIcons=Cảm ơn bạn đã chọn sử dụng [name]!%n%nLần đầu mở, app hỏi ngôn ngữ và giao diện sáng/tối rồi dẫn bạn qua từng bước. Gặp lỗi: mở Nhật ký lỗi trong app để sao chép hoặc xuất file gửi nhóm phát triển.
+en.FinishedLabelNoIcons=Thanks for choosing [name]!%n%nOn first start the app asks for your language and light or dark theme, then walks you through each step. If something goes wrong, open the Error log in the app to copy it or export a file for the developers.
+vi.FinishedLabel=Cảm ơn bạn đã chọn sử dụng [name]! Mở app từ Start menu hoặc lối tắt vừa tạo.%n%nLần đầu mở, app hỏi ngôn ngữ và giao diện sáng/tối rồi dẫn bạn qua từng bước. Gặp lỗi: mở Nhật ký lỗi trong app để sao chép hoặc xuất file gửi nhóm phát triển.
+en.FinishedLabel=Thanks for choosing [name]! Open it from the Start menu or the shortcut just created.%n%nOn first start the app asks for your language and light or dark theme, then walks you through each step. If something goes wrong, open the Error log in the app to copy it or export a file for the developers.
+vi.ConfirmUninstall=Gỡ %1 khỏi máy này?
+en.ConfirmUninstall=Remove %1 from this computer?
+vi.UninstalledAll=Đã gỡ %1. Cảm ơn bạn đã dùng thử, hẹn gặp lại!
+en.UninstalledAll=%1 was removed. Thanks for trying it, hope to see you again!
 vi.BeveledLabel=LiDAR Scene Studio {#AppVersion}
 en.BeveledLabel=LiDAR Scene Studio {#AppVersion}
 
@@ -71,12 +75,25 @@ en.BeveledLabel=LiDAR Scene Studio {#AppVersion}
 vi.DataNote=Dữ liệu của bạn (bộ dữ liệu, lô đã tạo, nhật ký) nằm ở %1 và được giữ lại khi gỡ hoặc cài bản mới.
 en.DataNote=Your data (datasets, batches, logs) lives in %1 and is kept when you uninstall or install a new version.
 
+vi.ByeTitle=Rất tiếc khi thấy bạn rời đi
+en.ByeTitle=Sorry to see you go
+vi.ByeBody=Gỡ cài đặt sẽ xoá ứng dụng khỏi máy. Dữ liệu của bạn (bộ dữ liệu, lô đã tạo, nhật ký) vẫn nằm ở %1; cài lại là dùng tiếp được.%n%nNếu app có gì chưa ổn, nhóm rất muốn được nghe: mở Nhật ký lỗi trong app để gửi góp ý trước khi gỡ.
+en.ByeBody=Uninstalling removes the app from this computer. Your data (datasets, batches, logs) stays in %1, so a reinstall picks up where you left off.%n%nIf something did not work for you, the team would love to hear about it: open the Error log in the app to send feedback before you go.
+vi.ByeGo=Tiếp tục gỡ
+en.ByeGo=Uninstall
+vi.ByeStay=Giữ lại app
+en.ByeStay=Keep the app
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 ; cả thư mục PyInstaller: file .exe cần _internal\ bên cạnh
 Source: "..\dist\{#AppName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; ảnh cho hộp thoại tạm biệt khi gỡ (cùng hình ở trang chào bộ cài)
+Source: "wizard\large.bmp"; DestDir: "{app}\uninstall"; DestName: "bye.bmp"; Flags: ignoreversion
+Source: "wizard\large-dark.bmp"; DestDir: "{app}\uninstall"; DestName: "bye-dark.bmp"; Flags: ignoreversion
 
 [INI]
 ; app.install_lang() đọc dòng lang=vi|en; màn chào lần đầu chọn sẵn ngôn ngữ này
@@ -104,4 +121,37 @@ begin
   Result := MemoDirInfo + NewLine + NewLine;
   if MemoTasksInfo <> '' then Result := Result + MemoTasksInfo + NewLine + NewLine;
   Result := Result + FmtMessage(CustomMessage('DataNote'), [ExpandConstant('{localappdata}\{#AppName}')]);
+end;
+
+// Gỡ cài đặt: hộp thoại tạm biệt có hình line-art, nói rõ dữ liệu được giữ, cho chọn "Giữ lại app". Gỡ im lặng thì bỏ qua.
+function InitializeUninstall(): Boolean;
+var
+  F: TSetupForm; Img: TBitmapImage; Head, Body: TNewStaticText; Go, Stay: TNewButton; Pic: String; Pad, Left: Integer;
+begin
+  Result := True;
+  if UninstallSilent then Exit;
+  F := CreateCustomForm(ScaleX(560), ScaleY(314), False, False);
+  try
+    F.Caption := '{#AppName}';
+    Pad := ScaleX(20); Left := ScaleX(164) + Pad;
+    Img := TBitmapImage.Create(F); Img.Parent := F;
+    Img.SetBounds(0, 0, ScaleX(164), F.ClientHeight); Img.Center := True;
+    // màu nền giấy của app (BGR), để phần thừa quanh ảnh liền với ảnh
+    if IsDarkInstallMode then begin Pic := 'bye-dark.bmp'; Img.BackColor := $0C0904; end
+    else begin Pic := 'bye.bmp'; Img.BackColor := $F6F4F0; end;
+    if FileExists(ExpandConstant('{app}\uninstall\') + Pic) then Img.Bitmap.LoadFromFile(ExpandConstant('{app}\uninstall\') + Pic);
+    Head := TNewStaticText.Create(F); Head.Parent := F; Head.Caption := CustomMessage('ByeTitle');
+    Head.Font.Size := 13; Head.Font.Style := [fsBold]; Head.SetBounds(Left, Pad, F.ClientWidth - Left - Pad, ScaleY(28));
+    Body := TNewStaticText.Create(F); Body.Parent := F; Body.AutoSize := False; Body.WordWrap := True;
+    Body.SetBounds(Left, Head.Top + ScaleY(40), F.ClientWidth - Left - Pad, ScaleY(170));
+    Body.Caption := FmtMessage(CustomMessage('ByeBody'), [ExpandConstant('{localappdata}\{#AppName}')]);
+    Stay := TNewButton.Create(F); Stay.Parent := F; Stay.Caption := CustomMessage('ByeStay');
+    Stay.ModalResult := mrCancel; Stay.Cancel := True; Stay.Default := True;
+    Stay.SetBounds(F.ClientWidth - Pad - ScaleX(120), F.ClientHeight - Pad - ScaleY(26), ScaleX(120), ScaleY(26));
+    Go := TNewButton.Create(F); Go.Parent := F; Go.Caption := CustomMessage('ByeGo'); Go.ModalResult := mrOk;
+    Go.SetBounds(Stay.Left - ScaleX(10) - ScaleX(120), Stay.Top, ScaleX(120), ScaleY(26));
+    Result := F.ShowModal = mrOk;
+  finally
+    F.Free;
+  end;
 end;

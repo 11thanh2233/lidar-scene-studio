@@ -14,7 +14,10 @@ function t(vi, vars) {
   const s = (LANG === "en" && en(vi)) || vi;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
 }
-function setLang(l) { try { localStorage.setItem("n3.lang", l); } catch { /* bỏ qua */ } location.reload(); }
+function setLang(l) {   // báo cả server: trang chờ lúc mở app (desktop.py) dùng ngôn ngữ này
+  try { localStorage.setItem("n3.lang", l); } catch { /* bỏ qua */ }
+  fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: l }) }).catch(() => {}).finally(() => location.reload());
+}
 
 function translateDom(root) {
   if (LANG !== "en") return;

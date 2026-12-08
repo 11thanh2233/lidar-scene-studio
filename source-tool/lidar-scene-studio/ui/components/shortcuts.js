@@ -1,6 +1,7 @@
 /* Bảng phím tắt: hộp thoại chia nhóm theo màn, có ô tìm (khớp lỏng, bỏ dấu tiếng Việt), mỗi phím là một <kbd>.
    Cấu trúc theo KeyboardShortcuts của 21st.dev (https://21st.dev/@aadixc0de/components/keyboard-shortcuts), viết lại bằng JS thuần và token Hallmark.
-   shortcuts(groups) với groups = [{ title, keys: [[mô tả, ["Ctrl", "1"]], …] }] → { open() }. Việc bắt phím nằm ở app.html. */
+   shortcuts(groups) với groups = [{ title, keys: [[mô tả, ["Ctrl", "1"]], …] }], hoặc một hàm trả bảng đó (đọc lại mỗi lần mở,
+   để hiện phím người dùng vừa đổi) → { open() }. Việc bắt phím nằm ở keymap.js. */
 window.shortcuts = (groups) => {
   const dlg = document.createElement("dialog");
   dlg.id = "keys"; dlg.setAttribute("aria-labelledby", "keys-title"); dlg.setAttribute("closedby", "any");
@@ -17,7 +18,7 @@ window.shortcuts = (groups) => {
   const kbds = (keys) => keys.map((k) => Object.assign(document.createElement("kbd"), { textContent: k }));
   function render() {
     const want = norm(q.value);
-    const parts = groups.map((g) => {
+    const parts = (typeof groups === "function" ? groups() : groups).map((g) => {
       const rows = g.keys.filter(([label, keys]) => fuzzy(want, norm(t(g.title) + t(label) + keys.join(""))));   // tìm theo chữ đang hiện
       if (!rows.length) return null;
       const sec = document.createElement("section"), ul = document.createElement("ul");

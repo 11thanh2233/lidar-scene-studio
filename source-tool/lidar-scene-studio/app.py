@@ -8,7 +8,7 @@ Mỗi lô lưu ở runs/<mã lô>/ (dataset, checks.csv, summary.json, reviews.c
 Thử nhanh xuất thẳng sang CVAT không qua lô; hai file zip của lần xuất gần nhất nằm ở runs/quick/.
 Chỉ dùng thư viện chuẩn cho phần web; server chỉ nghe trên 127.0.0.1.
 Dữ liệu người dùng (data/, runs/, meshes/, settings.json) nằm ở STUDIO_HOME nếu có, không thì cạnh file này;
-bản .exe (desktop.py) đặt STUDIO_HOME là thư mục "LiDAR Scene Studio" trong %LOCALAPPDATA%.
+bản đóng gói (desktop.py) đặt STUDIO_HOME là thư mục dữ liệu người dùng của hệ điều hành (desktop.user_data()).
 """
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ import maps
 import mesh
 import scenespec
 import assistant
+import prompter
 import support
 import tools
 import validate
@@ -315,24 +316,83 @@ def prompt_tool(dataset: str, name: str, inp: dict) -> dict:
     raise KeyError(f"không có công cụ {name}")
 
 
+def ai_cfg() -> dict:
+    """Cách đọc câu lệnh người dùng chọn ở Cài đặt > AI. Chưa chọn mà đã có khoá Claude thì dùng Claude như bản trước."""
+    saved = read_settings().get("ai")
+    if saved:
+        return {**prompter.DEFAULT, **saved}
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return {**prompter.DEFAULT, "provider": "anthropic", "model": os.environ.get("STUDIO_MODEL", "claude-opus-5-5"),
+                "effort": os.environ.get("STUDIO_EFFORT", "medium")}
+    return dict(prompter.DEFAULT)
+
+
+def ai_key(provider: str) -> str:
+    """Khoá của nhà cung cấp: khoá đã lưu, không có thì biến môi trường. Không bao giờ gửi về trang."""
+    info = prompter.PROVIDERS.get(provider, {})
+    if provider == "anthropic":
+        return os.environ.get("ANTHROPIC_API_KEY", "")
+    return read_settings().get(info.get("key", ""), "") or os.environ.get(info.get("env", ""), "") if info.get("key") else ""
+
+
+def ai_models(q: dict) -> dict:
+    """GET /api/ai/models?provider=&base=: danh sách model đọc từ API của nhà cung cấp (bằng khoá đã lưu)."""
+    c = {**ai_cfg(), "provider": q.get("provider", [""])[0], "base": q.get("base", [""])[0].strip()}
+    if c["provider"] not in prompter.PROVIDERS:
+        raise KeyError("provider")
+    check_base(c["base"])
+    try:
+        return {"models": prompter.models(c, ai_key(c["provider"]))}
+    except prompter.AIError as e:
+        raise Oops(str(e), e.en) from None
+
+
+def check_base(url: str):
+    if url and not re.fullmatch(r"https?://[\w.\-]+(:\d+)?(/[\w.\-~/]*)?", url):
+        raise Oops("Địa chỉ API phải có dạng http(s)://máy[:cổng]/đường-dẫn, ví dụ http://localhost:11434/v1.",
+                   "The API address must look like http(s)://host[:port]/path, e.g. http://localhost:11434/v1.")
+
+
 def run_prompt(body: dict) -> dict:
-    """POST /api/prompt: chạy vòng lặp Claude ở luồng nền; giao diện hỏi GET /api/prompt để lấy tiến độ và kết quả."""
+    """POST /api/prompt: đọc câu lệnh ở luồng nền theo cách đã chọn ở Cài đặt > AI; giao diện hỏi GET /api/prompt để lấy tiến độ."""
     dataset, prompt = str(body.get("dataset", "")), str(body.get("prompt", "")).strip()
-    if not assistant.available():
-        raise Oops("Chưa có khoá Claude API: dán khoá ở Cài đặt, hoặc đặt ANTHROPIC_API_KEY.", "No Claude API key: paste one in Settings or set ANTHROPIC_API_KEY.")
+    c = ai_cfg()
+    key = ai_key(c["provider"])
+    if prompter.PROVIDERS.get(c["provider"], {}).get("key") and not key:
+        raise Oops("Chưa có khoá API cho nhà cung cấp đã chọn: dán khoá ở Cài đặt > AI, hoặc chọn cách miễn phí.",
+                   "No API key for the selected provider: paste one in Settings > AI, or pick a free option.")
     get_ds(dataset)
     if not 3 <= len(prompt) <= 2000:
         raise Oops("Câu lệnh cần 3 đến 2000 ký tự.", "The prompt needs 3 to 2000 characters.")
     if PROMPT["busy"]:
         raise Oops("Đang xử lý một câu lệnh khác.", "Another prompt is still running.")
-    PROMPT.update(busy=True, log=[], result=None, error=None, prompt=prompt, dataset=dataset)
+    PROMPT.update(busy=True, log=[], result=None, error=None, error_en=None, prompt=prompt, dataset=dataset, started=time.time())
+    note = PROMPT["log"].append
+
+    def check(spec):   # cảnh nhiều frame thì thử 1 cảnh cho nhanh, cảnh tĩnh thử 3
+        n = 1 if int(num((spec.get("frames") or {}) if isinstance(spec, dict) else {}, "length", 1, 1, 40)) > 1 else 3
+        with COMPUTE:
+            return spec_preview({"dataset": dataset, "spec": spec, "scenes": n})
 
     def work():
         try:
-            res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=lambda t: PROMPT["log"].append(t))
-            if res.get("spec") is not None:
-                res["spec"].setdefault("prompt", prompt)
+            note("Đọc bộ dữ liệu")
+            brief = ds_brief(dataset)
+            if c["provider"] == "anthropic" and c.get("deep"):   # chế độ kỹ: Claude tự dùng công cụ nhiều lượt, chậm hơn
+                res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=note, cfg=c)
+                if res.get("spec") is not None:
+                    res["spec"].setdefault("prompt", prompt)
+                    note("Dựng cảnh thử")
+                    res["preview"] = check(res["spec"])
+                res.update(ok=res.get("spec") is not None, provider="anthropic")
+            else:
+                ref = spec_reference()
+                res = prompter.generate(prompt, brief, ref["reference"], ref["scenarios"][0]["spec"] if ref["scenarios"] else {},
+                                        check, c, key, ref["scenarios"], note)
+            res["seconds"] = round(time.time() - PROMPT["started"], 1)
             PROMPT["result"] = res
+        except prompter.AIError as e:
+            PROMPT["error"], PROMPT["error_en"] = str(e), e.en
         except Exception as e:   # lỗi mạng, khoá sai, lỗi lạ: báo nguyên văn cho người dùng
             PROMPT["error"] = str(e)
         finally:
@@ -342,7 +402,8 @@ def run_prompt(body: dict) -> dict:
 
 
 def prompt_state() -> dict:
-    return {**PROMPT, "available": assistant.available(), **assistant.settings()}
+    c = ai_cfg()
+    return {**PROMPT, "available": True, "provider": c["provider"], "model": c["model"], "effort": c["effort"]}
 
 
 def write_card(meta: dict, d: Path):
@@ -1146,7 +1207,10 @@ def settings_view() -> dict:
     return {"cvat": CVAT, "has_key": bool(os.environ.get("ANTHROPIC_API_KEY")), "key_saved": bool(s.get("anthropic_key")),
             "gh_token": bool(s.get("gh_token")), "update_check": s.get("update_check", True), "cvat_mode": cvat_mode(),
             "home": str(HOME), "data": str(DATA), "frozen": bool(getattr(sys, "frozen", False)), "version": support.VERSION,
-            "install_lang": install_lang(), "dev_email": support.DEV_EMAIL}
+            "install_lang": install_lang(), "dev_email": support.DEV_EMAIL, "ai": ai_cfg(),
+            "ai_keys": {p: bool(ai_key(p)) for p, v in prompter.PROVIDERS.items() if v.get("key")},
+            "ai_saved": {p: bool(s.get(v["key"])) for p, v in prompter.PROVIDERS.items() if v.get("key")},
+            "clis": {p: bool(prompter.cli_path(p)) for p in ("claude-cli", "codex-cli")}}
 
 
 def save_settings(body: dict) -> dict:
@@ -1166,6 +1230,25 @@ def save_settings(body: dict) -> dict:
         else:
             if s.pop("anthropic_key", None) == os.environ.get("ANTHROPIC_API_KEY"):
                 os.environ.pop("ANTHROPIC_API_KEY", None)
+    if isinstance(body.get("ai"), dict):
+        a, old = body["ai"], s.get("ai") or {}
+        if a.get("provider") not in prompter.PROVIDERS or a.get("effort", "") not in ("", *prompter.CLAUDE_EFFORTS):
+            raise KeyError("ai")
+        check_base(str(a.get("base", "")).strip())
+        s["ai"] = {"provider": a["provider"], "model": str(a.get("model", "")).strip()[:120], "effort": a.get("effort", ""),
+                   "base": str(a.get("base", "")).strip()[:200], "deep": bool(a.get("deep", old.get("deep", False)))}
+    for p, v in prompter.PROVIDERS.items():   # khoá của OpenAI, Gemini, nhà cung cấp tự điền; chuỗi rỗng = xoá
+        k = v.get("key")
+        if k and k != "anthropic_key" and k in body:
+            key = str(body[k]).strip()
+            if key and (len(key) > 400 or re.search(r"\s", key)):
+                raise Oops("Khoá API có khoảng trắng hoặc quá dài. Dán lại đúng khoá.", "The API key has spaces or is too long. Paste it again.")
+            if key:
+                s[k] = key
+            else:
+                s.pop(k, None)
+    if body.get("lang") in ("vi", "en"):   # desktop.py đọc để trang chờ lần sau đúng ngôn ngữ
+        s["lang"] = body["lang"]
     if "gh_token" in body:   # chuỗi rỗng = xoá
         tok = str(body["gh_token"]).strip()
         if tok and not re.fullmatch(r"(ghp_|github_pat_|gho_)[A-Za-z0-9_]{20,255}", tok):
@@ -1281,18 +1364,18 @@ class Handler(BaseHTTPRequestHandler):
                 JOB["cancel"] = bool(JOB["id"])
                 return self.send(200, JOB)
             if method == "POST" and a == ["errors", "mail"]:   # chỉ mở thư tới email dev ghi sẵn trong support.py, không tới địa chỉ do trang gửi lên
-                if not support.DEV_EMAIL or os.name != "nt":
+                if not support.DEV_EMAIL:
                     raise Oops("Chưa có email nhận báo lỗi trong bản này.", "No bug-report email is set in this build.")
-                os.startfile("mailto:" + support.DEV_EMAIL + "?" + urlencode({"subject": str(body.get("subject", ""))[:200],
+                support.open_path("mailto:" + support.DEV_EMAIL + "?" + urlencode({"subject": str(body.get("subject", ""))[:200],
                                                                                "body": str(body.get("body", ""))[:1500]}, quote_via=quote))
                 return self.send(200, {"ok": True})
             if a == ["settings"]:
                 return self.send(200, save_settings(body) if method == "POST" else settings_view())
             if a == ["datasets", "import"]:
                 return self.send(200, start_import(body) if method == "POST" else IMPORT)
-            if method == "POST" and a == ["open-folder"]:   # chỉ Windows: mở thư mục dữ liệu trong Explorer
+            if method == "POST" and a == ["open-folder"]:   # mở thư mục dữ liệu trong Explorer, Finder hoặc trình quản lý file
                 (DATA if body.get("what") == "data" else HOME).mkdir(parents=True, exist_ok=True)
-                os.startfile(DATA if body.get("what") == "data" else HOME)
+                support.open_path(DATA if body.get("what") == "data" else HOME)
                 return self.send(200, {"ok": True})
             if a == ["errors"]:   # nhật ký lỗi: GET đọc, POST ghi lỗi của giao diện (JS)
                 if method == "POST":
@@ -1305,8 +1388,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": True})
             if method == "POST" and a == ["errors", "export"]:   # gói zip ở <dữ liệu>/exports, rồi mở thư mục chứa nó
                 path = support.export_report({"ui": body.get("ui") or {}})
-                if body.get("reveal") and os.name == "nt":
-                    support.run(["explorer", "/select,", str(path)], 10)
+                if body.get("reveal"):
+                    support.reveal(path)
                 return self.send(200, {"path": str(path), "name": path.name})
             if method == "GET" and a[:2] == ["errors", "file"] and len(a) == 3 and re.fullmatch(r"studio-error-report-[0-9-]+\.zip", a[2]) \
                     and (HOME / "exports" / a[2]).is_file():
@@ -1363,6 +1446,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, bank_item(q.get("dataset", [""])[0], q.get("id", [""])[0]))
             if method == "POST" and a == ["bank", "exclude"]:
                 return self.send(200, bank_exclude(body))
+            if method == "GET" and a == ["ai", "models"]:
+                return self.send(200, ai_models(q))
             if a == ["prompt"]:
                 return self.send(200, run_prompt(body) if method == "POST" else prompt_state())
             if method == "POST" and a == ["meshes"]:

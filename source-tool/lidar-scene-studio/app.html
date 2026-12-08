@@ -15,18 +15,17 @@
 <aside class="side">
   <h1 class="brand"><img src="ui/brand/logo-small.svg" alt="" width="32" height="32"><span>LiDAR Scene Studio<small>Nhóm N3-08C</small></span></h1>
   <nav class="steps" aria-label="Các bước làm việc">
-    <a href="#du-lieu" aria-label="Dữ liệu" title="Dữ liệu (Ctrl+1)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-data"/></svg><span>Dữ liệu</span><span class="n">1</span></a>
-    <a href="#tao-lo" aria-label="Tạo lô" title="Tạo lô (Ctrl+2)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-batch"/></svg><span>Tạo lô</span><span class="n">2</span></a>
-    <a href="#ket-qua" aria-label="Kết quả" title="Kết quả (Ctrl+3)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-results"/></svg><span>Kết quả</span><span class="n">3</span></a>
-    <a href="#duyet" aria-label="Duyệt" title="Duyệt (Ctrl+4)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-review"/></svg><span>Duyệt</span><span class="n">4</span></a>
-    <a href="#thu-nhanh" aria-label="Thử nhanh" title="Thử nhanh (Ctrl+5)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-quick"/></svg><span>Thử nhanh</span><span class="n">5</span></a>
-    <a href="#mcp" aria-label="Nhật ký MCP" title="Nhật ký MCP (Ctrl+6)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-log"/></svg><span>Nhật ký MCP</span><span class="n">6</span></a>
+    <a href="#prompter" aria-label="AI Prompter"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-spark"/></svg><span>AI Prompter</span><span class="n" data-key="nav-prompter">1</span></a>
+    <a href="#ket-qua" aria-label="Kết quả"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-results"/></svg><span>Kết quả</span><span class="n" data-key="nav-ket-qua">2</span></a>
+    <a href="#duyet" aria-label="Duyệt"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-review"/></svg><span>Duyệt</span><span class="n" data-key="nav-duyet">3</span></a>
+    <a href="#thu-nhanh" aria-label="Thử nhanh"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-quick"/></svg><span>Thử nhanh</span><span class="n" data-key="nav-thu-nhanh">4</span></a>
+    <a href="#mcp" aria-label="Nhật ký MCP"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-log"/></svg><span>Nhật ký MCP</span><span class="n" data-key="nav-mcp">5</span></a>
   </nav>
   <div class="side-foot">
-    <button type="button" id="btn-tour" aria-label="Hướng dẫn nhanh" title="Hướng dẫn nhanh (F1)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-help"/></svg><span>Hướng dẫn nhanh</span><kbd>F1</kbd></button>
-    <button type="button" id="btn-keys" aria-label="Phím tắt" title="Phím tắt (?)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-keyboard"/></svg><span>Phím tắt</span><kbd>?</kbd></button>
+    <button type="button" id="btn-tour" aria-label="Hướng dẫn nhanh"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-help"/></svg><span>Hướng dẫn nhanh</span><kbd data-key="tour">F1</kbd></button>
+    <button type="button" id="btn-keys" aria-label="Phím tắt"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-keyboard"/></svg><span>Phím tắt</span><kbd data-key="help">?</kbd></button>
     <button type="button" id="btn-theme" aria-label="Đổi giao diện sáng, tối" title="Đổi giao diện sáng, tối"><svg class="i" aria-hidden="true"><use id="theme-ico" href="ui/brand/icons.svg#i-moon"/></svg><span id="theme-label">Giao diện</span></button>
-    <button type="button" id="btn-settings" aria-label="Cài đặt" title="Cài đặt (Ctrl+,)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-settings"/></svg><span>Cài đặt</span><kbd>Ctrl ,</kbd></button>
+    <button type="button" id="btn-settings" aria-label="Cài đặt"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-settings"/></svg><span>Cài đặt</span><kbd data-key="settings">Ctrl ,</kbd></button>
     <button type="button" id="btn-errors" aria-label="Nhật ký lỗi" title="Nhật ký lỗi"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-bug"/></svg><span>Nhật ký lỗi</span><b class="badge" id="err-badge" hidden></b></button>
     <button type="button" id="btn-about" aria-label="Thông tin ứng dụng" title="Thông tin ứng dụng"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-info"/></svg><span>Thông tin</span><b class="badge" id="upd-badge" hidden>1</b></button>
   </div>
@@ -35,70 +34,80 @@
 <header class="top">
   <div class="ds"><label for="dataset" class="muted">Bộ dữ liệu</label><select id="dataset"></select>
     <button type="button" class="ghost icon" id="btn-add-ds" aria-label="Thêm bộ dữ liệu" title="Thêm bộ dữ liệu"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-plus"/></svg></button></div>
-  <a class="job" id="job" role="status" href="#tao-lo" title="Xem tiến độ ở Tạo lô"></a>
+  <a class="job" id="job" role="status" href="#prompter" title="Xem tiến độ ở AI Prompter"></a>
   <span class="grow"></span>
   <button type="button" class="ghost" id="btn-cvat" title="Kiểm tra CVAT: Docker, cài đặt, đăng nhập"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-server"/></svg>CVAT<b class="dot" id="cvat-dot" hidden></b></button>
 </header>
 <p class="offline" id="offline" role="alert" hidden>Mất kết nối tới phần xử lý của Studio. <button type="button" id="offline-retry">Thử lại</button></p>
 <main>
 
-<section class="view" id="v-du-lieu" aria-labelledby="t-du-lieu">
-  <div class="row" style="justify-content: space-between; align-items: end;">
-    <div class="view-head"><h2 id="t-du-lieu">Dữ liệu</h2><p class="muted">Chọn bộ dữ liệu để làm việc. Mọi màn khác dùng bộ đang chọn ở thanh trên cùng.</p></div>
-    <button type="button" class="primary" id="ds-add"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-plus"/></svg>Thêm bộ dữ liệu</button></div>
+<section class="view" id="v-prompter" aria-labelledby="t-prompter">
+  <div class="view-head"><h2 id="t-prompter">AI Prompter</h2>
+    <p class="muted">Gõ cảnh bạn cần. Studio dựng thử vài cảnh để bạn xem 2D, 3D và kiểm tra từng vật; ưng thì tạo bộ dữ liệu.</p></div>
   <div class="card checklist" id="start"></div>
   <div class="empty" id="ds-empty" hidden><div class="art" data-illustration="scan"></div><strong>Chưa có bộ dữ liệu nào</strong>
     <p>Studio cần một bộ nuScenes (bản mini là đủ để thử). Bấm "Thêm bộ dữ liệu" rồi chọn thư mục nuScenes; máy tự đọc nhãn, bản đồ đường và nhãn từng điểm nếu có. Dữ liệu gốc không bị chép hay sửa.</p>
     <button type="button" class="primary" data-act="import"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-plus"/></svg>Thêm bộ dữ liệu</button></div>
-  <div class="card" id="ds-table"><div class="tablewrap"><table>
-    <thead><tr><th>Chọn</th><th>Tên</th><th class="n">Khung hình</th><th class="n">Scene</th><th class="n">Nhãn</th><th>Bản đồ đường</th><th>Nhãn từng điểm</th></tr></thead>
-    <tbody id="ds-rows"></tbody></table></div></div>
-  <div class="card" id="ds-classes-card"><h3>Số nhãn theo lớp trong bộ đang chọn</h3><div class="bars" id="ds-classes"></div>
-    <p class="muted" id="ds-note"></p></div>
-</section>
-
-<section class="view" id="v-tao-lo" aria-labelledby="t-tao-lo" hidden>
-  <div class="view-head"><h2 id="t-tao-lo">Tạo lô dữ liệu tổng hợp</h2>
-  <p class="muted">Một lô = chèn vật vào nhiều scene, tuỳ chọn thêm thời tiết, rồi máy tự chấm scene hợp lệ. Lô lưu trên máy để xem lại và duyệt.</p></div>
+  <form class="card" id="pr-form" aria-labelledby="t-pr-text">
+    <label class="top-l" id="t-pr-text" for="pr-text">Câu lệnh</label>
+    <textarea id="pr-text" rows="3" maxlength="2000" required placeholder="ví dụ: 20 cảnh trâu bò băng qua đường trong mưa to"></textarea>
+    <div class="chips" id="pr-chips" role="group" aria-label="Câu lệnh mẫu"></div>
+    <div class="row"><button type="submit" class="primary" id="pr-go"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-spark"/></svg>Dựng cảnh thử <kbd data-key="pr-run">Ctrl Enter</kbd></button>
+      <p class="muted" id="pr-engine"></p></div>
+  </form>
+  <div id="pr-steps" hidden></div>
+  <p class="muted" id="pr-msg" role="status"></p>
+  <section class="card" id="pr-result" aria-labelledby="t-pr-result" hidden>
+    <h3 id="t-pr-result">Cảnh thử</h3>
+    <p id="pr-about"></p>
+    <p class="muted" id="pr-proof"></p>
+    <div class="row"><label for="pr-scene">Xem cảnh</label><select id="pr-scene"></select></div>
+    <form id="pr-view" aria-label="Kiểu xem">
+      <div class="grid">
+        <fieldset><legend>Kiểu xem</legend><div class="opts">
+          <div class="opt"><input type="radio" name="view" id="pr-v2" value="2d" checked><label for="pr-v2">2D từ trên xuống</label></div>
+          <div class="opt"><input type="radio" name="view" id="pr-v3" value="3d"><label for="pr-v3">3D</label></div></div></fieldset>
+        <div class="cam3" hidden><label class="top-l" for="pr-az">Xoay góc nhìn: <output id="pr-o-az"></output></label><input type="range" id="pr-az" min="-180" max="180" step="1" value="0"></div>
+        <div class="cam3" hidden><label class="top-l" for="pr-pitch">Độ cao góc nhìn: <output id="pr-o-pitch"></output></label><input type="range" id="pr-pitch" min="10" max="89" step="1" value="40"></div>
+        <div class="cam3" hidden><label class="top-l" for="pr-dist">Khoảng cách camera: <output id="pr-o-dist"></output></label><input type="range" id="pr-dist" min="8" max="150" step="1" value="70"></div>
+        <div class="cam3 opt" hidden><input type="checkbox" id="pr-solid" checked><label for="pr-solid">Dựng khối low poly</label></div>
+        <div class="row"><button type="button" id="pr-zin">Phóng to</button><button type="button" id="pr-zout">Thu nhỏ</button><button type="button" id="pr-cam-reset">Về góc nhìn mặc định</button></div>
+      </div>
+    </form>
+    <div class="views" id="pr-views">
+      <figure><figcaption>Scene gốc</figcaption><canvas id="pr-c0" role="img" aria-label="Point cloud scene gốc"></canvas></figure>
+      <figure style="position: relative;"><figcaption>Sau khi chèn vật và áp thời tiết</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="pr-c1" role="img" aria-label="Point cloud sau khi chèn"></canvas></figure>
+    </div>
+    <h4>Kiểm tra từng vật chèn</h4>
+    <p class="muted" id="pr-check" role="status"></p>
+    <ol class="objs" id="pr-list"></ol>
+    <details id="pr-more"><summary>Sửa bản mô tả (JSON)</summary>
+      <label class="top-l" for="pr-json">Bản mô tả cảnh</label>
+      <textarea id="pr-json" class="code" rows="14" spellcheck="false" aria-describedby="pr-json-help"></textarea>
+      <p class="muted" id="pr-json-help">Từ vựng đầy đủ ở mục "Bản mô tả cảnh" trong README.md. Sửa xong bấm "Dựng lại".</p>
+      <div class="row"><button type="button" id="pr-retry"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Dựng lại</button></div>
+    </details>
+    <div class="grid">
+      <div><label class="top-l" for="pr-name">Tên bộ dữ liệu</label><input type="text" id="pr-name" maxlength="60" autocomplete="off"></div>
+      <div><label class="top-l" for="pr-n">Số cảnh</label><input type="number" id="pr-n" min="1" max="500" inputmode="numeric"></div>
+    </div>
+    <div class="row"><button type="button" class="primary" id="pr-make"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-batch"/></svg>Tạo bộ dữ liệu</button><p class="muted" id="pr-make-msg" role="status"></p></div>
+  </section>
   <div class="card" id="r-prog" hidden><h3>Lô đang chạy</h3><progress id="r-bar" aria-label="Tiến độ tạo lô"></progress>
     <div class="row" style="justify-content: space-between;"><p class="muted" id="r-stage" role="status"></p>
       <button type="button" class="danger" id="r-cancel"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-stop"/></svg>Huỷ lô</button></div></div>
-  <div class="seg" role="tablist" aria-label="Cách tạo lô" id="make-tabs">
-    <button type="button" role="tab" id="mk-spec" aria-controls="f-spec" aria-selected="true">Theo mẫu cảnh</button>
-    <button type="button" role="tab" id="mk-run" aria-controls="f-run" aria-selected="false">Tự chỉnh tham số</button>
-    <button type="button" role="tab" id="mk-ai" aria-controls="ai-card" aria-selected="false">Gõ câu lệnh (Claude)</button>
-  </div>
-  <p class="muted" id="mk-hint"></p>
-  <section class="card" id="ai-card" aria-labelledby="t-ai" hidden>
-    <h3 id="t-ai">Tạo từ câu lệnh</h3>
-    <form id="f-ai" style="display: grid; gap: .6rem;" hidden>
-      <p class="muted" style="margin: 0;" data-en="Describe what you want. Claude (&lt;span id=&quot;ai-model&quot;&gt;&lt;/span&gt;) reads the selected dataset, writes a scene spec, tries a few scenes and fixes it until objects can be placed. The spec appears in &quot;Make from a scene spec&quot; below so you can read, edit and try it before making a batch; nothing is created automatically.">Gõ yêu cầu bằng lời. Claude (<span id="ai-model"></span>) đọc bộ dữ liệu đang chọn, viết bản mô tả cảnh, thử vài cảnh rồi sửa tới khi đặt được. Bản mô tả hiện ở khung "Tạo từ bản mô tả cảnh" ngay dưới để bạn xem, sửa, thử rồi mới tạo lô; không lô nào được tạo tự động.</p>
-      <div><label class="top-l" for="ai-text">Câu lệnh</label><textarea id="ai-text" rows="3" maxlength="2000" required placeholder="ví dụ: Tạo 20 cảnh có trẻ em chạy ra từ sau xe đang đỗ"></textarea></div>
-      <div class="row"><button type="submit" class="primary" id="ai-go">Phân tích câu lệnh</button><p class="muted" id="ai-msg" role="status" style="margin: 0;"></p></div>
-      <blockquote class="prompt" id="ai-answer" hidden></blockquote>
-    </form>
-    <div id="ai-off" hidden>
-      <p class="muted" data-en="The prompt box needs a Claude API key: paste one in &lt;button type=&quot;button&quot; class=&quot;ghost&quot; data-act=&quot;settings&quot;&gt;Settings&lt;/button&gt; (stored in the data folder on this machine; the page cannot read it back), or run Studio with the &lt;code&gt;ANTHROPIC_API_KEY&lt;/code&gt; environment variable (optional &lt;code&gt;STUDIO_MODEL&lt;/code&gt;, &lt;code&gt;STUDIO_EFFORT&lt;/code&gt;).">Ô câu lệnh cần khoá Claude API: dán khoá ở <button type="button" class="ghost" data-act="settings">Cài đặt</button> (khoá lưu trong thư mục dữ liệu trên máy này, trang không đọc lại được), hoặc chạy Studio với biến môi trường <code>ANTHROPIC_API_KEY</code> (tuỳ chọn <code>STUDIO_MODEL</code>, <code>STUDIO_EFFORT</code>).</p>
-      <p class="muted" data-en="Or use Claude Code or Codex over MCP, no separate key needed: run &lt;code&gt;claude mcp add lidar-scene-studio -- uv run /path/to/n3-08c/mcp_server.py&lt;/code&gt; and type the prompt in Claude Code (full guide in README.md, MCP section).">Hoặc dùng Claude Code hay Codex qua MCP, không cần khoá riêng: chạy <code>claude mcp add lidar-scene-studio -- uv run /đường/dẫn/n3-08c/mcp_server.py</code> rồi gõ câu lệnh trong Claude Code (hướng dẫn đủ ở README.md, mục MCP).</p>
-    </div>
+  <section class="card" aria-labelledby="t-pr-gallery">
+    <h3 id="t-pr-gallery">Bộ dữ liệu đặc sắc</h3>
+    <p class="muted">Các cảnh hiếm làm sẵn, không cần AI. Bấm một bộ để dựng thử ngay trên bộ dữ liệu đang chọn.</p>
+    <ul class="gallery" id="pr-gallery"></ul>
   </section>
-  <form class="card" id="f-spec">
-    <h3>Tạo từ bản mô tả cảnh</h3>
-    <p class="muted">Bản mô tả cảnh nói cảnh cần gì (vật gì, bao nhiêu, ở vùng nào so với xe, đứng yên hay di chuyển, thời tiết gì); máy tự chọn frame và tìm chỗ đặt. Chọn một mẫu, sửa nếu cần, rồi tạo lô. Claude hoặc Codex nối qua MCP cũng viết đúng loại bản mô tả này.</p>
-    <div class="grid">
-      <div><label class="top-l" for="s-pick">Mẫu cảnh</label><select id="s-pick"></select></div>
-      <div><label class="top-l" for="s-name">Tên lô</label><input type="text" id="s-name" maxlength="60" autocomplete="off"></div>
-    </div>
-    <p class="muted" id="s-about"></p>
-    <details id="s-more"><summary>Sửa bản mô tả (JSON)</summary>
-      <label class="top-l" for="s-json">Bản mô tả cảnh</label>
-      <textarea id="s-json" class="code" rows="16" spellcheck="false" aria-describedby="s-help"></textarea>
-      <p class="muted" id="s-help">Từ vựng đầy đủ ở mục "Bản mô tả cảnh" trong README.md. Lỗi (lớp không có, vùng sai tên…) hiện ở dưới khi thử.</p>
-    </details>
-    <div class="row"><button type="button" id="s-try">Thử 2 cảnh</button><button type="submit" class="primary" id="s-go">Tạo lô từ bản mô tả</button>
-      <p class="muted" id="s-msg" role="status"></p></div>
-  </form>
-  <form class="card" id="f-run">
+  <div class="card"><h3>Các lô đã tạo</h3>
+    <div id="runs-empty" class="empty"><strong>Chưa có lô nào</strong><p>Gõ câu lệnh ở trên, dựng thử, rồi bấm "Tạo bộ dữ liệu"; hoặc chọn một bộ ở "Bộ dữ liệu đặc sắc". Lô 30 scene mất vài phút.</p></div>
+    <div class="tablewrap" id="runs-wrap" hidden><table>
+      <thead><tr><th>Tên lô</th><th>Dữ liệu</th><th>Cách chèn</th><th>Thời tiết</th><th class="n">Scene</th><th>Scene hợp lệ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody id="runs-rows"></tbody></table></div></div>
+  <details class="card" id="pr-adv"><summary>Nâng cao: tự chỉnh tham số (P1 hoặc B0, thời tiết, lớp vật)</summary>
+    <form id="f-run">
     <div class="grid">
       <div><label class="top-l" for="r-name">Tên lô</label><input type="text" id="r-name" name="name" maxlength="60" placeholder="ví dụ: P1 thử lần 1" autocomplete="off"></div>
       <fieldset><legend>Cách chèn vật</legend><div class="opts">
@@ -129,11 +138,16 @@
     </div>
     <div class="row"><button type="submit" class="primary" id="r-go"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-play"/></svg>Tạo lô</button><p class="muted" id="r-msg" role="status"></p></div>
   </form>
-  <div class="card"><h3>Các lô đã tạo</h3>
-    <div id="runs-empty" class="empty"><strong>Chưa có lô nào</strong><p>Điền biểu mẫu ở trên rồi bấm "Tạo lô", hoặc chọn một mẫu cảnh có sẵn ở khung "Tạo từ bản mô tả cảnh". Lô đầu tiên 30 scene mất vài phút.</p></div>
-    <div class="tablewrap" id="runs-wrap" hidden><table>
-      <thead><tr><th>Tên lô</th><th>Dữ liệu</th><th>Cách chèn</th><th>Thời tiết</th><th class="n">Scene</th><th>Scene hợp lệ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-      <tbody id="runs-rows"></tbody></table></div></div>
+  </details>
+  <section aria-labelledby="t-ds"><div class="row" style="justify-content: space-between; align-items: end;">
+    <h3 id="t-ds">Bộ dữ liệu trên máy</h3>
+    <button type="button" id="ds-add"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-plus"/></svg>Thêm bộ dữ liệu</button></div>
+  <div class="card" id="ds-table"><div class="tablewrap"><table>
+    <thead><tr><th>Chọn</th><th>Tên</th><th class="n">Khung hình</th><th class="n">Scene</th><th class="n">Nhãn</th><th>Bản đồ đường</th><th>Nhãn từng điểm</th></tr></thead>
+    <tbody id="ds-rows"></tbody></table></div></div>
+  <div class="card" id="ds-classes-card"><h3>Số nhãn theo lớp trong bộ đang chọn</h3><div class="bars" id="ds-classes"></div>
+    <p class="muted" id="ds-note"></p></div>
+  </section>
 </section>
 
 <section class="view" id="v-ket-qua" aria-labelledby="t-ket-qua" hidden>
@@ -141,7 +155,7 @@
   <div class="card"><div class="grid">
     <div><label class="top-l" for="res-a">Lô</label><select id="res-a"></select></div>
     <div><label class="top-l" for="res-b">So với lô (tuỳ chọn)</label><select id="res-b"></select></div></div></div>
-  <div id="res-empty" class="empty" hidden><div class="art" data-illustration="scan"></div><strong>Chưa có lô nào chạy xong</strong><p>Kết quả hiện khi một lô tạo xong: tỉ lệ scene hợp lệ, lỗi theo từng loại, số scene mỗi giờ, và so sánh hai lô. Sang bước 2 để tạo lô.</p><a class="btn primary" href="#tao-lo"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-batch"/></svg>Sang Tạo lô</a></div>
+  <div id="res-empty" class="empty" hidden><div class="art" data-illustration="scan"></div><strong>Chưa có lô nào chạy xong</strong><p>Kết quả hiện khi một lô tạo xong: tỉ lệ scene hợp lệ, lỗi theo từng loại, số scene mỗi giờ, và so sánh hai lô. Tạo một bộ ở AI Prompter.</p><a class="btn primary" href="#prompter"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-spark"/></svg>Sang AI Prompter</a></div>
   <div class="cols" id="res-cols"></div>
 </section>
 
@@ -154,7 +168,7 @@
     <div class="opt"><input type="checkbox" id="rv-blind" checked><label for="rv-blind">Ẩn kết quả của máy (duyệt mù)</label></div>
     <div><button type="button" class="primary" id="rv-start">Bắt đầu duyệt</button></div></div>
     <p class="muted" id="rv-msg" role="status"></p></div>
-  <div id="rv-empty" class="empty" hidden><strong>Chưa có lô nào để duyệt</strong><p>Duyệt là tự chấm từng scene của một lô đã tạo xong: hợp lệ, không hợp lệ, hay không chắc. Tạo một lô ở bước 2 trước.</p><a class="btn primary" href="#tao-lo"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-batch"/></svg>Sang Tạo lô</a></div>
+  <div id="rv-empty" class="empty" hidden><strong>Chưa có lô nào để duyệt</strong><p>Duyệt là tự chấm từng scene của một lô đã tạo xong: hợp lệ, không hợp lệ, hay không chắc. Tạo một bộ ở AI Prompter trước.</p><a class="btn primary" href="#prompter"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-spark"/></svg>Sang AI Prompter</a></div>
   <div id="rv-body" hidden style="display: grid; gap: 1rem;">
     <div><progress id="rv-bar" value="0" max="1" aria-label="Tiến độ duyệt"></progress><h3 id="rv-title" tabindex="-1"></h3></div>
     <form class="card" id="f-rview" aria-labelledby="t-rview">
@@ -179,12 +193,12 @@
       <div class="card"><h3>Vật cần xem</h3><p class="muted">Bấm vào một vật để phóng tới chỗ nó; bấm lần nữa để về toàn cảnh.</p><ol class="objs" id="rv-list"></ol></div>
       <form class="card" id="rv-form">
         <fieldset><legend>Kết luận (bắt buộc)</legend><div class="opts">
-          <div class="opt"><input type="radio" name="verdict" id="rv-vd1" value="hop_le" required><label for="rv-vd1">Hợp lệ <kbd>1</kbd></label></div>
-          <div class="opt"><input type="radio" name="verdict" id="rv-vd2" value="khong_hop_le"><label for="rv-vd2">Không hợp lệ <kbd>2</kbd></label></div>
-          <div class="opt"><input type="radio" name="verdict" id="rv-vd3" value="khong_chac"><label for="rv-vd3">Không chắc <kbd>3</kbd></label></div></div></fieldset>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd1" value="hop_le" required><label for="rv-vd1">Hợp lệ <kbd data-key="rv-1">1</kbd></label></div>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd2" value="khong_hop_le"><label for="rv-vd2">Không hợp lệ <kbd data-key="rv-2">2</kbd></label></div>
+          <div class="opt"><input type="radio" name="verdict" id="rv-vd3" value="khong_chac"><label for="rv-vd3">Không chắc <kbd data-key="rv-3">3</kbd></label></div></div></fieldset>
         <fieldset><legend>Nếu không hợp lệ: vì sao?</legend><div class="opts" id="rv-reasons"></div></fieldset>
         <div><label class="top-l" for="rv-note">Ghi chú (không bắt buộc)</label><textarea id="rv-note" name="note" rows="2" maxlength="300"></textarea></div>
-        <div class="row"><button type="submit" class="primary">Lưu và sang scene tiếp <kbd>Ctrl Enter</kbd></button><button type="button" id="rv-back">Scene trước</button></div>
+        <div class="row"><button type="submit" class="primary">Lưu và sang scene tiếp <kbd data-key="rv-save">Ctrl Enter</kbd></button><button type="button" id="rv-back">Scene trước</button></div>
       </form>
     </div>
   </div>
@@ -377,9 +391,10 @@
   <form id="f-settings" class="dlg-body">
     <div class="seg" role="tablist" aria-label="Nhóm cài đặt" id="set-tabs">
       <button type="button" role="tab" id="set-t-gen" aria-controls="set-p-gen" aria-selected="true">Chung</button>
-      <button type="button" role="tab" id="set-t-ai" aria-controls="set-p-ai" aria-selected="false">Claude</button>
+      <button type="button" role="tab" id="set-t-ai" aria-controls="set-p-ai" aria-selected="false">AI</button>
       <button type="button" role="tab" id="set-t-cvat" aria-controls="set-p-cvat" aria-selected="false">CVAT</button>
       <button type="button" role="tab" id="set-t-upd" aria-controls="set-p-upd" aria-selected="false">Cập nhật</button>
+      <button type="button" role="tab" id="set-t-keys" aria-controls="set-p-keys" aria-selected="false">Phím tắt</button>
     </div>
     <div class="panel" id="set-p-gen" role="tabpanel" aria-labelledby="set-t-gen">
       <fieldset><legend>Giao diện</legend><div class="opts">
@@ -395,10 +410,28 @@
       <div class="row"><button type="button" id="set-tour"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-help"/></svg>Xem lại hướng dẫn nhanh</button><button type="button" id="set-start"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-check"/></svg>Hiện lại danh sách bắt đầu</button></div>
     </div>
     <div class="panel" id="set-p-ai" role="tabpanel" aria-labelledby="set-t-ai" hidden>
-      <div class="field"><label class="top-l" for="set-key">Khoá Claude API, cho cách "Gõ câu lệnh" ở Tạo lô</label>
-        <input type="password" id="set-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="set-key-note">
+      <div class="field"><label class="top-l" for="set-ai-p">Cách đọc câu lệnh ở AI Prompter</label>
+        <select id="set-ai-p" aria-describedby="set-ai-note">
+          <optgroup label="Miễn phí"><option value="offline">Không dùng AI (khớp từ khoá, chạy offline)</option><option value="ollama">Ollama, model chạy trên máy này</option>
+            <option value="claude-cli">Claude Code đã đăng nhập trên máy</option><option value="codex-cli">Codex CLI đã đăng nhập trên máy</option></optgroup>
+          <optgroup label="Dùng khoá API của bạn"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option>
+            <option value="custom">Nhà cung cấp khác (API kiểu OpenAI)</option></optgroup>
+        </select>
+        <p class="muted" id="set-ai-note"></p></div>
+      <div class="field" id="set-ai-base-f" hidden><label class="top-l" for="set-ai-base">Địa chỉ API</label>
+        <input type="url" id="set-ai-base" spellcheck="false" autocomplete="off"></div>
+      <div class="field" id="set-ai-key-f" hidden><label class="top-l" for="set-key">Khoá API</label>
+        <input type="password" id="set-key" autocomplete="off" spellcheck="false" aria-describedby="set-key-note">
         <p class="muted" id="set-key-note"></p>
         <div class="row"><button type="button" class="danger" id="set-key-del" hidden><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-trash"/></svg>Xoá khoá đã lưu</button></div></div>
+      <div class="field" id="set-ai-model-f" hidden><label class="top-l" for="set-ai-model">Model</label>
+        <div class="row"><input type="text" id="set-ai-model" list="set-ai-models" autocomplete="off" spellcheck="false" placeholder="chọn trong danh sách hoặc gõ tên">
+          <datalist id="set-ai-models"></datalist><button type="button" id="set-ai-load"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Tải danh sách model</button></div>
+        <p class="muted" id="set-ai-mmsg" role="status"></p></div>
+      <div class="field" id="set-ai-eff-f" hidden><label class="top-l" for="set-ai-eff">Mức suy nghĩ</label>
+        <select id="set-ai-eff" aria-describedby="set-ai-eff-note"></select>
+        <p class="muted" id="set-ai-eff-note">Thấp thì nhanh và rẻ; cao thì kỹ hơn nhưng chậm hơn. Để dựng cảnh trong khoảng 15 giây, chọn Thấp.</p></div>
+      <div class="opt" id="set-ai-deep-f" hidden><input type="checkbox" id="set-ai-deep"><label for="set-ai-deep">Chế độ kỹ: Claude tự xem dữ liệu và thử nhiều lượt (chậm hơn, thường 1 tới 3 phút)</label></div>
     </div>
     <div class="panel" id="set-p-cvat" role="tabpanel" aria-labelledby="set-t-cvat" hidden>
       <div class="field"><label class="top-l" for="set-cvat">Địa chỉ CVAT trên máy này</label>
@@ -418,6 +451,12 @@
         <li>Permissions: Contents = Read-only. Tạo token rồi dán vào ô trên. Token kiểu cũ (classic) cần quyền repo.</li></ol></details>
       <div class="opt"><input type="checkbox" id="set-upd-auto"><label for="set-upd-auto">Tự kiểm tra bản mới mỗi khi mở Studio (chỉ báo khi có bản mới)</label></div>
       <div class="row"><button type="button" id="set-upd-now"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Kiểm tra ngay</button><p class="muted" id="set-upd-msg" role="status"></p></div>
+    </div>
+    <div class="panel" id="set-p-keys" role="tabpanel" aria-labelledby="set-t-keys" hidden>
+      <p class="muted">Bấm "Đổi" ở một việc rồi bấm tổ hợp phím mới. Trùng với việc khác thì hai việc đổi phím cho nhau. Đổi xong dùng được ngay, không cần Lưu.</p>
+      <div class="keys-list" id="set-keys"></div>
+      <p class="muted" id="set-keys-msg" role="status"></p>
+      <div class="row"><button type="button" id="set-keys-reset"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Đặt lại phím mặc định</button></div>
     </div>
     <p class="muted" id="set-msg" role="status"></p>
     <div class="dlg-foot"><button type="button" id="set-cancel">Đóng</button><button type="submit" class="primary">Lưu</button></div>
@@ -452,6 +491,7 @@
     <h2>Cần cài thêm gì?</h2>
     <ul class="needs" id="ab-needs"></ul>
     <details><summary>Thông tin chi tiết (gửi kèm khi báo lỗi)</summary><dl class="stats" id="ab-info" data-raw></dl></details>
+    <p class="thanks"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-mark"/></svg>Cảm ơn bạn đã chọn sử dụng LiDAR Scene Studio. Có góp ý hay gặp lỗi, mở Nhật ký lỗi để gửi cho nhóm.</p>
     <p class="muted">Dữ liệu nuScenes theo giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại. Nhóm N3-08C, chương trình AI20K.</p>
   </div>
 </dialog>
@@ -508,6 +548,7 @@ docker exec -it cvat_server bash -ic "python3 ~/manage.py createsuperuser"</pre>
     <div class="art" data-illustration="scan"></div>
     <div class="dlg-body">
       <h1 id="wl-title">Chào mừng tới LiDAR Scene Studio</h1>
+      <p class="thanks"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-mark"/></svg>Cảm ơn bạn đã chọn sử dụng app!</p>
       <p class="muted">Chèn vật LiDAR có nhãn sang scene khác, thêm mưa hoặc sương, rồi chấm scene nào hợp lệ. Chọn ngôn ngữ và giao diện; đổi lại được trong Cài đặt.</p>
       <fieldset><legend>Ngôn ngữ</legend><div class="opts">
         <div class="opt"><input type="radio" name="wl-lang" id="wl-vi" value="vi"><label for="wl-vi" data-raw>Tiếng Việt</label></div>
@@ -552,6 +593,7 @@ docker exec -it cvat_server bash -ic "python3 ~/manage.py createsuperuser"</pre>
 <script src="ui/i18n.js"></script>
 <script src="ui/components/toast.js"></script>
 <script src="ui/components/shortcuts.js"></script>
+<script src="ui/keymap.js"></script>
 <script src="ui/components/tour.js"></script>
 <script src="ui/components/checklist.js"></script>
 <script src="ui/components/steps.js"></script>
@@ -900,7 +942,8 @@ function renderDatasets() {
   const [top, low] = [d.classes[0], d.classes[d.classes.length - 1]];
   $("ds-note").textContent = `Lớp nhiều nhất (${top[0]}) gấp ${Math.round(top[1] / low[1])} lần lớp ít nhất (${low[0]}). Bật "Ưu tiên lớp hiếm" khi tạo lô để giảm chênh lệch này.`;
 }
-function pickDataset(name) { current = name; store.set("n3.dataset", name); renderDatasets(); playLoaded = ""; if (location.hash === "#thu-nhanh") initPlay(); }
+function pickDataset(name) { current = name; store.set("n3.dataset", name); renderDatasets(); playLoaded = ""; if (location.hash === "#thu-nhanh") initPlay(); warmBank(); }
+const warmBank = () => { if (current) api("datasets/brief?dataset=" + encodeURIComponent(current)).catch(() => {}); };   // dựng sẵn kho vật lúc rảnh: câu lệnh đầu tiên khỏi chờ
 $("dataset").addEventListener("change", (e) => pickDataset(e.target.value));
 
 /* ---------- 2. Tạo lô ---------- */
@@ -939,7 +982,6 @@ $("f-run").addEventListener("submit", async (e) => {
 });
 /* bản mô tả cảnh: chọn mẫu, sửa, thử, tạo lô */
 let scenarios = [], meshes = [];
-const specOf = () => { try { return JSON.parse($("s-json").value); } catch (e) { throw new Error("JSON không đọc được: " + e.message); } };
 const ZONE = { ego_lane: t("trên làn xe mình"), oncoming_lane: t("trên làn ngược chiều"), road: t("trên mặt đường"), roadside: t("ở lề đường"), crossing: t("trên đường ngay phía trước"), anywhere: t("bất kỳ đâu (cảnh tai nạn)") };
 const MOVE = { cross: t("băng qua đường"), along: t("chạy dọc làn"), turn: t("rẽ hoặc quay đầu") };
 const span = (v, u = "") => Array.isArray(v) ? `${v[0]}–${v[1]}${u}` : `${v ?? 1}${u}`;
@@ -953,44 +995,6 @@ function aboutSpec(s) {
   return [objs.length ? t("Vật chèn: {o}.", { o: objs.join("; ") }) : t("Không chèn vật."), t("Thời tiết: {w}.", { w: WX[(s.weather || {}).model || "none"] }),
     t("{s} cảnh × {f} frame.", { s: f.scenes ?? "?", f: f.length || 1 }), s.prompt ? t("Yêu cầu gốc: \"{p}\"", { p: s.prompt }) : ""].join(" ");
 }
-function pickScenario(e) {
-  const sc = scenarios[$("s-pick").selectedIndex];
-  if (!sc) return;
-  $("s-json").value = JSON.stringify(sc.spec, null, 1); $("s-name").value = sc.spec.name || ""; $("s-about").textContent = aboutSpec(sc.spec); $("s-msg").textContent = "";
-  // lớp vật thật (không phải mô hình 3D) mà bộ đang chọn không có: đổi sang bộ có đủ, chỉ khi người dùng tự đổi mẫu
-  const need = [...new Set((sc.spec.objects || []).map((o) => String(o.label)).filter((l) => !meshes.includes(l)))];
-  const inDs = (d, l) => d.classes.some(([c]) => c.toLowerCase() === l.toLowerCase()), has = (d) => need.every((l) => inDs(d, l));
-  const cur = datasets.find((d) => d.name === current);
-  if (!e || !cur || has(cur)) return;
-  const miss = need.filter((l) => !inDs(cur, l)).join(", ");
-  const alt = datasets.find(has);
-  if (alt) pickDataset(alt.name);
-  $("s-msg").textContent = alt ? `Đã chuyển sang bộ ${alt.name}: bộ ${cur.name} không có lớp ${miss}.` : `Không bộ dữ liệu nào có lớp ${miss}; mẫu này sẽ không đặt được.`;
-}
-async function loadScenarios() {
-  try { ({ scenarios, meshes } = await api("spec/reference")); } catch { scenarios = []; }
-  $("s-pick").replaceChildren(...scenarios.map((x) => new Option(x.spec.name || x.file, x.file)));
-  $("mk-spec").hidden = !scenarios.length; pickScenario();
-}
-$("s-pick").addEventListener("change", pickScenario);
-const lines = (r) => [`Được ${r.scenes}/${r.scenes_requested} cảnh, ${r.frames} frame.`,
-  Object.keys(r.per_scene).length ? "Mỗi cảnh: " + Object.entries(r.per_scene).map(([k, v]) => `${k} ${v}`).join(", ") + "." : "Không chèn vật (chỉ thời tiết).",
-  ...r.notes].join(" ");
-$("s-try").addEventListener("click", async () => {
-  $("s-try").disabled = true; $("s-msg").textContent = "Đang thử trên 2 cảnh đầu…";
-  try {
-    const out = await api("spec/preview", { dataset: current, spec: specOf(), scenes: 2 });
-    $("s-msg").textContent = out.errors.length ? "Bản mô tả có lỗi: " + out.errors.join(" ") : lines(out.report)
-      + (Object.keys(out.report.rejects).length ? " Lý do loại khi tìm chỗ: " + Object.entries(out.report.rejects).map(([k, v]) => `${WHY[k] || k} (${v})`).join(", ") + "." : "");
-    if (out.errors.length) $("s-more").open = true;
-  } catch (err) { $("s-msg").textContent = err.message; }
-  $("s-try").disabled = false;
-});
-$("f-spec").addEventListener("submit", async (e) => {
-  e.preventDefault(); $("s-msg").textContent = "";
-  try { await api("runs", { dataset: current, spec: specOf(), name: $("s-name").value.trim() || undefined }); await loadRuns(); pollJob(); $("s-msg").textContent = "Đã bắt đầu lô. Tiến độ hiện ở thẻ bên dưới."; }
-  catch (err) { $("s-msg").textContent = "Không tạo được lô: " + err.message; $("s-more").open = /lỗi|error|JSON/i.test(err.message); }
-});
 
 let polling = false, jobT = null;
 function eta(j) {   // ước lượng từ tốc độ từ lúc thấy lô này
@@ -1009,7 +1013,7 @@ async function pollJob() {
   for (;;) {
     let j; try { j = await api("job"); } catch { break; }
     const on = !!j.id;
-    $("r-prog").hidden = !on; $("r-go").disabled = on; $("s-go").disabled = on;
+    $("r-prog").hidden = !on; $("r-go").disabled = on; $("pr-make").disabled = on;
     $("job").textContent = on ? t("Đang tạo lô: {s}", { s: t(j.stage) }) + (j.done && j.total ? ` (${Math.round(100 * j.done / j.total)}%)` : "") : "";
     if (!on) break;
     sawJob = true;
@@ -1140,11 +1144,6 @@ $("rv-form").addEventListener("submit", async (e) => {
   catch (err) { $("rv-msg").textContent = "Chưa lưu được: " + err.message; }
 });
 $("rv-back").addEventListener("click", () => { if (rvI > 0) { rvI -= 1; showReview(); } });
-document.addEventListener("keydown", (e) => {
-  if (location.hash !== "#duyet" || $("rv-body").hidden || (e.target instanceof Element && e.target.matches("textarea, input[type=text], select")) || e.metaKey || e.ctrlKey || e.altKey) return;
-  const id = { 1: "rv-vd1", 2: "rv-vd2", 3: "rv-vd3" }[e.key];   // không dùng rv-v2/rv-v3: đó là nút xem 2D/3D
-  if (id) { $(id).checked = true; $(id).focus(); }
-});
 
 /* ---------- Thử nhanh ---------- */
 const pv = viewer($("p-c0"), $("p-c1"), $("p-list"));
@@ -1319,7 +1318,7 @@ $("p-save").addEventListener("click", async () => {
   if (!n) { $("p-save-msg").textContent = "Chưa có scene nào có vị trí đặt tay."; return; }
   delete body.labels;
   Object.assign(body, { dataset: current, mode: "p1", manual: picks, name: `Đặt tay ${n} scene` });
-  try { await api("runs", body); await loadRuns(); pollJob(); $("p-save-msg").replaceChildren(`Đang tạo lô từ ${n} scene đặt tay. `, el("a", { href: "#tao-lo", textContent: "Xem ở bước 2." })); }
+  try { await api("runs", body); await loadRuns(); pollJob(); $("p-save-msg").replaceChildren(`Đang tạo lô từ ${n} scene đặt tay. `, el("a", { href: "#prompter", textContent: "Xem ở AI Prompter." })); }
   catch (err) { $("p-save-msg").textContent = "Không tạo được lô: " + err.message; }
 });
 $("f-zone").addEventListener("submit", async (e) => {
@@ -1490,44 +1489,131 @@ $("bk-use").addEventListener("click", () => {
   $("p-picks-card").scrollIntoView({ block: "nearest" });
 });
 
-/* ---------- ô câu lệnh (Claude API, chạy trên server Studio) ---------- */
-async function aiShow(st) {
-  if (st.error) { $("ai-msg").textContent = "Lỗi: " + st.error; return; }
-  const r = st.result; if (!r) return;
-  $("ai-answer").hidden = false; $("ai-answer").textContent = r.message;
-  if (!r.spec) { $("ai-msg").textContent = `Claude không nộp bản mô tả (${r.turns} lượt).`; return; }
-  ($("s-pick").querySelector('option[value="__ai"]') || $("s-pick").appendChild(new Option("Từ câu lệnh (Claude)", "__ai"))).selected = true;
-  $("s-json").value = JSON.stringify(r.spec, null, 1); $("s-name").value = (r.spec.name || st.prompt || "").slice(0, 60); $("s-more").open = true;
-  $("s-msg").textContent = (st.dataset !== current ? `Bản mô tả viết cho ${st.dataset}, không phải bộ đang chọn. ` : "") + "Từ câu lệnh: " + lines(r.preview.report);
-  $("ai-msg").textContent = `Xong sau ${r.turns} lượt. Bản mô tả đã nạp vào khung bên dưới.`;
-  $("f-spec").scrollIntoView({ block: "nearest" });
+/* ---------- AI Prompter: câu lệnh → bản mô tả → dựng thử → kiểm tra → tạo bộ dữ liệu ---------- */
+const lines = (r) => [t("Được {s}/{n} cảnh, {f} frame.", { s: r.scenes, n: r.scenes_requested, f: r.frames }),
+  Object.keys(r.per_scene).length ? t("Mỗi cảnh: {o}.", { o: Object.entries(r.per_scene).map(([k, v]) => `${k} ${v}`).join(", ") }) : t("Không chèn vật (chỉ thời tiết)."),
+  ...r.notes, Object.keys(r.rejects || {}).length ? t("Lý do loại khi tìm chỗ: {w}.", { w: Object.entries(r.rejects).map(([k, v]) => `${WHY[k] || k} (${v})`).join(", ") }) : ""].filter(Boolean).join(" ");
+const PR_EX = ["20 cảnh trâu bò băng qua đường trong mưa to", "Trẻ em chạy ra từ sau xe đang đỗ", "3 xe máy đi ngược chiều trong sương dày", "Cành cây gãy chắn trên làn xe mình"];
+const ENGINE = { offline: "Không dùng AI (miễn phí, chạy offline)", ollama: "Ollama trên máy (miễn phí)", "claude-cli": "Claude Code trên máy", "codex-cli": "Codex CLI trên máy",
+  anthropic: "Claude API", openai: "OpenAI API", gemini: "Google Gemini API", custom: "Nhà cung cấp tự điền" };
+const PR_STEPS = ["Hiểu câu lệnh", "Dựng cảnh thử", "Kiểm tra", "Tạo bộ dữ liệu"];
+const prv = viewer($("pr-c0"), $("pr-c1"), $("pr-list"));
+const pr = { spec: null, preview: null, ticket: 0 };
+const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function prSteps(at, err, text) {
+  $("pr-steps").hidden = false;
+  steps($("pr-steps"), PR_STEPS.map((title, i) => ({ title, text: i === at ? text : "", state: i < at ? "done" : i === at ? (err ? "error" : "now") : "todo" })));
 }
-async function aiPoll() {
-  $("ai-go").disabled = true;
+function prEngine() {
+  const a = settings.ai || { provider: "offline" };
+  $("pr-engine").replaceChildren(t("Cách đọc câu lệnh: {e}", { e: t(ENGINE[a.provider] || a.provider) }) + (a.model && !a.provider.endsWith("offline") ? ` (${a.model}${a.effort ? ", " + a.effort : ""})` : "") + ". ",
+    el("button", { type: "button", className: "ghost", textContent: t("Đổi"), onclick: () => openSettings("set-t-ai") }));
+}
+function needDataset(spec) {   // lớp vật thật (không phải mô hình 3D) mà bộ đang chọn không có: đổi sang bộ có đủ
+  const need = [...new Set((spec.objects || []).map((o) => String(o.label)).filter((l) => !meshes.includes(l)))];
+  const inDs = (d, l) => d.classes.some(([c]) => c.toLowerCase() === l.toLowerCase()), has = (d) => need.every((l) => inDs(d, l));
+  const cur = datasets.find((d) => d.name === current);
+  if (!cur || has(cur)) return "";
+  const miss = need.filter((l) => !inDs(cur, l)).join(", "), alt = datasets.find(has);
+  if (alt) pickDataset(alt.name);
+  return alt ? t("Đã chuyển sang bộ {a}: bộ {c} không có lớp {m}.", { a: alt.name, c: cur.name, m: miss }) : t("Không bộ dữ liệu nào có lớp {m}; bộ này sẽ không đặt được.", { m: miss });
+}
+async function loadScenarios() {
+  try { ({ scenarios, meshes } = await api("spec/reference")); } catch { scenarios = []; }
+  const wxIcon = (sp) => ({ rain: "rain", fog: "fog", sensor: "alert" }[(sp.weather || {}).model] || "cube");
+  $("pr-gallery").replaceChildren(...scenarios.map((sc) => el("li", {}, el("button", { type: "button", className: "tile", onclick: () => prFromSpec(sc.spec) },
+    icon(wxIcon(sc.spec)), el("strong", { textContent: sc.spec.name || sc.file }), el("span", { className: "muted", textContent: aboutSpec({ ...sc.spec, prompt: "" }) })))));
+  $("pr-chips").replaceChildren(...PR_EX.map((x) => el("button", { type: "button", className: "chip", textContent: x, onclick: () => { $("pr-text").value = t(x); $("pr-form").requestSubmit(); } })));
+}
+function prLoad(spec, preview, notes = []) {
+  pr.spec = spec; pr.preview = preview;
+  $("pr-result").hidden = false; $("pr-json").value = JSON.stringify(spec, null, 1); $("pr-make-msg").textContent = ""; $("pr-check").textContent = "";
+  $("pr-name").value = (spec.name || spec.prompt || "").slice(0, 60); $("pr-n").value = (spec.frames || {}).scenes ?? 20;
+  $("pr-about").textContent = aboutSpec(spec);
+  const errs = (preview && preview.errors) || [], frames = errs.length ? [] : Object.keys(preview.manual || {});
+  $("pr-scene").replaceChildren(...frames.map((f, i) => new Option(t("Frame {i}/{n}", { i: i + 1, n: frames.length }), f)));
+  $("pr-scene").disabled = !frames.length;
+  $("pr-proof").textContent = [...notes, errs.length ? t("Bản mô tả có lỗi: {e}", { e: errs.join(" ") }) : lines(preview.report)].join(" ");
+  $("pr-views").hidden = !frames.length; $("pr-list").replaceChildren();
+  $("pr-result").scrollIntoView({ block: "nearest" });
+  if (!frames.length && (errs.length || (spec.objects || []).length)) {
+    $("pr-more").open = errs.length > 0;
+    return prSteps(2, true, errs.length ? t("Bản mô tả có lỗi: sửa JSON rồi bấm Dựng lại.") : t("Chưa đặt được vật nào: nới vùng, khoảng cách hoặc số lượng, hoặc chọn bộ dữ liệu khác."));
+  }
+  prSteps(2, false, t("Xem 2D, 3D và mã kiểm tra của từng vật; ưng thì bấm Tạo bộ dữ liệu."));
+  if (frames.length) prPlay();
+}
+async function prPlay() {
+  const my = ++pr.ticket, fid = $("pr-scene").value, w = pr.preview.weather || { model: "none" };
+  const q = new URLSearchParams({ dataset: current, scene: fid, mode: "manual", seed: pr.spec.seed ?? 42, picks: JSON.stringify(pr.preview.manual[fid] || []) });
+  for (const [k, v] of Object.entries(w)) q.set(k === "model" ? "weather" : k, v);
+  busy("pr-views", true);
+  try {
+    const res = await api("play?" + q); if (my !== pr.ticket) return;
+    Object.assign(prv, { pins: [], focus: -1, blocks: res.blocks ? atob(res.blocks) : "", marks: res.marks, zones: res.zones ? atob(res.zones) : null });
+    prv.show(res);
+    const syn = res.boxes.filter((b) => b.syn), ok = syn.filter((b) => !(b.codes || []).some((c) => c.startsWith("E"))).length;
+    $("pr-check").textContent = t("Frame này: {n} vật chèn, {ok} vật qua đủ năm phép kiểm E1–E5 (chồng vật, ngoài đường, lơ lửng hoặc chìm, chỗ đã có vật, hết điểm). Bấm một vật để phóng tới nó.", { n: syn.length, ok });
+  } catch (err) { if (my === pr.ticket) $("pr-check").textContent = t("Lỗi: ") + err.message; }
+  finally { if (my === pr.ticket) busy("pr-views", false); }
+}
+async function prFromSpec(spec, notes = []) {
+  const moved = needDataset(spec);
+  prSteps(1, false, t("Dựng cảnh thử"));
+  const n = ((spec.frames || {}).length || 1) > 1 ? 1 : 3;   // cảnh nhiều frame: thử 1 cảnh cho nhanh
+  try { prLoad(spec, await api("spec/preview", { dataset: current, spec, scenes: n }), moved ? [moved, ...notes] : notes); }
+  catch (err) { prSteps(1, true, err.message); }
+}
+function prShow(r) {
+  if (!r.spec) {
+    return prSteps(0, true, r.provider === "offline"
+      ? t("Chưa hiểu câu lệnh khi không dùng AI. Nêu rõ vật (xe tải, người đi bộ, trâu bò…), số cảnh, thời tiết; hoặc chọn một bộ đặc sắc bên dưới; hoặc bật một model AI ở Cài đặt.")
+      : r.message || t("Model không trả về bản mô tả nào."));
+  }
+  const notes = [];
+  if (r.seconds) notes.push(t("Xong sau {s} giây.", { s: r.seconds.toLocaleString(LOCALE) }));
+  if (r.template) notes.push(t("Dựa trên bộ đặc sắc \"{n}\".", { n: r.template }));
+  if (r.missing && r.missing.length) notes.push(t("Bộ dữ liệu không có lớp {m}, đã bỏ phần đó.", { m: r.missing.join(", ") }));
+  if (!r.ok && r.provider !== "offline") notes.push(t("Model chưa sửa xong sau {n} lần; bạn có thể sửa JSON rồi bấm Dựng lại.", { n: r.turns }));
+  prLoad(r.spec, r.preview, notes);
+}
+async function prPoll() {
+  $("pr-go").disabled = true;
   try {
     for (;;) {
-      const st = await api("prompt");
-      $("ai-msg").textContent = st.log.at(-1) || "Đang bắt đầu…";
-      if (!st.busy) { await aiShow(st); break; }
-      await new Promise((ok) => setTimeout(ok, 1500));
+      const st = await api("prompt"), last = st.log.at(-1) || "Đang bắt đầu…";
+      if (st.busy) { prSteps(last === "Dựng cảnh thử" ? 1 : 0, false, t(last)); await nap(500); continue; }
+      if (st.error) prSteps(0, true, say(st.error, st.error_en));
+      else if (st.result) prShow(st.result);
+      break;
     }
-  } catch (e) { $("ai-msg").textContent = "Lỗi: " + e.message; }
-  $("ai-go").disabled = false;
+  } catch (err) { prSteps(0, true, err.message); }
+  $("pr-go").disabled = false;
 }
-async function aiInit() {
-  try {
-    const st = await api("prompt");
-    $("f-ai").hidden = !st.available; $("ai-off").hidden = st.available;
-    $("ai-model").textContent = `${st.model}, mức suy nghĩ ${st.effort}`;
-    if (st.busy) aiPoll();
-  } catch { $("f-ai").hidden = true; $("ai-off").hidden = false; }
-}
-$("f-ai").addEventListener("submit", async (e) => {
+$("pr-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("ai-answer").hidden = true;
-  try { await api("prompt", { dataset: current, prompt: $("ai-text").value }); aiPoll(); }
-  catch (err) { $("ai-msg").textContent = "Lỗi: " + err.message; }
+  if (!current) { $("pr-msg").textContent = t("Thêm một bộ dữ liệu trước (nút Thêm bộ dữ liệu ở trên)."); return; }
+  $("pr-msg").textContent = ""; prSteps(0, false, t("Đang bắt đầu…"));
+  try { await api("prompt", { dataset: current, prompt: $("pr-text").value }); prPoll(); }
+  catch (err) { prSteps(0, true, err.message); }
 });
+$("pr-scene").addEventListener("change", prPlay);
+$("pr-retry").addEventListener("click", () => {
+  try { prFromSpec(JSON.parse($("pr-json").value)); } catch (e) { prSteps(2, true, t("JSON không đọc được: ") + e.message); }
+});
+$("pr-make").addEventListener("click", async () => {
+  let spec;
+  try { spec = JSON.parse($("pr-json").value); } catch (e) { $("pr-make-msg").textContent = t("JSON không đọc được: ") + e.message; $("pr-more").open = true; return; }
+  const n = Number($("pr-n").value);
+  if (n > 0) spec.frames = { ...(spec.frames || {}), scenes: n };
+  try {
+    await api("runs", { dataset: current, spec, name: $("pr-name").value.trim() || undefined });
+    prSteps(3, false, t("Đang tạo bộ dữ liệu. Xong sẽ có thông báo kèm nút Xem kết quả."));
+    await loadRuns(); pollJob(); $("r-prog").scrollIntoView({ block: "nearest" });
+  } catch (err) { $("pr-make-msg").textContent = t("Không tạo được bộ dữ liệu: ") + err.message; }
+});
+camSetup("pr-", prv, $("pr-view"), ["Point cloud scene gốc, {}", "Point cloud sau khi chèn vật và áp thời tiết, {}; chi tiết từng vật nằm trong danh sách bên dưới"]);
+api("prompt").then((st) => { if (st.busy) prPoll(); }).catch(() => {});
 
 /* ---------- Nhật ký MCP ---------- */
 const mcp = { data: null, sig: "", timer: 0 };
@@ -1640,12 +1726,12 @@ $("btn-theme").addEventListener("click", () => { const order = ["system", "dark"
 async function loadSettings() {
   try { settings = await api("settings"); } catch { return; }
   $("set-cvat").value = settings.cvat; $("set-home").textContent = settings.home;
-  $("set-key").value = ""; $("set-key-del").hidden = !settings.key_saved;
+  $("set-key").value = "";
   $("set-gh").value = ""; $("set-gh-del").hidden = !settings.gh_token; $("set-upd-auto").checked = settings.update_check;
   $("set-gh-note").textContent = settings.gh_token ? t("Đã lưu một token. Dán token mới để thay, hoặc xoá token đã lưu.") : t("Chưa có token: Studio không kiểm tra được bản mới.");
-  $("set-key-note").textContent = settings.key_saved ? "Đã lưu một khoá. Dán khoá mới để thay, hoặc xoá khoá đã lưu."
-    : settings.has_key ? "Đang dùng khoá từ biến môi trường ANTHROPIC_API_KEY. Dán khoá ở đây để lưu cho các lần mở sau."
-    : "Chưa có khoá. Không có khoá vẫn dùng đủ mọi chức năng khác; lấy khoá ở console.anthropic.com.";
+  const a = settings.ai || {};
+  $("set-ai-p").value = a.provider || "offline"; $("set-ai-model").value = a.model || ""; $("set-ai-base").value = a.base || ""; $("set-ai-deep").checked = !!a.deep;
+  aiFields(); $("set-ai-eff").value = a.effort || ""; $("set-ai-mmsg").textContent = ""; prEngine();
 }
 let setTabs = null;
 function openSettings(tab) {
@@ -1653,28 +1739,79 @@ function openSettings(tab) {
   for (const r of $("f-settings").elements.lang) r.checked = r.value === LANG;
   setTabs ??= tabs($("set-tabs"));
   setTabs.pick(typeof tab === "string" ? tab : "set-t-gen");
-  $("set-msg").textContent = ""; $("set-upd-msg").textContent = ""; loadSettings(); $("settings").showModal();
+  $("set-msg").textContent = ""; $("set-upd-msg").textContent = ""; $("set-keys-msg").textContent = ""; keysPanel(); loadSettings(); $("settings").showModal();
 }
 $("btn-settings").addEventListener("click", () => openSettings());
 $("set-cancel").addEventListener("click", () => $("settings").close());
 $("f-settings").addEventListener("change", (e) => { if (e.target.name === "theme") setTheme(e.target.value); if (e.target.name === "lang") setLang(e.target.value); });
 async function saveSettings(body, done) {
-  try { await api("settings", body); await loadSettings(); aiInit(); $("set-msg").textContent = ""; toast(done, "ok"); return true; }
+  try { await api("settings", body); await loadSettings(); $("set-msg").textContent = ""; toast(done, "ok"); return true; }
   catch (err) { $("set-msg").textContent = err.message; return false; }
 }
 $("f-settings").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = { cvat: $("set-cvat").value.trim() || "http://localhost:8080" };
-  if ($("set-key").value.trim()) body.anthropic_key = $("set-key").value.trim();
+  const ai = aiBody();
+  if (KEYNAME[ai.provider] && $("set-key").value.trim()) body[KEYNAME[ai.provider]] = $("set-key").value.trim();
+  if (!ai.model && !["offline", "claude-cli", "codex-cli"].includes(ai.provider)) { setTabs.pick("set-t-ai"); $("set-msg").textContent = t("Chọn một model: bấm Tải danh sách model, hoặc gõ tên model."); return; }
+  body.ai = ai;
   if ($("set-gh").value.trim()) body.gh_token = $("set-gh").value.trim();
   body.update_check = $("set-upd-auto").checked;
   if (await saveSettings(body, t("Đã lưu cài đặt."))) $("settings").close();
 });
-$("set-key-del").addEventListener("click", () => saveSettings({ anthropic_key: "" }, t("Đã xoá khoá Claude API đã lưu.")));
+$("set-key-del").addEventListener("click", () => saveSettings({ [KEYNAME[$("set-ai-p").value]]: "" }, t("Đã xoá khoá API đã lưu.")));
+/* Cài đặt > AI: chỉ hiện ô cần cho nhà cung cấp đang chọn; danh sách model đọc từ API của họ */
+const KEYNAME = { anthropic: "anthropic_key", openai: "openai_key", gemini: "gemini_key", custom: "custom_key" };
+const KEYHINT = { anthropic: "sk-ant-…", openai: "sk-…", gemini: "AIza…", custom: "" };
+const BASEHINT = { ollama: "http://localhost:11434/v1", custom: "https://…/v1" };
+const EFFORTS = { anthropic: ["low", "medium", "high", "xhigh", "max"], openai: ["low", "medium", "high"], gemini: ["low", "medium", "high"], custom: ["low", "medium", "high"], "codex-cli": ["low", "medium", "high"] };
+const EFF_NAME = { low: "Thấp (nhanh nhất)", medium: "Vừa", high: "Cao", xhigh: "Rất cao", max: "Tối đa (chậm nhất)" };
+const AI_NOTE = {
+  offline: "Miễn phí, không cần mạng: Studio đọc từ khoá trong câu lệnh (vật, số lượng, số cảnh, mưa, sương) và ghép với bộ đặc sắc gần nhất. Câu lệnh lạ thì nên dùng một model AI.",
+  ollama: "Miễn phí, model chạy trên chính máy này. Cài Ollama ở ollama.com, tải một model bằng lệnh ollama pull, rồi bấm Tải danh sách model. Máy yếu thì chậm.",
+  "claude-cli": "Dùng Claude Code đã đăng nhập trên máy (tính vào gói Claude của bạn), không cần khoá API riêng.",
+  "codex-cli": "Dùng Codex CLI đã đăng nhập trên máy (tính vào gói ChatGPT của bạn), không cần khoá API riêng.",
+  anthropic: "Khoá lấy ở console.anthropic.com. Studio chỉ gửi câu lệnh và tóm tắt bộ dữ liệu (tên lớp, số mẫu), không gửi point cloud.",
+  openai: "Khoá lấy ở platform.openai.com. Studio chỉ gửi câu lệnh và tóm tắt bộ dữ liệu (tên lớp, số mẫu), không gửi point cloud.",
+  gemini: "Khoá lấy ở aistudio.google.com. Studio chỉ gửi câu lệnh và tóm tắt bộ dữ liệu (tên lớp, số mẫu), không gửi point cloud.",
+  custom: "Mọi nhà cung cấp có API kiểu OpenAI (đường /models và /chat/completions): điền địa chỉ và khoá, rồi tải danh sách model.",
+};
+let aiModels = [];
+const aiBody = () => ({ provider: $("set-ai-p").value, model: $("set-ai-model").value.trim(), effort: $("set-ai-eff").value, base: $("set-ai-base").value.trim(), deep: $("set-ai-deep").checked });
+function aiFields(keep) {
+  const p = $("set-ai-p").value, saved = (settings.ai_saved || {})[p], has = (settings.ai_keys || {})[p];
+  if (!keep) { aiModels = []; $("set-ai-models").replaceChildren(); }
+  $("set-ai-base-f").hidden = !BASEHINT[p]; $("set-ai-base").placeholder = BASEHINT[p] || "";
+  $("set-ai-key-f").hidden = !KEYNAME[p]; $("set-key").placeholder = KEYHINT[p] || ""; $("set-key-del").hidden = !saved;
+  $("set-key-note").textContent = saved ? t("Đã lưu một khoá. Dán khoá mới để thay, hoặc xoá khoá đã lưu.")
+    : has ? t("Đang dùng khoá từ biến môi trường. Dán khoá ở đây để lưu cho các lần mở sau.") : t("Chưa có khoá. Khoá lưu trong thư mục dữ liệu trên máy này; trang không đọc lại được.");
+  $("set-ai-model-f").hidden = p === "offline"; $("set-ai-load").hidden = p.endsWith("-cli");
+  $("set-ai-model").placeholder = p.endsWith("-cli") ? t("để trống = model mặc định của CLI") : t("chọn trong danh sách hoặc gõ tên");
+  const m = aiModels.find((x) => x.id === $("set-ai-model").value), effs = m ? m.efforts : EFFORTS[p] || [], cur = $("set-ai-eff").value;
+  $("set-ai-eff").replaceChildren(new Option(t("Mặc định của model"), ""), ...effs.map((e) => new Option(t(EFF_NAME[e]), e)));
+  $("set-ai-eff").value = effs.includes(cur) ? cur : ""; $("set-ai-eff-f").hidden = !effs.length;
+  $("set-ai-deep-f").hidden = p !== "anthropic";
+  $("set-ai-note").textContent = t(AI_NOTE[p]) + (p.endsWith("-cli") ? " " + ((settings.clis || {})[p] ? t("Đã thấy lệnh này trên máy.") : t("Chưa thấy lệnh này trên máy: cài, đăng nhập, rồi mở lại Studio.")) : "");
+}
+$("set-ai-p").addEventListener("change", () => { $("set-ai-model").value = ""; $("set-ai-mmsg").textContent = ""; aiFields(); });
+$("set-ai-model").addEventListener("input", () => aiFields(true));
+$("set-ai-load").addEventListener("click", async () => {
+  const p = $("set-ai-p").value, key = $("set-key").value.trim();
+  $("set-ai-load").disabled = true; $("set-ai-mmsg").textContent = t("Đang hỏi nhà cung cấp…");
+  try {
+    if (KEYNAME[p] && key) { settings = await api("settings", { [KEYNAME[p]]: key }); $("set-key").value = ""; }   // danh sách model cần khoá đã lưu
+    ({ models: aiModels } = await api("ai/models?" + new URLSearchParams({ provider: p, base: $("set-ai-base").value.trim() })));
+    $("set-ai-models").replaceChildren(...aiModels.map((m) => new Option(m.name, m.id)));
+    if (!$("set-ai-model").value && aiModels.length) $("set-ai-model").value = aiModels[0].id;
+    $("set-ai-mmsg").textContent = aiModels.length ? t("Có {n} model. Chọn trong ô Model (bấm vào ô để xem danh sách).", { n: aiModels.length }) : t("Nhà cung cấp không trả model nào.");
+    aiFields(true);
+  } catch (err) { $("set-ai-mmsg").textContent = err.message; }
+  $("set-ai-load").disabled = false;
+});
 $("set-gh-del").addEventListener("click", () => saveSettings({ gh_token: "" }, t("Đã xoá token GitHub đã lưu.")));
 $("set-open").addEventListener("click", async () => { try { await api("open-folder", { what: "home" }); } catch (err) { $("set-msg").textContent = "Không mở được thư mục: " + err.message; } });
-$("set-tour").addEventListener("click", () => { $("settings").close(); location.hash = "#du-lieu"; startTour(); });
-$("set-start").addEventListener("click", () => { $("settings").close(); location.hash = "#du-lieu"; start.show(); });
+$("set-tour").addEventListener("click", () => { $("settings").close(); location.hash = "#prompter"; startTour(); });
+$("set-start").addEventListener("click", () => { $("settings").close(); location.hash = "#prompter"; start.show(); });
 
 /* CVAT: trong bản ứng dụng mở ở cửa sổ phụ của chính app (chung cookie đăng nhập), ngoài ra mở tab mới */
 function openCvat(url) { if (inApp()) window.pywebview.api.open_cvat(url || settings.cvat); else window.open(url || settings.cvat, "_blank", "noopener"); }
@@ -1726,7 +1863,7 @@ document.addEventListener("click", (e) => {   // nút trong chữ hướng dẫn
 const start = checklist($("start"), { title: "Bắt đầu", key: "n3.start", tasks: [
   { title: "Thêm một bộ dữ liệu", hint: "Chọn thư mục nuScenes. Bộ có đuôi _plus có thêm trẻ em, vật cản, xe đẩy.", done: () => datasets.length > 0, action: ["Thêm bộ dữ liệu", openImport] },
   { title: "Thử chèn vật trên một scene", hint: "Thử nhanh: đổi vật, thời tiết và xem ngay point cloud trước, sau khi chèn.", done: () => store.get("n3.tried", "") === "1", action: ["Mở Thử nhanh", () => { location.hash = "#thu-nhanh"; }] },
-  { title: "Tạo lô đầu tiên", hint: "Chọn vật, số scene, thời tiết; máy tự chấm scene nào hợp lệ.", done: () => runs.length > 0, action: ["Mở Tạo lô", () => { location.hash = "#tao-lo"; }] },
+  { title: "Tạo bộ dữ liệu đầu tiên", hint: "Gõ câu lệnh hoặc chọn một bộ đặc sắc; dựng thử, xem, rồi tạo bộ dữ liệu.", done: () => runs.length > 0, action: ["Mở AI Prompter", () => { location.hash = "#prompter"; $("pr-text").focus(); }] },
   { title: "Tự duyệt vài scene", hint: "Chấm từng scene ở Duyệt để biết tỉ lệ hợp lệ thật, so với máy chấm.", done: () => store.get("n3.reviewed", "") === "1", action: ["Mở Duyệt", () => { location.hash = "#duyet"; }] },
 ] });
 
@@ -1734,8 +1871,8 @@ const start = checklist($("start"), { title: "Bắt đầu", key: "n3.start", ta
 function startTour() {
   const go = (h) => () => { if (location.hash !== h) location.hash = h; };
   tour([
-    { target: ".brand", title: "Chào mừng tới LiDAR Scene Studio", text: "Studio chèn vật có nhãn từ scene này sang scene khác, thêm mưa hoặc sương, rồi tự chấm scene nào hợp lệ. Năm bước sau chỉ chỗ từng việc.", before: go("#du-lieu") },
-    { target: "nav.steps", title: "Các bước làm việc", text: "Đi từ trên xuống: Dữ liệu, Tạo lô, Kết quả, Duyệt. Thử nhanh để chơi trên một scene; Nhật ký MCP ghi lời gọi từ Claude Code. Ctrl+1 tới Ctrl+6 để nhảy màn." },
+    { target: ".brand", title: "Chào mừng tới LiDAR Scene Studio", text: "Studio chèn vật có nhãn từ scene này sang scene khác, thêm mưa hoặc sương, rồi tự chấm scene nào hợp lệ. Năm bước sau chỉ chỗ từng việc.", before: go("#prompter") },
+    { target: "nav.steps", title: "Các bước làm việc", text: "Đi từ trên xuống: AI Prompter, Kết quả, Duyệt. Thử nhanh để chơi trên một scene; Nhật ký MCP ghi lời gọi từ Claude Code. Ctrl+1 tới Ctrl+5 để nhảy màn (đổi được trong Cài đặt)." },
     { target: "#btn-add-ds", title: "Thêm bộ dữ liệu", text: "Chọn thư mục nuScenes ở đây. Bộ đang chọn ở ô bên cạnh được mọi màn dùng chung." },
     { target: "#start", title: "Danh sách bắt đầu", text: "Bốn việc đầu tiên, mỗi việc có nút làm ngay. Xong việc nào, dấu tích tự hiện." },
     { target: "#btn-cvat", title: "CVAT", text: "Kiểm tra từng bước để đẩy lô sang CVAT: Docker đã chạy chưa, CVAT đã cài chưa, đã đăng nhập chưa. Dùng được cả CVAT online." },
@@ -1744,37 +1881,100 @@ function startTour() {
     { target: "#btn-keys", title: "Phím tắt", text: "Bấm ? bất cứ lúc nào để xem phím tắt. F1 mở lại hướng dẫn này." },
   ], () => store.set("n3.tour", "done"));
 }
-$("btn-tour").addEventListener("click", () => { location.hash = "#du-lieu"; startTour(); });
+$("btn-tour").addEventListener("click", () => { location.hash = "#prompter"; startTour(); });
 
-/* Phím tắt: một bảng dùng cho cả hộp thoại và việc bắt phím */
-const keys = shortcuts([
-  { title: "Chung", keys: [["Xem bảng phím tắt", ["?"]], ["Hướng dẫn nhanh", ["F1"]], ["Cài đặt", ["Ctrl", ","]], ["Sang màn 1 tới 6", ["Ctrl", "1…6"]], ["Đóng hộp thoại", ["Esc"]]] },
-  { title: "Duyệt", keys: [["Hợp lệ, Không hợp lệ, Không chắc", ["1", "2", "3"]], ["Lưu và sang scene tiếp", ["Ctrl", "Enter"]]] },
-  { title: "Thử nhanh", keys: [["Frame trước, frame sau", ["[", "]"]], ["Thử vị trí khác", ["R"]], ["Mở kho mẫu vật", ["B"]]] },
-  { title: "Khung xem point cloud", keys: [["Phóng to, thu nhỏ", ["Ctrl", "lăn chuột"]], ["Xoay góc nhìn 3D", ["kéo chuột"]], ["Đặt vật kèm hướng (3D)", ["Shift", "kéo"]]] },
+/* Phím tắt: mọi việc có phím nằm ở keymap (đổi được trong Cài đặt > Phím tắt); hộp thoại ? và chữ <kbd> trên giao diện đọc từ đây */
+const tab = () => location.hash.slice(1);
+const reviewing = () => tab() === "duyet" && !$("rv-body").hidden;
+const NAV = [["prompter", "Sang AI Prompter"], ["ket-qua", "Sang Kết quả"], ["duyet", "Sang Duyệt"], ["thu-nhanh", "Sang Thử nhanh"], ["mcp", "Sang Nhật ký MCP"]];
+const rvPick = (n) => () => { $("rv-vd" + n).checked = true; $("rv-vd" + n).focus(); };
+const playKey = (id) => () => $(id).click();
+const onPlay = () => tab() === "thu-nhanh";
+const km = keymap([
+  { id: "help", group: "Chung", label: "Xem bảng phím tắt", keys: "?", run: () => keys.open() },
+  { id: "tour", group: "Chung", label: "Hướng dẫn nhanh", keys: "F1", run: () => $("btn-tour").click() },
+  { id: "settings", group: "Chung", label: "Cài đặt", keys: "Ctrl+,", run: () => openSettings() },
+  ...NAV.map(([v, label], i) => ({ id: "nav-" + v, group: "Chung", label, keys: "Ctrl+" + (i + 1), run: () => { location.hash = "#" + v; } })),
+  { id: "pr-run", group: "AI Prompter", label: "Chạy câu lệnh", keys: "Ctrl+Enter", when: () => tab() === "prompter", run: () => $("pr-form").requestSubmit() },
+  { id: "rv-1", group: "Duyệt", label: "Chọn Hợp lệ", keys: "1", when: reviewing, run: rvPick(1) },
+  { id: "rv-2", group: "Duyệt", label: "Chọn Không hợp lệ", keys: "2", when: reviewing, run: rvPick(2) },
+  { id: "rv-3", group: "Duyệt", label: "Chọn Không chắc", keys: "3", when: reviewing, run: rvPick(3) },
+  { id: "rv-save", group: "Duyệt", label: "Lưu và sang scene tiếp", keys: "Ctrl+Enter", when: reviewing, run: () => $("rv-form").requestSubmit() },
+  { id: "pl-prev", group: "Thử nhanh", label: "Frame trước", keys: "[", when: onPlay, run: playKey("p-prev") },
+  { id: "pl-next", group: "Thử nhanh", label: "Frame sau", keys: "]", when: onPlay, run: playKey("p-next") },
+  { id: "pl-reroll", group: "Thử nhanh", label: "Thử vị trí khác", keys: "R", when: onPlay, run: playKey("p-reroll") },
+  { id: "pl-bank", group: "Thử nhanh", label: "Mở kho mẫu vật", keys: "B", when: onPlay, run: playKey("p-bank") },
 ]);
+function keyGroups() {   // nhóm theo màn, phím hiện tại; thao tác chuột chỉ để xem, không đổi được
+  const gs = [];
+  for (const a of km.actions) {
+    let g = gs.find((x) => x.title === a.group);
+    if (!g) gs.push(g = { title: a.group, keys: [] });
+    g.keys.push([a.label, km.label(km.combo(a.id))]);
+  }
+  const [C] = km.label("Ctrl"), [S] = km.label("Shift");
+  gs[0].keys.push(["Đóng hộp thoại", ["Esc"]]);
+  gs.push({ title: "Khung xem point cloud", keys: [["Phóng to, thu nhỏ", [C, "lăn chuột"]], ["Xoay góc nhìn 3D", ["kéo chuột"]], ["Đặt vật kèm hướng (3D)", [S, "kéo"]]] });
+  return gs;
+}
+const keys = shortcuts(keyGroups);
+$("keys-none").after(el("div", { className: "row" }, el("button", { type: "button", id: "keys-edit", onclick: () => { $("keys").close(); openSettings("set-t-keys"); } }, icon("keyboard"), t("Đổi phím tắt"))));
+function paintKeys() {   // chữ phím trên nút, nhãn và tiêu đề luôn theo phím người dùng đã chọn
+  for (const k of document.querySelectorAll("[data-key]")) {
+    const p = km.label(km.combo(k.dataset.key)), host = k.closest("button, a");
+    k.textContent = k.classList.contains("n") ? p.at(-1) : p.join(" ");
+    if (host?.hasAttribute("aria-label")) host.title = `${t(host.getAttribute("aria-label"))} (${p.join("+")})`;
+  }
+}
+function keysPanel(focusId) {
+  const secs = [];
+  for (const a of km.actions) {
+    let sec = secs.find((x) => x.dataset.g === a.group);
+    if (!sec) { sec = el("section", {}, el("h2", { textContent: a.group }), el("ul")); sec.dataset.g = a.group; secs.push(sec); }
+    const b = el("button", { type: "button", className: "ghost", textContent: t("Đổi"), onclick: () => record(a, b) });
+    b.dataset.id = a.id; b.setAttribute("aria-label", t("Đổi phím: {a}", { a: t(a.label) }));
+    const name = el("span", {}, a.label);
+    if (!km.isDefault(a.id)) name.append(" ", el("small", { className: "muted", textContent: t("(mặc định {k})", { k: km.label(a.keys).join("+") }) }));
+    sec.lastChild.append(el("li", {}, name, el("span", {}, km.label(km.combo(a.id)).map((k) => el("kbd", { textContent: k })), b)));
+  }
+  $("set-keys").replaceChildren(...secs);
+  if (focusId) $("set-keys").querySelector(`[data-id="${focusId}"]`)?.focus();
+}
+function record(a, b) {   // nghe một tổ hợp trên chính nút; Esc huỷ, Tab đi tiếp như thường
+  let done = false;
+  b.textContent = t("Bấm phím mới… (Esc để huỷ)"); b.setAttribute("aria-pressed", "true"); b.focus();
+  const stop = (focus) => { if (done) return; done = true; b.removeEventListener("keydown", on, true); b.removeEventListener("blur", blur); keysPanel(focus && a.id); };
+  const blur = () => stop();
+  const on = (e) => {
+    const c = km.fromEvent(e);
+    if (!c) return;   // mới bấm phím bổ trợ: chờ phím chính
+    if (c === "Tab" || c === "Shift+Tab") return stop();
+    e.preventDefault(); e.stopPropagation();
+    if (c === "Escape") { $("set-keys-msg").textContent = ""; return stop(true); }
+    const r = km.set(a.id, c), k = km.label(c).join("+");
+    $("set-keys-msg").textContent = r.error || (r.swapped
+      ? t("Đã gán {k} cho \"{a}\". \"{b}\" nhận phím cũ {o}.", { k, a: t(a.label), b: t(r.swapped.label), o: km.label(km.combo(r.swapped.id)).join("+") })
+      : t("Đã gán {k} cho \"{a}\".", { k, a: t(a.label) }));
+    stop(true); paintKeys();
+  };
+  b.addEventListener("keydown", on, true); b.addEventListener("blur", blur);
+}
+$("set-keys-reset").addEventListener("click", () => { km.reset(); keysPanel(); paintKeys(); $("set-keys-msg").textContent = t("Đã đặt lại toàn bộ phím mặc định."); });
 $("btn-keys").addEventListener("click", () => keys.open());
 document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open], .tour-pop")) return;
+  if (e.isComposing || document.querySelector("dialog[open], .tour-pop")) return;
   const typing = e.target instanceof Element && e.target.matches("input:not([type=radio]):not([type=checkbox]):not([type=range]), textarea, select, [contenteditable]");
-  const mod = e.ctrlKey || e.metaKey, tab = location.hash.slice(1);
-  if (mod && /^[1-6]$/.test(e.key)) { e.preventDefault(); location.hash = "#" + VIEWS[e.key - 1]; return; }
-  if (mod && e.key === ",") { e.preventDefault(); openSettings(); return; }
-  if (e.key === "F1") { e.preventDefault(); $("btn-tour").click(); return; }
-  if (mod && e.key === "Enter" && tab === "duyet" && !$("rv-body").hidden) { e.preventDefault(); $("rv-form").requestSubmit(); return; }
-  if (typing || mod || e.altKey) return;
-  if (e.key === "?" || (e.key === "/" && e.shiftKey)) { e.preventDefault(); keys.open(); return; }
-  if (tab === "thu-nhanh") {
-    const id = { "[": "p-prev", "]": "p-next", r: "p-reroll", R: "p-reroll", b: "p-bank", B: "p-bank" }[e.key];
-    if (id) { e.preventDefault(); $(id).click(); }
-  }
+  const a = km.match(e, typing);
+  if (a) { e.preventDefault(); a.run(); }
 });
+paintKeys();
 setTheme(store.get("n3.theme", "system"));
 
 /* ---------- điều hướng ---------- */
-const VIEWS = ["du-lieu", "tao-lo", "ket-qua", "duyet", "thu-nhanh", "mcp"];
+const VIEWS = ["prompter", "ket-qua", "duyet", "thu-nhanh", "mcp"];
 function route() {
-  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "du-lieu";
+  if (["#du-lieu", "#tao-lo"].includes(location.hash)) return location.replace("#prompter");   // hai màn cũ đã gộp vào AI Prompter
+  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "prompter";
   store.set("n3.view.tab", name);
   $("rv-empty").hidden = doneRuns().length > 0;
   for (const v of VIEWS) $("v-" + v).hidden = v !== name;
@@ -1791,7 +1991,7 @@ window.addEventListener("hashchange", route);
   if (!location.hash && VIEWS.includes(store.get("n3.view.tab", ""))) history.replaceState(null, "", "#" + store.get("n3.view.tab"));
   try {
     datasets = await api("datasets"); remember($("f-run"), "n3.form.run"); remember($("f-play"), "n3.form.play");
-    renderDatasets(); await loadRuns(); await loadScenarios(); aiInit(); weatherFields("r-"); playFields(); route(); pollJob(); await loadSettings(); start.refresh();
+    renderDatasets(); await loadRuns(); await loadScenarios(); weatherFields("r-"); playFields(); route(); pollJob(); await loadSettings(); start.refresh(); warmBank();
     supportInit();
   }
   catch (e) { document.querySelector("main").prepend(el("p", { className: "err", textContent: t("Không mở được Studio: ") + e.message })); }

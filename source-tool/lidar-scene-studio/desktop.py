@@ -2,8 +2,10 @@
 
   python desktop.py          # chạy thử từ mã nguồn, cần: pip install pywebview
 
-Server của app.py chạy trong chính tiến trình này (luồng nền, 127.0.0.1); cửa sổ là WebView2 có sẵn trên Windows 10/11.
-Đóng cửa sổ là tắt hẳn. Bản .exe ghi dữ liệu vào %LOCALAPPDATA%/LiDAR Scene Studio (data/, runs/, settings.json, app.log).
+Server của app.py chạy trong chính tiến trình này (luồng nền, 127.0.0.1); cửa sổ là WebView2 (Windows), WKWebView (macOS)
+hoặc Qt WebEngine (Linux) qua pywebview.
+Đóng cửa sổ là tắt hẳn. Bản đóng gói ghi dữ liệu vào thư mục người dùng (user_data(): Windows %LOCALAPPDATA%,
+macOS ~/Library/Application Support, Linux ~/.local/share) gồm data/, runs/, settings.json, app.log.
 """
 import json
 import os
@@ -14,8 +16,19 @@ import webbrowser
 from pathlib import Path
 
 FROZEN = getattr(sys, "frozen", False)
+
+
+def user_data() -> Path:
+    """Thư mục dữ liệu người dùng theo quy ước từng hệ điều hành."""
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "LiDAR Scene Studio"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "LiDAR Scene Studio"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "lidar-scene-studio"
+
+
 if FROZEN:
-    os.environ.setdefault("STUDIO_HOME", str(Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "LiDAR Scene Studio"))
+    os.environ.setdefault("STUDIO_HOME", str(user_data()))
 HOME = Path(os.environ.get("STUDIO_HOME") or Path(__file__).resolve().parent)
 for d in ("data", "runs"):
     (HOME / d).mkdir(parents=True, exist_ok=True)
@@ -29,10 +42,34 @@ from http.server import ThreadingHTTPServer  # noqa: E402
 OWN = []     # server do chính tiến trình này bật (None: dùng lại Studio đang chạy)
 app = None   # nạp trong start(): numpy, scipy, matplotlib mất vài giây, nên cửa sổ hiện trước
 TITLE = "LiDAR Scene Studio"
-# trang chờ trong lúc nạp app; màu viết thẳng vì trang này chưa có tokens.css
-BOOT = """<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b1317;color:#e9eff2;font:15px 'Segoe UI',sans-serif">
-<div style="text-align:center"><p style="font-size:20px;margin:0 0 8px">Đang mở LiDAR Scene Studio…</p>
-<p style="color:#8ea3ad;margin:0">Lần mở đầu tiên mất khoảng một phút; các lần sau nhanh hơn.</p></div>"""
+FIRST = FROZEN and not (HOME / "matplotlib").is_dir()   # lần mở đầu: matplotlib phải dựng bộ đệm font, mất 1–2 phút
+
+
+def boot_lang() -> str:
+    """Ngôn ngữ cho trang chờ: lần trước app dùng gì (settings.json), không có thì theo bộ cài (studio.ini)."""
+    try:
+        lang = json.loads((HOME / "settings.json").read_text(encoding="utf-8")).get("lang")
+    except (OSError, ValueError):
+        lang = None
+    ini = Path(sys.executable).parent / "studio.ini"
+    if not lang and FROZEN and ini.is_file():
+        lang = "en" if "lang=en" in ini.read_text(encoding="utf-8", errors="ignore") else "vi"
+    return "en" if lang == "en" else "vi"
+
+
+BOOT_TXT = {"vi": ("Đang mở LiDAR Scene Studio…", "Lần đầu mở mất 1–2 phút, bạn đợi chút nhé!"),
+            "en": ("Opening LiDAR Scene Studio…", "The first launch takes 1–2 minutes, please hang on!")}
+# trang chờ trong lúc nạp app; màu viết thẳng (giá trị của token paper, ink, muted) vì trang này chưa có tokens.css
+BOOT = """<!doctype html><html lang="{lang}"><meta charset="utf-8"><title>LiDAR Scene Studio</title>
+<style>body{{margin:0;height:100vh;display:grid;place-items:center;background:#0b1317;color:#e9eff2;font:15px "Segoe UI",system-ui,-apple-system,sans-serif}}
+h1{{font-size:20px;font-weight:400;margin:0 0 8px}}p{{color:#8ea3ad;margin:0}}</style>
+<div style="text-align:center"><h1>{title}</h1>{note}</div>"""
+
+
+def boot_page() -> str:
+    lang = boot_lang()
+    title, note = BOOT_TXT[lang]
+    return BOOT.format(lang=lang, title=title, note=f"<p>{note}</p>" if FIRST else "")
 
 
 def studio_at(port: int) -> bool:
@@ -98,7 +135,7 @@ if __name__ == "__main__":
     try:
         import webview
         webview.settings["ALLOW_DOWNLOADS"] = True   # nút Tải file xuất, báo cáo
-        win = webview.create_window(TITLE, html=BOOT, js_api=Api(), width=1440, height=920, min_size=(1024, 680), background_color="#0b1317")
+        win = webview.create_window(TITLE, html=boot_page(), js_api=Api(), width=1440, height=920, min_size=(1024, 680), background_color="#0b1317")
         # start() chạy ở luồng riêng sau khi cửa sổ hiện; nhớ cài đặt giao diện và phiên CVAT giữa các lần mở (storage_path)
         webview.start(lambda: win.load_url(start()), private_mode=False, storage_path=str(HOME / "webview"))
     except Exception as e:  # máy thiếu WebView2: mở bằng trình duyệt mặc định, server chạy tới khi tắt tiến trình
