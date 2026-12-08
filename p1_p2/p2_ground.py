@@ -11,7 +11,10 @@ import struct
 
 import cv2
 import numpy as np
+from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
+
+from camera_composite_step5_v2 import box_R
 
 
 def require(ok, msg):
@@ -75,6 +78,22 @@ def lane_geometry(map_file):
     return rows
 
 
+@lru_cache(maxsize=4)
+def carpark_geometry(map_file):
+    """Car park polygons (global x, y) with the map's row orientation (rad)."""
+    with map_file.open(encoding='utf-8') as stream:
+        document = json.load(stream)
+    nodes = {row['token']: (row['x'],row['y']) for row in document['node']}
+    polygons = {row['token']: row for row in document['polygon']}
+    rows = []
+    for area in document.get('carpark_area', []):
+        polygon = polygons[area['polygon_token']]
+        rim = np.asarray([nodes[token] for token in polygon['exterior_node_tokens']])
+        holes = [np.asarray([nodes[token] for token in hole['node_tokens']]) for hole in polygon.get('holes', [])]
+        rows.append((rim, holes, rim.min(axis=0), rim.max(axis=0), float(area['orientation'])))
+    return rows
+
+
 def sample_centerline(routes):
     """Sample positions and tangent angles along the map's straight/arc sections."""
     sections = []
@@ -106,6 +125,7 @@ class LaneHeadings:
         self.location = frame.get('location')
         self.required = bool(self.pose and self.location)
         self.lanes = []
+        self.carparks = []
         self.cache = {}
         if not self.required:
             return
@@ -136,6 +156,15 @@ class LaneHeadings:
             lo.append(minimum)
             hi.append(maximum)
         self.lo, self.hi = np.asarray(lo), np.asarray(hi)
+        # Parked cars: inside a mapped car park (no lane there) a car may stand along
+        # or across the park's row orientation. ponytail: no parking-bay geometry.
+        for exterior, holes, minimum, maximum, orientation in carpark_geometry(map_file):
+            if (maximum < origin - 70).any() or (minimum > origin + 70).any():
+                continue
+            vector = np.array([math.cos(orientation), math.sin(orientation), 0.]) @ self.rotation
+            base = math.atan2(vector[1], vector[0])
+            self.carparks.append((Polygon(exterior), [Polygon(hole) for hole in holes],
+                                  [base + k*math.pi/2 for k in range(4)]))
 
     @staticmethod
     def difference(yaw, lane_yaw):
@@ -145,13 +174,18 @@ class LaneHeadings:
         key = (x,y)
         if key not in self.cache:
             headings = []
-            if self.lanes:
+            if self.lanes or self.carparks:
                 xy = (self.rotation @ [x,y,-self.sensor_height] + self.translation)[:2]
+            if self.lanes:
                 for i in np.flatnonzero(((self.lo <= xy) & (xy <= self.hi)).all(axis=1)):
                     exterior, holes, samples, tangents = self.lanes[i]
                     if exterior.contains_point(xy) and not any(hole.contains_point(xy) for hole in holes):
                         nearest = np.square(samples-xy).sum(axis=1).argmin()
                         headings.append(tangents[nearest])
+            if not headings:
+                for exterior, holes, rows in self.carparks:
+                    if exterior.contains_point(xy) and not any(hole.contains_point(xy) for hole in holes):
+                        headings.extend(rows)
             self.cache[key] = headings
         return self.cache[key]
 
@@ -179,6 +213,34 @@ class LaneHeadings:
         return sorted(positions)
 
 
+NEIGHBOUR_S = 1.1   # neighbouring keyframes (nuScenes: 2 Hz) within this many seconds add road support
+
+
+def neighbour_road(core, ds, frame, g, keep=.30):
+    """Road returns from nearby keyframes of the same scene, moved into this frame's sensor coordinates.
+
+    Annotated objects of each neighbour are removed first (moving vehicles leave no trail); only
+    points near this frame's ground model are kept. ponytail: unannotated movers are not filtered.
+    """
+    if not frame.get('pose') or frame.get('ts') is None:
+        return np.empty((0, 3))
+    Rb, tb = np.asarray(frame['pose']['R']), np.asarray(frame['pose']['t'])
+    out = []
+    for other in ds['frames'].values():
+        if (other is frame or other.get('group') != frame.get('group') or not other.get('pose')
+                or abs(other.get('ts', 1e18) - frame['ts']) > NEIGHBOUR_S):
+            continue
+        q = core.read_pts(ds, other)[:, :3].astype(float)
+        seg = core.read_seg(ds, other)
+        use = np.isin(seg, (24,)) if seg is not None and len(seg) == len(q) else np.ones(len(q), bool)
+        for b in other['boxes']:
+            use &= ~core.in_box(q, b, .30)
+        q = (q[use] @ np.asarray(other['pose']['R']).T + other['pose']['t'] - tb) @ Rb
+        q = q[np.linalg.norm(q[:, :2], axis=1) <= 60.]
+        out.append(q[np.abs(q[:, 2] - g.z(q[:, 0], q[:, 1])) <= keep])
+    return np.vstack(out) if out else np.empty((0, 3))
+
+
 class GroundContact:
     def __init__(self, core, ds, frame, points, g, use_raster=False):
         p=np.asarray(points)[:,:3].astype(float)
@@ -196,7 +258,9 @@ class GroundContact:
         self.walk_points = p[use] if seg is not None else None
         self.walk_tree = cKDTree(self.walk_points[:, :2]) if self.walk_points is not None else None
         driving = use & (seg == 24) if seg is not None else use
-        self.p = p[driving]
+        extra = neighbour_road(core, ds, frame, g)
+        self.neighbour_points = len(extra)
+        self.p = np.vstack([p[driving], extra])
         self.tree = cKDTree(self.p[:, :2])
         self.g = g
         self.pose = frame.get('pose')
@@ -309,10 +373,25 @@ class GroundContact:
         heights=np.c_[samples-center,np.ones(len(samples))]@coef
         grid=np.asarray(self.g.z(samples[:,0],samples[:,1]))
         require(float(np.max(np.abs(heights-grid)))<=.25,'GROUND_PLANE_GRID_DISAGREE')
-        # With yaw only, the bottom is flat. Reject steep/non-level footprints
-        # rather than invent a roll/pitch that the P1 format cannot represent.
+        # Level road: keep the flat, yaw-only cuboid exactly as before. Sloped road:
+        # tilt the cuboid (pitch/roll) onto the fitted road plane instead of rejecting;
+        # surface() already caps the plane gradient at 10% (~5.7 deg).
+        def contact_offsets(t):
+            rel = np.c_[[row['xy_local_m'] for row in contacts], [row['z_relative_to_box_m'] for row in contacts]]
+            rel = rel @ box_R(dict(b, pitch=t[0], roll=t[1]) if t else b).T
+            return rel[:, :2] @ coef[:2] + coef[2] - (b['z'] + rel[:, 2])
+
         desired = float(heights.max()+.02)
-        require(float((desired-heights).max()) <= .15,'GROUND_SLOPE_REQUIRES_TILT')
+        tilt = None
+        if float((desired-heights).max()) > .15 or (contacts and float(np.ptp(contact_offsets(None))) > .08):
+            along, across = c*coef[0]+s*coef[1], -s*coef[0]+c*coef[1]
+            tilt = (-math.atan(along), math.atan(across))
+            desired = float(coef[2]+.02)
+            if contacts:
+                # Source contacts lie on the donor's own (possibly sloped) road: pick the pitch/roll
+                # that puts every wheel on the target plane, pulled weakly toward the road tilt.
+                spread = lambda t: np.r_[contact_offsets(tuple(t)) - contact_offsets(tuple(t)).mean(), .1*(t-tilt)]
+                tilt = tuple(float(x) for x in least_squares(spread, tilt, bounds=([-.15]*2, [.15]*2)).x)
         dz = desired-bottom
 
         # Look for a kerb or raised pavement supported by actual nearby
@@ -330,10 +409,7 @@ class GroundContact:
                     'GROUND_CURB_OR_SURFACE_STEP')
 
         if contacts:
-            xy = np.asarray([row['xy_local_m'] for row in contacts]) @ R
-            contact_ground = xy @ coef[:2] + coef[2]
-            contact_z = b['z'] + np.asarray([row['z_relative_to_box_m'] for row in contacts])
-            offsets = contact_ground-contact_z
+            offsets = contact_offsets(tilt)
             # Material contact, not the annotation box edge, defines the rest
             # height. Allow small box/road overlap from cuboid annotation.
             # Balance front and rear wheel error without a fixed upward bias.
@@ -341,7 +417,8 @@ class GroundContact:
             tire_gaps = dz-offsets
             require(np.all((tire_gaps >= -.04) & (tire_gaps <= .04)),
                     'GROUND_WHEEL_CONTACT_REQUIRES_TILT')
-        gaps = bottom+dz-heights
+        floor = np.c_[local, np.full(len(local), -b['height']/2)] @ box_R(dict(b, pitch=tilt[0], roll=tilt[1]) if tilt else b).T
+        gaps = b['z']+dz+floor[:, 2]-heights
         require(float(gaps.min()) >= -.10 and float(gaps.max()) <= .15,
                 'GROUND_CUBOID_FOOTPRINT_CLEARANCE')
         require(abs(dz)<=max_dz,'GROUND_CORRECTED_DZ_LIMIT')
@@ -355,5 +432,7 @@ class GroundContact:
            'max_support_distance_m':float(dist.max()),'original_min_gap_m':float(before.min()),'original_max_gap_m':float(before.max()),
            'min_gap_m':float(gaps.min()),'max_gap_m':float(gaps.max()),'dz_correction_m':float(dz-original_dz),'dz_total_m':float(dz),
            'estimated_contact_samples':len(contacts),
+           **({'tilt':[float(tilt[0]),float(tilt[1])],'tilt_deg':[round(math.degrees(t),2) for t in tilt]} if tilt else {}),
+           'neighbour_road_points':self.neighbour_points,
            'note':'Cuboid baseline and source tire contacts share one rigid P1 vertical transform'}
         return adjusted,q

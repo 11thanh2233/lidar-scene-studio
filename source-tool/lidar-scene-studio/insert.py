@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 import mesh
-from core import (EGO, FRAME_KEYS, META_KEYS, MIN_PTS, OBST_H, VERSION, _abs, bev_overlap, ground, in_box, load_ds,
+from core import (EGO, FRAME_KEYS, META_KEYS, MIN_PTS, OBST_H, VERSION, _abs, bev_overlap, box_R, ground, in_box, load_ds,
                   occlude, read_pts, recount, save_ds, sha256, wrap, wrong_way)
 
 MIN_VIS = 4      # kho vật: chỉ lấy vật nguồn lộ 80–100% (visibility của nuScenes). Mảnh xe bị che dời ra chỗ trống thì
@@ -146,6 +146,19 @@ def tip(p, b, pose):
     p[:, 0], p[:, 1], p[:, 2] = b["x"] + c * u - s * v, b["y"] + s * u + c * v, b["z"] + w + lift
     b["z"] += lift
     b["pose"] = pose
+
+
+def incline(p, b, pitch, roll):
+    """Nghiêng vật theo dốc mặt đường quanh tâm hộp (điểm lẫn hộp), sau khi đã xoay yaw.
+
+    ponytail: coi vật nguồn đứng trên mặt phẳng ngang; điểm chỉ xoay đi, không đo lại.
+    """
+    if not (pitch or roll):
+        return
+    c = np.array([b["x"], b["y"], b["z"]])
+    yaw_only = box_R(dict(b, pitch=0.0, roll=0.0))
+    b.update(pitch=float(pitch), roll=float(roll))
+    p[:, :3] = (p[:, :3] - c) @ yaw_only @ box_R(b).T + c
 
 
 def obstacles(scene, g):

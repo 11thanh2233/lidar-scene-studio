@@ -77,6 +77,30 @@ Hai luật chặn chính là dốc mặt đường và luật làn; luật bánh
 không nghiêng theo dốc (một đầu xe lơ lửng trên ảnh), và xe lệch làn trông sai. Nới luật nào, nới bao nhiêu là quyết định về
 độ thật của ảnh, cần xem ảnh trước/sau rồi mới đổi.
 
+### Đã sửa: nghiêng xe theo dốc, bãi đỗ, điểm đường từ khung lân cận
+
+- **Nghiêng xe (pitch/roll)** thay vì loại vị trí dốc. Hộp có thêm `pitch`, `roll` (rad), R = Rz(yaw)·Ry(pitch)·Rx(roll).
+  Dùng chung một phép quay cho điểm LiDAR (`insert.incline`), `core.in_box`, hộp vẽ trên ảnh, mesh 3D và file xuất CVAT
+  (`cvatio.rotation`, góc Euler XYZ). Mặt đường dốc quá 10% vẫn bị loại.
+  Góc nghiêng chọn sao cho mọi bánh donor chạm mặt đường đích (donor chụp trên dốc thì bánh không phẳng với hộp),
+  kéo nhẹ về độ dốc mặt đường. Bánh còn lệch > 4 cm hoặc gầm hộp lệch mặt đường ngoài −10/+15 cm thì vẫn loại.
+- **Bãi đỗ**: chỗ không có làn nhưng nằm trong `carpark_area` của map expansion thì hướng hợp lệ là hướng bãi + k·90°.
+- **Điểm mặt đường từ khung lân cận**: gộp keyframe cùng scene trong ±1,1 s, đưa về hệ khung đích bằng pose, bỏ điểm
+  trong hộp chú thích (lề 30 cm) và chỉ giữ điểm gần mặt đường (±30 cm, ≤ 60 m).
+- **`diag_footprint.py`**: vẽ hộp lên bản đồ (vùng lái được, vỉa hè, bãi đỗ, điểm đường) để xem vị trí bị loại
+  "ngoài vùng lái được" là do bản đồ lệch hay thân xe lấn ra thật.
+
+Đo lại bằng Studio thật, cùng 5 khung, 6 car, kho 136 mask: **2, 4, 3, 6, 1 (trung bình 3,2; trước 1,2)**. Khung e63b83b4
+giảm 2 → 1 (thứ tự thử vị trí đổi khi có thêm điểm đường). Lý do loại chính giờ là luật làn (hướng làn, vị trí có làn)
+và khe hở gầm hộp. Xem ảnh: chưa thấy xe nghiêng 1–3° trông sai, nhưng ảnh ghép còn lỗi có sẵn: một donor dùng
+lặp cho nhiều xe, màu donor tối hơn cảnh, xe chèn dồn cụm, và một xe đè vạch giữa (luật làn chỉ kiểm hướng tại tâm xe).
+
+ponytail (đã biết, chưa làm):
+- Thứ tự Euler XYZ cho CVAT chưa thử trên CVAT thật.
+- Hộp donor coi như phẳng; nghiêng chỉ bù qua điểm chạm bánh.
+- Viewer 3D của Studio vẫn vẽ hộp chỉ có yaw.
+- Điểm từ khung lân cận chưa lọc vật di chuyển không có chú thích.
+
 ## Tạo thêm donor (kho `source_bank/`)
 
 `generate_source_bank.py` cắt mask từ ảnh gốc nuScenes: YOLO26n xác nhận đúng là xe (chỉ lớp car bắt buộc), SAM2.1-t tách

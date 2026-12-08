@@ -3,6 +3,7 @@
 Quy ước (đúng cho cả VF lẫn hệ cảm biến LIDAR_TOP của nuScenes):
   - hệ cảm biến tay phải, z hướng lên, gốc tại LiDAR (mặt đường có z < 0);
   - hộp = {x, y, z (tâm), length (dọc theo yaw), width, height, yaw (rad, ngược chiều kim đồng hồ quanh z), label};
+    tuỳ chọn pitch, roll (rad, chỉ có khi xe nghiêng theo dốc): R = Rz(yaw)·Ry(pitch)·Rx(roll), pitch > 0 = chúi mũi;
   - dataset.json = {"frames": {id: {"bin": đường dẫn, "dim": số float mỗi điểm, "boxes": [...], ...}}}.
 Chỉ cần numpy + scipy.
 """
@@ -80,7 +81,19 @@ def to_local(xy: np.ndarray, b: dict) -> np.ndarray:
     return np.stack([d[:, 0] * c + d[:, 1] * s, -d[:, 0] * s + d[:, 1] * c], 1)
 
 
+def box_R(b: dict) -> np.ndarray:
+    """Ma trận quay hộp (cột = trục dọc, ngang, đứng của hộp trong hệ cảm biến)."""
+    cy, sy = math.cos(b["yaw"]), math.sin(b["yaw"])
+    cp, sp = math.cos(b.get("pitch", 0.0)), math.sin(b.get("pitch", 0.0))
+    cr, sr = math.cos(b.get("roll", 0.0)), math.sin(b.get("roll", 0.0))
+    return (np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]])
+            @ np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]]))
+
+
 def in_box(pts: np.ndarray, b: dict, margin: float = 0.0) -> np.ndarray:
+    if b.get("pitch") or b.get("roll"):
+        loc = (pts[:, :3] - (b["x"], b["y"], b["z"])) @ box_R(b)
+        return (np.abs(loc) <= np.array([b["length"], b["width"], b["height"]]) / 2 + margin).all(1)
     loc = to_local(pts[:, :2], b)
     return ((np.abs(loc[:, 0]) <= b["length"] / 2 + margin) & (np.abs(loc[:, 1]) <= b["width"] / 2 + margin)
             & (np.abs(pts[:, 2] - b["z"]) <= b["height"] / 2 + margin))

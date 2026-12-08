@@ -346,6 +346,9 @@ class DiverseRGBEligibility:
             why[reason]+=1;return None
         adjusted,metrics=plan
         self.counts['p1_full_fit_attempts']+=1
+        if metrics.get('tilt'):
+            # Same rigid tilt for donor points and cuboid, before P1 re-checks occlusion/occupancy.
+            p,b=p.copy(),dict(b);self.app.insert.incline(p,b,*metrics['tilt'])
         result=original_fit(adjusted,p,b,scene,boxes,g,obst,why,{**info,'p2_ground':metrics},free=free,max_dz=max_dz,contra=contra)
         if result is not None and not self.check(d,result,boxes,g):
             why['p2_rgb_precommit']+=1;return None
@@ -686,6 +689,7 @@ class Bridge:
             points, source = insert.rotate(d['pts'], d['box'], b['yaw']-d['box']['yaw'])
             points[:,:2] += np.asarray([b['x']-source['x'], b['y']-source['y']])
             source.update(x=b['x'], y=b['y'], yaw=b['yaw'])
+            insert.incline(points, source, b.get('pitch', 0.), b.get('roll', 0.))
             fit = self.original_fit(d, points, source, scene, boxes, g,
                                     insert.obstacles(scene,g), why, {'dth':b['dth']})
             if fit is None:
@@ -1047,7 +1051,7 @@ class Bridge:
                         with zipfile.ZipFile(temp/'annotations.zip') as z:
                             doc=json.loads(z.read('annotations/default.json'));anns=doc['items'][0]['annotations'];labels=doc['categories']['label']['labels'];require(len(anns)==len(snap['boxes']),'Annotation mismatch')
                             for index, (a,b) in enumerate(zip(anns,snap['boxes'])):
-                                require(a['id']==index and a['position']==[round(b[k],3) for k in 'xyz'] and a['rotation']==[0.,0.,round(b['yaw'],4)] and a['scale']==[round(b[k],3) for k in ('length','width','height')] and labels[a['label_id']]['name']==b['label'] and a['attributes']['origin']==('synthetic' if b.get('synthetic') else 'real'),'Cuboid export mismatch')
+                                require(a['id']==index and a['position']==[round(b[k],3) for k in 'xyz'] and a['rotation']==__import__('cvatio').rotation(b) and a['scale']==[round(b[k],3) for k in ('length','width','height')] and labels[a['label_id']]['name']==b['label'] and a['attributes']['origin']==('synthetic' if b.get('synthetic') else 'real'),'Cuboid export mismatch')
                         review = copy.deepcopy(r)
                         for item in review['inserted_annotations_2d']:
                             item['visible_mask_rle'] = self.mask_rle(job/item['mask'])

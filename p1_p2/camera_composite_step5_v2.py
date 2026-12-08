@@ -21,9 +21,15 @@ def dump(path, x):
 def sha(path):
     with path.open('rb') as f:return hashlib.sha256(f.read()).hexdigest()
 
+def box_R(box):
+    """Như core.box_R: R = Rz(yaw)·Ry(pitch)·Rx(roll); pitch/roll chỉ có khi xe nghiêng theo dốc."""
+    cy,sy=math.cos(box['yaw']),math.sin(box['yaw'])
+    cp,sp=math.cos(box.get('pitch',0.)),math.sin(box.get('pitch',0.))
+    cr,sr=math.cos(box.get('roll',0.)),math.sin(box.get('roll',0.))
+    return np.array([[cy,-sy,0],[sy,cy,0],[0,0,1]])@np.array([[cp,0,sp],[0,1,0],[-sp,0,cp]])@np.array([[1,0,0],[0,cr,-sr],[0,sr,cr]])
+
 def xyz(box):
-    c,s=math.cos(box['yaw']),math.sin(box['yaw'])
-    return SIGNS*[box['length'],box['width'],box['height']] @ np.array([[c,s,0],[-s,c,0],[0,0,1]]) + [box['x'],box['y'],box['z']]
+    return SIGNS*[box['length'],box['width'],box['height']] @ box_R(box).T + [box['x'],box['y'],box['z']]
 
 def camera_xyz(p,cam):
     return np.asarray(p)[:,:3]@np.asarray(cam['R']).T+np.asarray(cam['t'])

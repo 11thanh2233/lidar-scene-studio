@@ -369,7 +369,7 @@ def rays(cam, xy):
 
 def box_ray_depth(origin, dirs, box):
     """Ray/OBB slab intersection: depth is camera z, not LiDAR distance."""
-    c,s=math.cos(box['yaw']),math.sin(box['yaw']);Q=np.array([[c,-s,0],[s,c,0],[0,0,1.]])
+    Q=m.box_R(box)
     o=(origin-np.array([box['x'],box['y'],box['z']]))@Q
     v=dirs@Q;h=np.array([box['length'],box['width'],box['height']])/2
     parallel=np.abs(v)<1e-10
@@ -454,10 +454,8 @@ def road_appearance_qc(target, cam, box, plane):
     require(float(vegetation.mean()) <= .15, 'TARGET_FOOTPRINT_VEGETATION')
 
 def transform_wheel_contacts(box,local,contacts):
-    c,s = math.cos(box['yaw']),math.sin(box['yaw'])
-    xy = local @ np.array([[c,s],[-s,c]]) + [box['x'],box['y']]
-    z = box['z'] + np.array([row['z_relative_to_box_m'] for row in contacts])
-    return np.c_[xy,z]
+    rel = np.c_[local, [row['z_relative_to_box_m'] for row in contacts]]
+    return rel @ m.box_R(box).T + [box['x'],box['y'],box['z']]
 
 
 def validate_wheel_contacts(box, cam, A, contacts, image_size):
@@ -693,9 +691,8 @@ def fit_mesh(target, cam, box, pr, others, obstacles, points):
     vertices, faces = animal_geometry(name) if asset else mesh.get(name)
     require(np.allclose(np.ptp(vertices,axis=0),[box['length'],box['width'],box['height']]),
             'MESH_DIMENSIONS_MISMATCH')
-    c,s = math.cos(box['yaw']),math.sin(box['yaw'])
-    world = vertices @ np.array([[c,s,0.],[-s,c,0.],[0.,0.,1.]])
-    world += [box['x'],box['y'],box['z']-box['height']/2]
+    R = m.box_R(box)
+    world = vertices @ R.T + [box['x'],box['y'],box['z']] - R[:,2]*box['height']/2
     camera = m.camera_xyz(world,cam)
     require(np.all(camera[:,2]>1.),'TARGET_CROSSES_NEAR_PLANE')
     h,w = target.shape[:2]

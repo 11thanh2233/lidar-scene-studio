@@ -51,6 +51,24 @@ class GridSubset:
 try:GroundContact(core,ds,fr,xyz[keep],GridSubset()).plan(b,d,.5);raise AssertionError('unsupported ground accepted')
 except ValueError as e:assert 'GROUND_TOO_FEW_ROAD_RETURNS' in str(e)
 print('PASS: unsupported footprint rejected rather than using invented height')
+# Road rising 6% along +x: tilt the cuboid onto the plane (nose up) instead of rejecting it.
+import math
+slope=xyz.copy();slope[:,2]+=.06*(slope[:,0]-15.);gs=core.Ground(slope,[]);gs.road[:]=True;gs.obst[:]=False
+adj,q=GroundContact(core,ds,fr,slope,gs).plan(b,d,.5)
+assert abs(q['tilt'][0]+math.atan(.06))<2e-3 and abs(q['tilt'][1])<2e-3 and abs(q['max_gap_m']-.02)<2e-3,q
+p1,b1=pts.copy(),dict(b);insert.incline(p1,b1,*q['tilt'])
+res=insert.fit(adj,p1,b1,slope,[],gs,insert.obstacles(slope,gs),Counter(),{'p2_ground':q})
+assert res is not None and core.in_box(res[1],res[2]).all() and res[2]['pitch']<0
+print('PASS: 6%% grade -> cuboid and donor points tilted together (pitch %.2f deg), still inside the box'%math.degrees(res[2]['pitch']))
+# Donor photographed on a 4% grade (its wheels are not level in the box): tilt only by the 2% difference.
+wheels=[dict(xy_local_m=[sx*1.3,sy*.8],z_relative_to_box_m=-.8+.04*sx*1.3) for sx in (-1,1) for sy in (-1,1)]
+adj,q=GroundContact(core,ds,fr,slope,gs).plan(b,d,.5,wheels)
+assert abs(q['tilt'][0]+math.atan(.06)-math.atan(.04))<3e-3 and abs(q['tilt'][1])<3e-3,q
+print('PASS: donor on 4%% grade, target 6%% -> wheels on road with pitch %.2f deg'%math.degrees(q['tilt'][0]))
+steep=xyz.copy();steep[:,2]+=.15*(steep[:,0]-15.);gt=core.Ground(steep,[]);gt.road[:]=True;gt.obst[:]=False
+try:GroundContact(core,ds,fr,steep,gt).plan(b,d,.5);raise AssertionError('15% grade accepted')
+except ValueError as e:assert 'GROUND_' in str(e),e
+print('PASS: 15% grade still rejected')
 print('ALL GROUND AND MASK QUALITY REGRESSIONS PASSED (constructed fixtures)')
 
 
