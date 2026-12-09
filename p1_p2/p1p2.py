@@ -32,12 +32,12 @@ def patch_page(page, mesh_review=False):
         nonlocal page
         require(page.count(old)==1,'P1 app.html version mismatch at: '+old[:80]);page=page.replace(old,new,1)
     rep('for="p-k">Số vật chèn</label>', 'for="p-k">Số vật thể yêu cầu</label>')
-    rep('<button type="button" id="p-next">Frame sau</button>',
-        '<button type="button" id="p-next">Frame sau</button> '
+    rep('<button type="button" id="p-next" title="Frame sau (])">Frame sau</button>',
+        '<button type="button" id="p-next" title="Frame sau (])">Frame sau</button> '
         '<button type="button" id="p1p2-random-scene">Thử scene ngẫu nhiên</button>')
     # Hàng nút của P1 nay có thêm "Kho mẫu vật": chèn ô chế độ RGB ngay sau hàng nút đó.
-    rep('<button type="button" id="p-bank">Kho mẫu vật</button></div>',
-        '<button type="button" id="p-bank">Kho mẫu vật</button></div>'
+    rep('Kho mẫu vật</button></div>',
+        'Kho mẫu vật</button></div>'
         '<div id="p2-policy-field"><label class="top-l" for="p2-policy">Chế độ LiDAR và RGB</label>'
         '<select id="p2-policy" name="p2_policy"><option value="preserve">Giữ vị trí LiDAR P1</option>'
         '<option value="optimize">Tối ưu RGB trong cùng scene</option>'
@@ -75,12 +75,12 @@ def patch_page(page, mesh_review=False):
         '    const res = await api("play?" + q); if (my !== playTicket) return;\n'
         '    $("p-c1").style.visibility = $("p-list").style.visibility = "";\n'
         '    if (res.p1p2_scene) $("p-scene").value = res.p1p2_scene;')
-    rep('    $("p-status").textContent = "";\n  } catch (e) { if (my === playTicket)',
+    rep('    $("p-status").textContent = ""; store.set("n3.tried", "1");\n  } catch (e) { if (my === playTicket)',
         '    $("p-status").textContent = res.p2_scene_search ? '
         '`Đã thử ${res.p2_scene_search.length} khung trong cùng scene, chèn được ${syn.length}/${q.get("k")} vật thể. ${res.p2_scene_changed ? "Đã chuyển sang khung đang hiển thị." : "Giữ khung đã chọn."}` : '
         'res.p1p2_random_attempts ? `Đã thử ${res.p1p2_random_attempts} khung ngẫu nhiên, chèn được ${syn.length}/${q.get("k")} vật thể.` : '
         'res.p2_optimized === true ? "Đã tăng số vật thể có RGB trong scene này." : '
-        'res.p2_optimized === false ? "Giữ bố cục P1 vì chưa tìm được bản ghép RGB tốt hơn." : "";\n'
+        'res.p2_optimized === false ? "Giữ bố cục P1 vì chưa tìm được bản ghép RGB tốt hơn." : ""; store.set("n3.tried", "1");\n'
         '    if (p1p2Expected()) p1p2Start(res.p1p2_token, my);\n'
         '  } catch (e) {\n'
         '    if (my === playTicket && meshEdit) {\n'
