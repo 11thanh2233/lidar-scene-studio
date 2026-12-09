@@ -979,6 +979,8 @@ function renderWeather() {   // đưa thiết lập trong công thức lên các
   for (const [id, d] of [["rate", 25], ["spray", 0], ["wet", 1], ["v", 50], ["p", 0.3], ["rings", 2], ["sector", 30], ["ghosts", 300]]) if (document.activeElement !== $("w-" + id)) $("w-" + id).value = w[id] ?? d;
   weatherFields();
 }
+// kéo cường độ mưa thì độ ướt mặt đường đi theo (giống weather.road_wetness, WET_RSAT = 4 mm/h); vẫn chỉnh tay được sau đó
+$("w-rate").addEventListener("input", () => { const rate = Number($("w-rate").value); $("w-wet").value = Math.round(10 * (1 - Math.exp(-rate / 4))) / 10; });
 $("w-box").addEventListener("input", weatherFields);
 $("w-box").addEventListener("change", () => {
   const w = { model: wModel() };

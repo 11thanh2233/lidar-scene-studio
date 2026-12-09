@@ -3,8 +3,8 @@
 Ba mô hình, cùng giao diện, để so baseline -> pilot:
   naive  đúng câu chữ của đề: bỏ ngẫu nhiên ĐỀU p% số điểm + nhiễu Gauss (baseline; thực chất là lỗi mật độ cảm biến)
   sensor lỗi cảm biến, không phải thời tiết: vòng quét chết, góc bị che kín, điểm ma do nhiễu chéo (sensor_fault)
-  fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + tán xạ ngược của sương: β = 0,046/V,
-         công suất dọc tia ∝ β·exp(-2αr)/r² nên điểm sương dồn sát cảm biến (Hahner 2021)
+  fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + tán xạ ngược của màn sương theo
+         từng tia (soft target, như LiDAR_fog_sim): tia nào có tiếng vọng sương mạnh hơn vật thì điểm dời về ~4–5 m
   rain   cùng cơ chế với α theo cường độ mưa (mm/h) + mặt đường ướt (khớp với mưa thật nuScenes) + điểm giọt mưa gần
 
 Cơ chế chung (phụ thuộc KHOẢNG CÁCH và ĐỘ PHẢN XẠ, không bỏ đều):
@@ -53,6 +53,22 @@ def rain_alpha(rate: float, model: str = "lisa") -> float:
 WET_LMAX, WET_R0, WET_S = 0.60, 6.0, 8.0  # tỉ lệ mất tối đa, khoảng cách bắt đầu mất (m), độ dài đặc trưng (m)
 WET_DIM = 0.87                             # mức giảm intensity của mặt đường còn lại
 
+# Độ ướt theo cường độ mưa (khi không truyền wet): màng nước phủ kín độ nhám mặt đường rất nhanh (Gallaway 1979: độ dày
+# màng nước ∝ I^0,59, vượt độ nhám ~1 mm ngay ở mưa vừa), nên từ khoảng 10 mm/h đường đã ướt hẳn như ngày mưa nuScenes
+# (wet = 1); mưa to hơn không làm đường "ướt hơn", cái tăng thêm là giọt mưa gần cảm biến và suy giảm α.
+# ponytail: dạng bão hoà 1 - exp(-rate/WET_RSAT); WET_RSAT chọn theo lý thuyết, chưa khớp dữ liệu (nuScenes không ghi mm/h).
+WET_RSAT = 4.0  # mm/h: 2 mm/h -> 0,39; 5 -> 0,71; 10 -> 0,92; 25 -> 1,00
+
+
+def road_wetness(rate: float) -> float:
+    return 1 - math.exp(-max(rate, 0) / WET_RSAT)
+
+
+# Giọt mưa gần cảm biến: hiệu chỉnh theo mưa thật nuScenes trainval blob 06 (600 frame mưa / 200 khô của tập train, kiểm tra
+# trên val; 200 cấu hình, chấm bằng tổng 6 khoảng cách phân bố điểm). Tốt nhất: 120 điểm ở 25 mm/h trong 1,5–4 m
+# (cũ 3·mm/h trong 1,5–8 m). Tổng khoảng cách train/val: cũ 0,93/1,27, mới 0,90/1,25. Chi tiết: calib_rain_blob06.md.
+CLUTTER_PER_MMH, CLUTTER_RMAX = 4.8, 4.0
+
 
 def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
     R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1.0)
@@ -65,34 +81,32 @@ def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
     return m
 
 
-# Tán xạ ngược của sương (Hahner và cộng sự 2021, theo Rasshofer 2011): β = 0,046/V (1/(m·sr)).
-# ponytail: FOG_GAIN gộp π·(độ dài xung c·τ/2)·hàm chồng lấp tia–thu thành một hằng số, chưa khớp sương thật
-# (bộ DENSE có sương buồng 10–100 m là nguồn để khớp). Mốc hiện tại: 20 frame nuScenes, sương 50 m cho 1,4% điểm sương
-# (bản cũ 1,0%), 20 m cho 9,5%, từ 100 m gần như không có; điểm sương nằm ở 1,5–2,2 m.
-FOG_GAIN = 0.04
-R_NEAR = 1.5  # tầm gần nhất cảm biến còn đo (m)
+# Sương: tán xạ ngược của màn sương (soft target), theo Hahner et al., "Fog Simulation on Real LiDAR Point Clouds"
+# (ICCV 2021, code LiDAR_fog_sim). Công suất sương nhận được ở khoảng cách R:
+#   P_soft(R) ∝ β · ∫ w(R − r) · ξ(r) · exp(−2αr) / r² dr
+# w = xung sin² dài 2τ_H, ξ = vùng chồng lấn chùm phát/thu (0 dưới R1, 1 trên R2). Vật rắn: P_hard ∝ (ρ/π)·exp(−2αR)/R².
+# So với vật như code gốc (fog_simulation.py): coi mọi vật có cùng hệ số phản xạ γ = 1e-6 nên tỉ số
+#   P_soft / P_hard = (2/c)·I(R)·R²·π·β/γ / exp(−2αR)      (I tính theo m, 2/c đổi sang tích phân theo thời gian như gốc)
+# chỉ phụ thuộc khoảng cách: vật càng xa càng dễ thua sương. Tia nào sương thắng thì điểm dời về đỉnh của P_soft
+# (≈ 4,6–4,7 m, gần như không đổi theo tầm nhìn); sương dày chỉ kéo ngưỡng khoảng cách vào gần hơn. Hằng số lấy nguyên của LiDAR_fog_sim.
+FOG_BETA_V = 0.046            # β = 0,046 / V (1/(m·sr)), MOR = V
+FOG_TAU_H = 20e-9             # độ rộng nửa công suất của xung (s)
+FOG_R1, FOG_R2 = 0.9, 1.0     # ξ(R) tăng tuyến tính từ 0 ở R1 tới 1 ở R2 (m)
+FOG_GAMMA = 1e-6              # hệ số phản xạ quy ước của vật rắn trong LiDAR_fog_sim
 
 
-def backscatter(R, alpha, beta, rng):
-    """Mỗi tia (tầm R): chọn chỗ tán xạ r trên [R_NEAR, R] theo mật độ exp(-2αr)/r², trả (r, snr của điểm sương).
-
-    snr cùng mốc với margin(): vật phản xạ ρ_min ở tầm xa nhất vừa đủ ngưỡng. Lớp sương dày dr ở tầm r dội về như
-    một vật có ρ tương đương FOG_GAIN·β, nên snr = FOG_GAIN·β/ρ_min·(R_max/r)²·exp(-2αr).
-    ponytail: lấy một chỗ ngẫu nhiên theo mật độ thay cho đỉnh của dạng sóng (cần mô hình xung và hàm chồng lấp).
-    """
-    g = np.geomspace(R_NEAR, max(R.max(), 2 * R_NEAR), 512)
-    pdf = np.exp(-2 * alpha * g) / g ** 2
-    cdf = np.concatenate([[0.0], np.cumsum((pdf[1:] + pdf[:-1]) / 2 * np.diff(g))])
-    r = np.interp(rng.random(len(R)) * np.interp(R, g, cdf), cdf, g)
-    snr = FOG_GAIN * beta / RHO_MIN * (np.percentile(R, 99.5) / r) ** 2 * np.exp(-2 * alpha * r)
-    return r, np.where(R > R_NEAR, snr, 0.0)
+def fog_profile(alpha: float, dr: float = 0.02, rmax: float = 20.0):
+    """(R, I): I(R) = ∫ w(R − r) ξ(r) exp(−2αr) / r² dr, w có đỉnh 1 (đơn vị m⁻¹). Tiếng vọng sương = β·I(R)."""
+    R = np.arange(dr, rmax, dr)
+    L = 3e8 * FOG_TAU_H                         # xung dài 2τ_H theo thời gian = cτ_H theo khoảng cách
+    w = np.sin(np.pi * np.arange(0, L, dr) / L) ** 2
+    g = np.clip((R - FOG_R1) / (FOG_R2 - FOG_R1), 0, 1) * np.exp(-2 * alpha * R) / R ** 2
+    return R, np.convolve(g, w)[: len(R)] * dr
 
 
-def attenuate(pts, alpha, rng, ground=None, wet=0.0, beta=0.0, clutter=0):
-    """Trả point cloud mới. beta = hệ số tán xạ ngược (1/(m·sr)), 0 = không có điểm sương; clutter = số điểm giọt mưa.
-
-    Tia nào có điểm sương mạnh hơn cả ngưỡng lẫn vật thật trên tia thì cảm biến trả điểm sương thay cho vật:
-    sương càng dày càng nhiều điểm sương, vật xa và tối bị thay trước.
+def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, beta=0.0):
+    """Trả point cloud mới. beta > 0 = hệ số tán xạ ngược của sương (1/(m·sr)), so tiếng vọng sương với vật theo từng tia;
+    scatter = (cũ, chỉ để so sánh) tỉ lệ điểm mất biến thành điểm gần theo phân bố mũ; clutter = số điểm giọt mưa.
 
     wet ∈ [0, 1] = độ ướt mặt đường; 1 tái hiện ngày mưa của nuScenes. Mặt đường ướt phản xạ gương nên điểm mặt đất
     mất dần theo khoảng cách (góc tới càng sượt càng mất), điểm tối mất trước, điểm còn lại tối đi.
@@ -116,17 +130,27 @@ def attenuate(pts, alpha, rng, ground=None, wet=0.0, beta=0.0, clutter=0):
     pts[:, 3] *= t
     if ground is not None and wet > 0:
         pts[ground, 3] *= 1 - WET_DIM * wet
-    near = np.zeros(len(pts), bool)
-    if beta > 0:
-        r_fog, snr_fog = backscatter(R, alpha, beta, rng)
-        near = (snr_fog >= 1) & (snr_fog > np.where(lost, 0, snr))
-        pts[near, :3] *= (r_fog[near] / R[near])[:, None]
-        pts[near, 3] = pts[:, 3].min()
+    near = lost & (rng.random(len(pts)) < scatter)
+    # (cũ) điểm tán xạ ngược kéo về gần theo phân bố mũ trung bình 1/(2α): sai với lý thuyết khi sương mỏng, chỉ giữ để so.
+    r_new = np.clip(rng.exponential(1 / (2 * alpha), near.sum()), 1.5, R[near])
+    pts[near, :3] *= (r_new / R[near])[:, None]
+    pts[near, 3] = pts[:, 3].min()
+    if beta > 0 and len(pts):
+        # Như LiDAR_fog_sim: sương thắng khi P_soft > P_hard của chính tia đó (tỉ số ở chú thích FOG_GAMMA).
+        Rp, I = fog_profile(alpha)
+        ratio = (2 / 3e8) * I.max() * R ** 2 * np.pi * beta / FOG_GAMMA / t
+        fog = (ratio > 1) & (R > Rp[I.argmax()])  # sương chỉ nằm trước vật
+        # Vị trí: đỉnh của I(R); ponytail: rải theo chính đường I(R) trong vùng I ≥ ½ đỉnh để thành đám mây thay vì vỏ cầu mỏng.
+        sel = I >= 0.5 * I.max()
+        r_fog = rng.choice(Rp[sel], fog.sum(), p=I[sel] / I[sel].sum()) + rng.uniform(-0.01, 0.01, fog.sum())
+        pts[fog, :3] *= (r_fog / np.linalg.norm(pts[fog, :3], axis=1).clip(1e-6))[:, None]
+        pts[fog, 3] = pts[:, 3].min()  # ρ tương đương của màn sương ≈ π·β·R²·I < 0,05: tối nhất cảnh
+        near |= fog
     out = pts[~lost | near]
-    if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–8 m
+    if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–CLUTTER_RMAX m
         src = pts[rng.integers(0, len(pts), clutter)].copy()
         r = np.linalg.norm(src[:, :3], axis=1)
-        src[:, :3] *= (rng.uniform(1.5, 8, clutter) / np.maximum(r, 1e-6))[:, None]
+        src[:, :3] *= (rng.uniform(1.5, CLUTTER_RMAX, clutter) / np.maximum(r, 1e-6))[:, None]
         src[:, 3] = pts[:, 3].min()
         out = np.vstack([out, src])
     return out
@@ -201,10 +225,13 @@ def sensor_fault(pts, rng, rings=0, sector=0.0, ghosts=0):
                  "sector_at_deg": round(at, 1) if sector > 0 else None, "ghosts": int(ghosts)}
 
 
-def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=1.0, spray=0.0,
+def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=None, spray=0.0,
              rings=0, sector=0.0, ghosts=0):
     """Áp một điều kiện thời tiết (hoặc lỗi cảm biến, model = "sensor") lên một frame. Trả (points, params).
-    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor"."""
+    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor".
+
+    wet = None: độ ướt mặt đường tự suy ra từ cường độ mưa (road_wetness); truyền số 0–1 để đặt tay.
+    """
     if model == "sensor":
         return sensor_fault(pts, rng, rings, sector, ghosts)
     if model == "naive":
@@ -214,17 +241,19 @@ def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0,
     ground = np.abs(Ground(pts, boxes).h) < 0.15
     if model == "fog":
         alpha = 3.0 / v * alpha_scale
-        beta = 0.046 / v
+        beta = FOG_BETA_V / v
         return (attenuate(pts, alpha, rng, ground, beta=beta),
                 {"model": "fog", "visibility_m": v, "alpha": round(alpha, 5), "beta": round(beta, 6)})
     n_spray = 0
     if spray > 0:
         pts, n_spray = spray_points(pts, boxes, rng, spray)
         ground = np.abs(Ground(pts, boxes).h) < 0.15
+    if wet is None:
+        wet = road_wetness(rate)
     alpha = rain_alpha(rate, rain_model) * alpha_scale
-    out = attenuate(pts, alpha, rng, ground, wet, clutter=int(3 * rate))
+    out = attenuate(pts, alpha, rng, ground, wet, scatter=0.0, clutter=int(round(CLUTTER_PER_MMH * rate)))
     return out, {"model": "rain", "rate_mm_h": rate, "alpha": round(alpha, 5), "rain_model": rain_model,
-                 "wetness": wet, "spray": spray, "spray_points": n_spray}
+                 "wetness": round(wet, 3), "spray": spray, "spray_points": n_spray}
 
 
 def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
@@ -311,7 +340,8 @@ if __name__ == "__main__":
     ap.add_argument("--p", type=float, default=0.3, help="naive: tỉ lệ bỏ điểm")
     ap.add_argument("--rain-model", choices=["lisa", "goodin"], default="lisa")
     ap.add_argument("--alpha-scale", type=float, default=1.0, help="núm hiệu chỉnh α theo dữ liệu mưa thật")
-    ap.add_argument("--wet", type=float, default=1.0, help="rain: độ ướt mặt đường 0–1 (1 = như ngày mưa của nuScenes)")
+    ap.add_argument("--wet", type=float, default=None,
+                    help="rain: độ ướt mặt đường 0–1 (1 = như ngày mưa của nuScenes); bỏ trống = tự suy từ --rate")
     ap.add_argument("--spray", type=float, default=0.0, help="rain: bụi nước sau xe đang chạy, 0–1 (0 = tắt)")
     ap.add_argument("--rings", type=int, default=0, help="sensor: số vòng quét chết")
     ap.add_argument("--sector", type=float, default=0.0, help="sensor: góc phương vị bị che kín (độ)")

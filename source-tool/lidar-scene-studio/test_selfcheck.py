@@ -90,19 +90,19 @@ def demo():
     naive, _ = simulate(scene, [], "naive", np.random.default_rng(1), p=0.3)
     assert len(fog) < len(scene) and far(fog) < 0.5 * far(scene)
 
-    # điểm sương (tán xạ ngược ∝ β·exp(-2αr)/r²): dồn sát cảm biến ở mọi tầm nhìn, sương càng loãng càng ít,
-    # không trôi ra xa theo V. Tia gốc đều ở 3–80 m nên điểm nào dưới 3 m là điểm sương
+    # điểm sương (soft target như LiDAR_fog_sim): dồn về đỉnh tiếng vọng sương ~4–5 m ở mọi tầm nhìn, sương càng loãng
+    # càng ít, không trôi ra xa theo V. Tia gốc đều ở 8–80 m nên điểm nào dưới 7 m là điểm sương
     n_ray = 20000
     g = np.random.default_rng(3)
-    R_ray, az_ray = g.uniform(3, 80, n_ray), g.uniform(0, 2 * np.pi, n_ray)
+    R_ray, az_ray = g.uniform(8, 80, n_ray), g.uniform(0, 2 * np.pi, n_ray)
     rays = np.column_stack([R_ray * np.cos(az_ray), R_ray * np.sin(az_ray), np.zeros(n_ray), g.random(n_ray)])
     near_r = {}
     for v in (20, 50, 300):
         out = attenuate(rays, 3 / v, np.random.default_rng(4), beta=0.046 / v)
         r = np.linalg.norm(out[:, :3], axis=1)
-        near_r[v] = r[r < 3]
+        near_r[v] = r[r < 7]
     assert len(near_r[20]) > len(near_r[50]) > 0 and len(near_r[300]) == 0
-    assert np.median(near_r[20]) < 2.5 and np.median(near_r[50]) < 2.5
+    assert 3 < np.median(near_r[20]) < 6 and 3 < np.median(near_r[50]) < 6
     assert abs(len(naive) / len(scene) - 0.7) < 0.02 and abs(far(naive) - far(scene)) < 0.02
 
     # bụi nước: xe ở x = 15 chạy ra xa, tường ở x = 30. Tia tới tường xuyên qua khối bụi sau đuôi xe (x từ 6 tới 13):
