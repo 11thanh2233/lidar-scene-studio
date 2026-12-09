@@ -139,7 +139,7 @@ def exclude_path(name: str) -> Path:
 def excluded(name: str) -> set[str]:
     """Mã các mẫu người dùng đã loại khỏi kho (nhãn sai, điểm bẩn): mọi lần chèn sau đều bỏ qua."""
     p = exclude_path(name)
-    return set(json.loads(p.read_text())) if p.is_file() else set()
+    return set(json.loads(p.read_text(encoding="utf-8"))) if p.is_file() else set()
 
 
 def get_bank(name: str):
@@ -274,7 +274,7 @@ def frame_brief(name: str, fid: str, image: bool = False) -> dict:
 
 def spec_reference() -> dict:
     return {"reference": scenespec.REFERENCE, "meshes": mesh.names(),
-            "scenarios": [{"file": f.name, "spec": json.loads(f.read_text())} for f in sorted(SCENARIOS.glob("*.json"))]}
+            "scenarios": [{"file": f.name, "spec": json.loads(f.read_text(encoding="utf-8"))} for f in sorted(SCENARIOS.glob("*.json"))]}
 
 
 def spec_preview(body: dict) -> dict:
@@ -702,7 +702,7 @@ def run_dir(rid: str) -> Path:
 
 
 def read_meta(rid: str) -> dict:
-    return json.loads((run_dir(rid) / "meta.json").read_text())
+    return json.loads((run_dir(rid) / "meta.json").read_text(encoding="utf-8"))
 
 
 def write_meta(meta: dict):
@@ -712,7 +712,7 @@ def write_meta(meta: dict):
 def list_runs() -> list[dict]:
     out = []
     for p in sorted(RUNS.glob("*/meta.json"), reverse=True):
-        m = json.loads(p.read_text())
+        m = json.loads(p.read_text(encoding="utf-8"))
         if m["status"] == "running" and JOB["id"] != m["id"]:  # server bị tắt giữa chừng
             m.update(status="error", error="Bị ngắt giữa chừng (server đã tắt).", error_en="Interrupted (the server was closed).")
         out.append(m)
