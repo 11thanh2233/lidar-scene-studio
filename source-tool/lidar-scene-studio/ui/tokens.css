@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(13.5% 0.012 235); --color-paper-2: oklch(17% 0.014 235); --color-paper-3: oklch(21% 0.016 235);
+  --color-ink: oklch(95% 0.006 230); --color-ink-2: oklch(82% 0.012 230); --color-muted: oklch(66% 0.016 230);
+  --color-rule: oklch(27% 0.014 235); --color-rule-2: oklch(34% 0.016 235);
+  --color-accent: oklch(89% 0.19 126); --color-accent-hi: oklch(93% 0.17 126); --color-accent-ink: oklch(19% 0.04 126); --color-focus: oklch(89% 0.19 126);
+  --point-lo: oklch(42% 0.04 245); --point-mid: oklch(70% 0.04 232); --point-hi: oklch(96% 0.02 215);
+  --color-slot: oklch(21% 0.016 235);
+  /* chữ hệ thống: bản .exe chạy không cần mạng nên không tải Geologica; Segoe UI Variable có sẵn trên Windows 10/11 */
+  --font-display: "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, sans-serif; --font-body: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --radius-card: 4px; --radius-pill: 999px; --rule-hair: 1px; --tick: 10px;
+  --shadow-card: none;
+  --tracking-display: -0.02em; --display-weight: 400;
+  --color-field: oklch(52% 0.016 230); --color-real: oklch(72% 0.04 230); --color-scrim: oklch(8% 0.01 235 / 0.6);
+  --color-on-error: oklch(16% 0.03 27);
+  /* bóng và mặt sáng của khối low poly trên canvas (độ đậm đặt bằng globalAlpha) */
+  --shade: oklch(0% 0 0); --lit: oklch(100% 0 0); --edge-shade: oklch(0% 0 0 / 0.28);
+  --hairline-plate: var(--color-paper-2); --hairline-hi: var(--color-focus); --hairline-edge: var(--color-muted); --hairline-mid: var(--color-rule-2); --hairline-lo: var(--color-rule);
+  /* tên cũ mà phần vẽ canvas trong app.html đọc bằng getComputedStyle */
+  --bg: var(--color-paper); --surface: var(--color-paper-2); --fg: var(--color-ink); --muted: var(--color-muted); --line: var(--color-rule-2);
+  --ok: var(--color-accent); --bad: var(--color-error); --ground: var(--point-lo); --pt: var(--point-mid); --real: var(--color-real); --on-ok: var(--color-accent-ink);
+}
+/* giao diện sáng: cùng hệ token, dựng lại theo dark-mode.md (không đảo màu); chọn ở Cài đặt hoặc theo hệ điều hành */
+[data-mode="light"] {
+  color-scheme: light;
+  --color-paper: oklch(96.5% 0.005 230); --color-paper-2: oklch(99.5% 0.002 230); --color-paper-3: oklch(93% 0.007 230);
+  --color-ink: oklch(21% 0.02 235); --color-ink-2: oklch(34% 0.018 235); --color-muted: oklch(48% 0.016 235);
+  --color-rule: oklch(89% 0.008 235); --color-rule-2: oklch(80% 0.012 235); --color-field: oklch(58% 0.014 235);
+  --color-accent: oklch(80% 0.2 128); --color-accent-hi: oklch(76% 0.2 128); --color-accent-ink: oklch(19% 0.05 126); --color-focus: oklch(46% 0.14 136);
+  --point-lo: oklch(76% 0.025 240); --point-mid: oklch(52% 0.03 235); --point-hi: oklch(28% 0.02 235);
+  --color-real: oklch(56% 0.04 235); --color-error: oklch(56% 0.19 30); --color-success: oklch(52% 0.13 150); --color-on-error: oklch(99% 0.005 30);
+  --color-slot: oklch(93% 0.007 230); --color-scrim: oklch(20% 0.02 235 / 0.35);
+  --ok: oklch(60% 0.18 134);   /* vật chèn trên canvas: chanh đậm để đọc được trên nền sáng */
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-mode]) {
+    color-scheme: light;
+    --color-paper: oklch(96.5% 0.005 230); --color-paper-2: oklch(99.5% 0.002 230); --color-paper-3: oklch(93% 0.007 230);
+    --color-ink: oklch(21% 0.02 235); --color-ink-2: oklch(34% 0.018 235); --color-muted: oklch(48% 0.016 235);
+    --color-rule: oklch(89% 0.008 235); --color-rule-2: oklch(80% 0.012 235); --color-field: oklch(58% 0.014 235);
+    --color-accent: oklch(80% 0.2 128); --color-accent-hi: oklch(76% 0.2 128); --color-accent-ink: oklch(19% 0.05 126); --color-focus: oklch(46% 0.14 136);
+    --point-lo: oklch(76% 0.025 240); --point-mid: oklch(52% 0.03 235); --point-hi: oklch(28% 0.02 235);
+    --color-real: oklch(56% 0.04 235); --color-error: oklch(56% 0.19 30); --color-success: oklch(52% 0.13 150); --color-on-error: oklch(99% 0.005 30);
+    --color-slot: oklch(93% 0.007 230); --color-scrim: oklch(20% 0.02 235 / 0.35);
+  --ok: oklch(60% 0.18 134);   /* vật chèn trên canvas: chanh đậm để đọc được trên nền sáng */
+  }
+}

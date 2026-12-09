@@ -1,0 +1,84 @@
+name: Release LiDAR Scene Studio (Windows, macOS, Linux)
+
+# Đẩy tag studio-v<phiên bản> (ví dụ studio-v0.3.0) là dựng bản cài cho cả ba hệ điều hành rồi gắn vào bản phát hành của tag đó.
+# Bản không ký: Windows SmartScreen và macOS Gatekeeper sẽ hỏi lần mở đầu (xem source-tool/lidar-scene-studio/desktop/BUILD.md).
+# Repo riêng tư: phút chạy macOS tính gấp 10 lần Linux, Windows gấp 2.
+on:
+  push:
+    tags: ["studio-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Phiên bản để dựng thử (không phát hành), ví dụ 0.3.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            file: dist/*-setup.exe
+          - os: macos-latest
+            file: dist/*.dmg
+          - os: ubuntu-22.04
+            file: dist/*.AppImage
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: source-tool/lidar-scene-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Phiên bản
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version }}"
+          [ -n "$V" ] || V="${GITHUB_REF_NAME#studio-v}"
+          grep -q "VERSION = \"$V\"" support.py || { echo "support.py VERSION khác $V"; exit 1; }
+          echo "V=$V" >> "$GITHUB_ENV"
+      - name: Windows (PyInstaller + Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          ./desktop/build_exe.ps1 -Version $env:V
+      - name: Linux (thư viện cho Qt WebEngine và appimagetool)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6
+          sudo curl -fsSL -o /usr/local/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          sudo chmod +x /usr/local/bin/appimagetool
+      - name: macOS, Linux
+        if: runner.os != 'Windows'
+        run: sh desktop/build_unix.sh "$V"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-${{ runner.os }}
+          path: source-tool/lidar-scene-studio/${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/studio-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Gắn ba bản cài vào bản phát hành của tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l out
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "LiDAR Scene Studio ${GITHUB_REF_NAME#studio-v}" --notes "Bản cài cho Windows (.exe), macOS (.dmg) và Linux (.AppImage)."
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber

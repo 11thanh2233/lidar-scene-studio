@@ -42,6 +42,7 @@ from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 ROOT = Path(__file__).resolve().parent
+RUNS = Path(os.environ.get("STUDIO_HOME") or ROOT) / "runs"   # cùng chỗ với app.py
 PORT = int(os.environ.get("STUDIO_PORT", "8932"))
 BASE = f"http://127.0.0.1:{PORT}/api/"
 
@@ -63,7 +64,7 @@ If part of the request cannot be expressed (no such class or model, no ego pose 
 say so plainly instead of dropping it silently."""
 
 # ---------------------------------------------------------------- nhật ký
-LOG = ROOT / "runs" / "mcp_calls.jsonl"
+LOG = RUNS / "mcp_calls.jsonl"
 LOG_MAX = 5_000_000   # quá cỡ này thì đổi tên thành .jsonl.1 (đè bản cũ) và ghi file mới
 SESSION = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"   # stdio: một tiến trình là một phiên
 CLIENT: dict = {}
@@ -166,8 +167,8 @@ def ensure_app() -> None:
     """Bật app.py nếu chưa chạy. Nó sống tách khỏi tiến trình này (start_new_session) để lô chạy tiếp sau khi phiên AI đóng."""
     if _up():
         return
-    (ROOT / "runs").mkdir(exist_ok=True)
-    log = (ROOT / "runs" / "app.log").open("ab")
+    RUNS.mkdir(parents=True, exist_ok=True)
+    log = (RUNS / "app.log").open("ab")
     t0 = time.monotonic()
     subprocess.Popen([studio_python(), "-I", str(ROOT / "app.py")], cwd=ROOT,
                      stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
@@ -213,7 +214,7 @@ def q(**kw) -> str:
 
 
 def _files(run_id: str, names) -> list[str]:
-    return [str(ROOT / "runs" / run_id / n) for n in names]
+    return [str(RUNS / run_id / n) for n in names]
 
 
 # ---------------------------------------------------------------- tool
@@ -293,7 +294,7 @@ def _status(m: dict, job: dict) -> dict:
         if m.get(k) is not None:
             out[k] = m[k]
     if m["status"] == "done":
-        out["folder"] = str(ROOT / "runs" / m["id"])
+        out["folder"] = str(RUNS / m["id"])
         out["files"] = _files(m["id"], m.get("files", []))
     return out
 

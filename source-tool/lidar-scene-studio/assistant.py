@@ -81,10 +81,10 @@ def _text(content) -> str:
     return "\n".join(b["text"] for b in content if b.get("type") == "text").strip()
 
 
-def ask(prompt: str, dataset: str, run_tool, call=post, note=None) -> dict:
+def ask(prompt: str, dataset: str, run_tool, call=post, note=None, cfg=None) -> dict:
     """Vòng lặp công cụ. run_tool(tên, đầu vào) -> dict (lỗi thì raise). note(chuỗi): báo tiến độ cho giao diện.
     Trả {"spec": bản mô tả hoặc None, "preview": kết quả thử lần cuối, "message": lời Claude, "turns": số lượt}."""
-    cfg, note = settings(), note or (lambda s: None)
+    cfg, note = cfg or settings(), note or (lambda s: None)   # cfg: model và mức suy nghĩ chọn ở Cài đặt > AI
     messages = [{"role": "user", "content": f"Dataset: {dataset}\n\nRequest: {prompt}"}]
     for turn in range(1, MAX_TURNS + 1):
         note(f"Claude đang suy nghĩ (lượt {turn})")

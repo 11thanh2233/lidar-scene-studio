@@ -12,3 +12,17 @@ web/dev-samples/
 *.tar.bz2
 nuScenes-*.zip
 graphify-out/
+# bản .exe: môi trường build, thư mục build/dist của PyInstaller, ảnh chụp của Hallmark
+.venv-build/
+build/
+dist/
+.hallmark/
+# nhật ký lỗi, file báo lỗi, bản cập nhật tải về, CVAT cài tự động (khi chạy từ mã nguồn, thư mục dữ liệu là thư mục này)
+logs/
+exports/
+updates/
+cvat/
+webview/
+matplotlib/
+app.log
+desktop/wizard/

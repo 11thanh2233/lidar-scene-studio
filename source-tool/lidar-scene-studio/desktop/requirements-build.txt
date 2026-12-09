@@ -1,0 +1,7 @@
+# Gói để dựng bản cài (PyInstaller). Linux thêm pywebview[qt] trong workflow (cửa sổ Qt WebEngine).
+numpy
+scipy
+matplotlib
+pywebview
+pyinstaller
+pillow
