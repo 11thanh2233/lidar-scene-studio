@@ -54,10 +54,13 @@ def animal_asset(label):
     if label not in SOURCES:
         return None
     name, filename, axis, scale, credit, uid = SOURCES[label]
-    path = asset_path(Path(r"E:\BuildPhase") / "assets" / label / "candidates" / name / filename)
+    path = Path(r"E:\BuildPhase") / "assets" / label / "candidates" / name / filename
+    path = asset_path(str(path))
     if not path.is_file():
         raise FileNotFoundError(f"ANIMAL_DONOR_MISSING: {path}")
-    ASSETS[name] = dict(axis=axis, scale=scale, vehicle_credit=(credit, uid))
+    ASSETS[name] = dict(axis=axis, scale=scale, vehicle_credit=(credit, uid),
+                        contact_method="centered_corners", contact_node=None,
+                        contact_material=None)
     return AnimalCandidate(path)
 
 

@@ -4,14 +4,14 @@ import math
 import cv2
 import numpy as np
 
-from camera_composite_step5_v2 import NEAR_PLANE_M, camera_xyz, near_intersection, uv
+from camera_composite_step5_v2 import NEAR_PLANE_M, box_R, camera_xyz, near_intersection, uv
 
 
 def pose_matrix(box):
-    c, s = math.cos(box["yaw"]), math.sin(box["yaw"])
     transform = np.eye(4)
-    transform[:3, :3] = [[c, -s, 0], [s, c, 0], [0, 0, 1]]
-    transform[:3, 3] = [box["x"], box["y"], box["z"]-box["height"]/2]
+    rotation = box_R(box)
+    transform[:3, :3] = rotation
+    transform[:3, 3] = np.asarray([box["x"], box["y"], box["z"]])-rotation[:,2]*box["height"]/2
     return transform
 
 
