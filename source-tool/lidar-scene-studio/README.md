@@ -448,7 +448,22 @@ python3 -I detcheck.py score --out out_det                                      
 Khoảng 95%: bootstrap theo vật nguồn.
 
 - **Trong 20 m, detector tìm ra vật chèn của P1 như tìm ra vật nguồn**: ô tô 337/344 so với 344/344, người đi bộ 73% so với 72%. B0 dán cùng kho vật ở toạ độ cũ, không hạ theo mặt đất, không che khuất: mất gần nửa (76% → 41%).
-- **Còn một khoảng hở chưa giải thích: ô tô ở 20–50 m, 85% → 60%** (105 cặp). Đã loại hai nguyên nhân bằng phép đo riêng (không nằm trong script): độ cao mặt đất tại chỗ đặt lệch trung vị 1 cm so với lidarseg, và xoá thêm điểm scene nằm sau thân hộp không đổi kết quả. Khả năng còn lại là detector dựa vào bối cảnh với vật thưa điểm (xe đỗ thành hàng ở frame gốc, đứng một mình sau khi chèn); chưa kiểm chứng.
+- **Ô tô ở 20–50 m: tỉ lệ 0,81, dưới KPI 0,9; ghi là giới hạn.** Với 5 seed ở trên là 85% → 60% (105 cặp, tỉ lệ 0,71); chạy lại 10 seed (42–51, 220 cặp) là 83% → 68%, tỉ lệ 0,81, hiệu −15 (−26 … −5) điểm %. Tỉ lệ phụ thuộc mạnh vào ngưỡng chấm: 0,97 ở ngưỡng nới (≥ 0,1 / ≤ 2 m), 0,58 ở ngưỡng chặt (≥ 0,5 / ≤ 0,5 m); số chính vẫn là ngưỡng 0,3 / 1 m, hai ngưỡng kia chỉ để xem độ nhạy.
+  - **E6, bốn cách sửa không cách nào đưa lên 0,9** (vá tạm trong notebook, không sửa `insert.py`; 10 seed): kho vật lấy thêm điểm sát mép hộp 0,83; chỉ xoay ±20° 0,81; chênh mặt đất ≤ 0,1 m 0,82; chỉ nhận chỗ đặt còn ≥ 90% điểm 0,82. Nên nguyên nhân không nằm ở viền hộp kho vật, góc xoay, chênh mặt đất hay che khuất.
+  - **E7, bối cảnh chứ không phải khâu xử lý điểm** (10 seed, ô tô 20–50 m):
+
+    | Cách chèn | Cặp | Vật nguồn | Vật chèn | Tỉ lệ |
+    |---|---|---|---|---|
+    | P1 (như trên) | 220 | 83% | 68% | 0,81 |
+    | Cùng toạ độ, không xoay, sang scene khác, qua `insert.fit` | 125 | 82% | 67% | 0,82 |
+    | Cùng toạ độ, sang scene khác, dán thô (B0) | 456 | 82% | 27% | 0,33 |
+    | Chính frame gốc: xoá rồi dán lại y nguyên (kiểm tra phép đo) | 220 | 84% | 84% | 1,00 |
+    | Chính frame gốc, qua che khuất `core.occlude` | 218 | 84% | 84% | 1,00 |
+    | Chính frame gốc, qua `insert.fit` (bám mặt đất + che khuất) | 218 | 84% | 84% | 1,00 |
+
+    Chèn lại xe nguồn đúng chỗ cũ trong chính frame gốc, qua đúng các bước xử lý điểm của P1, vẫn được tìm ra 84% như xe thật: khâu xử lý điểm không làm hỏng xe (che khuất giữ 99,2% số điểm). Đưa cùng xe sang scene khác ở đúng toạ độ cũ, không xoay, thì tụt như P1: lỗi đi theo bối cảnh của scene đích, không theo góc xoay.
+  - **Detector vẫn thấy xe chèn nhưng kém tự tin hơn.** Trong 220 cặp P1, vật chèn trượt ngưỡng chính 71 lần, vật nguồn 37 lần. Phần trượt thêm (34) chủ yếu vì điểm số < 0,3 (41 so với 19), ít vì tâm lệch > 1 m (14 so với 11) hay cả hai (9 so với 6); 7 so với 1 trượt cả ngưỡng nới. Điểm số trung vị của detection gần nhất: 0,43 so với 0,58 (hiệu theo cặp −0,14); tâm lệch trung vị 0,32 m so với 0,27 m. `detcheck.py det` đặt intensity = 0 nên intensity không phải nguyên nhân.
+  - Chưa tách được yếu tố bối cảnh cụ thể nào (xe đỗ thành hàng ở frame gốc, đứng một mình sau khi chèn; mặt đất và vật xung quanh). Ở phép chèn lại trong frame gốc, chênh mặt đất bằng 0, nên bám mặt đất khi chênh khác 0 chỉ được E6 kiểm gián tiếp. Số E6/E7 chạy trên code ngày 08/12 (7177662), trước thay đổi nghiêng xe theo dốc trong `insert.py`/`core.py`. Script và bảng đầy đủ: `docs/detcheck-e6-e7/` (chạy trên Kaggle, PointPillars-FPN trên GPU).
 - **Kết luận không đổi khi đổi ngưỡng**: điểm số ≥ 0,1 và ≤ 2 m: P1 96% → 93%, B0 95% → 67%. Điểm số ≥ 0,5 và ≤ 0,5 m: P1 48% → 45%, B0 45% → 22%.
 - **Hộp**: với vật được tìm ra ở cả hai bên, tâm hộp của detector lệch cuboid của tool 0,12 m (vật nguồn: 0,12 m); góc xe 4 bánh lệch 3,1° (vật nguồn: 1,4°); điểm số trung vị 0,61 so với 0,64.
 - **Vật thật trong scene sau khi chèn**: 8.681 → 8.583 trên 11.677 vật được tìm ra (74% cả hai). Detection thừa tăng 0,15 mỗi frame cho 3 vật chèn.
@@ -724,7 +739,7 @@ run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"
 - **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
 - **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
-- **Ô tô chèn ở 20–50 m**: detector pretrained tìm ra 60% so với 85% của vật nguồn; chưa rõ nguyên nhân (`detcheck.py`).
+- **Ô tô chèn ở 20–50 m**: tỉ lệ tìm ra so với vật nguồn 0,81 (83% → 68%, 10 seed), dưới KPI 0,9. Nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (E7, mục 3 `detcheck.py`); chưa có cách sửa.
 - **Vật chèn vẫn dồn về gần** (96% trong 30 m) dù bản đồ đã cho phép đặt xa.
 - **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.
 - **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Đo trên nuScenes ở cùng điều kiện (`verify.py`, chế độ geom): checker bắt 65% xe bị dời lên vỉa hè/bãi/cỏ, và P1 hợp lệ thật tối đa 95% dù checker báo 99% (404 frame × 3 seed). Bộ VF cũng chỉ có 24 scene và 11 bẫy.
@@ -735,5 +750,5 @@ run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"
 1. Ít nhất một người thật duyệt `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score`, rồi so với `review_claude/review_claude.csv`.
 2. Đưa định nghĩa ở mục 2 cho mentor xác nhận: không miễn "không chồng" cho vật chèn, "đúng mặt đường" tính cả đáy hộp không nới, số chính là E1–E5.
 3. Kiểm chứng mô hình mưa trên dữ liệu chưa dùng để khớp: 16 scene mưa ở Singapore (gói `v1.0-trainval10_keyframes.tgz`, 6,2 GB trên kho AWS `motional-nuscenes`).
-4. Tìm nguyên nhân ô tô chèn ở 20–50 m bị detector bỏ sót nhiều hơn vật nguồn (`detcheck.py`: 60% so với 85%).
+4. Tách yếu tố bối cảnh làm detector kém tự tin với ô tô chèn ở 20–50 m (E7 đã loại khâu xử lý điểm và góc xoay): ví dụ chỉ chèn vào chỗ có xe đỗ cạnh, hoặc so với chèn vào chỗ trống trong chính scene gốc.
 5. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
