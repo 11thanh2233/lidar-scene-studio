@@ -646,7 +646,19 @@ function draw(canvas, pts, boxes, dashed, view, pins, zones) {
   }
   const rect = (b) => {   // 2D: đáy hộp; 3D: khung dây cả hộp
     if (!three) return line(ring(b, 0), true);
-    const lo = ring(b, b.base ?? 0), hi = ring(b, top(b));
+    const pitch = b.pitch || 0, roll = b.roll || 0;
+    const plane = z => {
+      if (!pitch && !roll) return ring(b, z);
+      const c = Math.cos(b.yaw), s = Math.sin(b.yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const cr = Math.cos(roll), sr = Math.sin(roll), w = z - (b.base + b.height / 2);
+      const hl = b.length / 2, hw = b.width / 2;
+      return [[hl,hw],[-hl,hw],[-hl,-hw],[hl,-hw]].map(([x,y]) => {
+        const cross = cr*y - sr*w, up = sr*y + cr*w;
+        const fore = cp*x + sp*up;
+        return [b.x + c*fore - s*cross, b.y + s*fore + c*cross, z-w-sp*x+cp*up];
+      });
+    };
+    const lo = plane(b.base ?? 0), hi = plane(top(b));
     ctx.beginPath(); path(lo, true); path(hi, true); lo.forEach((p, k) => path([p, hi[k]])); ctx.stroke();
   };
   ctx.strokeStyle = css("--real"); if (!solid) boxes.filter((b) => !b.syn).forEach(rect);
@@ -654,7 +666,7 @@ function draw(canvas, pts, boxes, dashed, view, pins, zones) {
   (dashed || []).forEach((b) => { ctx.strokeStyle = b.syn ? css("--bad") : css("--real"); rect(b); });
   ctx.setLineDash([]); ctx.lineWidth = 2.5 * dpr; ctx.font = `600 ${13 * dpr}px system-ui, sans-serif`;
   syn.forEach((b, i) => {
-    ctx.strokeStyle = bad(b) ? css("--bad") : css("--ok"); if (!solid) rect(b);
+    ctx.strokeStyle = bad(b) ? css("--bad") : css("--ok"); if (!solid || b.pitch || b.roll) rect(b);
     line([[b.x, b.y, top(b)], [b.x + b.length / 2 * Math.cos(b.yaw), b.y + b.length / 2 * Math.sin(b.yaw), top(b)]]);   // hướng đầu vật
     const q = to(b.x, b.y, top(b)); if (q) { ctx.fillStyle = css("--fg"); ctx.fillText(String(i + 1), q[0] + 8 * dpr, q[1] - 8 * dpr); }
   });

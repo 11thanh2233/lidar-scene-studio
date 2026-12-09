@@ -158,6 +158,54 @@ def disjoint(scene, rank, count):
     return best
 
 
+def triangle_tree(vertices, faces):
+    """AABB hierarchy in normalized asset coordinates, with original triangles."""
+    triangles = vertices[faces]
+    centroids = triangles.mean(axis=1)
+    def build(indices):
+        bounds = triangles[indices].reshape(-1,3)
+        lo,hi = bounds.min(axis=0),bounds.max(axis=0)
+        if len(indices)<=128:
+            return lo,hi,faces[indices]
+        axis = np.argmax(hi-lo)
+        half = len(indices)//2
+        order = np.argpartition(centroids[indices,axis],half)
+        return lo,hi,[build(indices[order[:half]]),build(indices[order[half:]])]
+    return build(np.arange(len(faces)))
+
+
+def cast_asset_tree(part, transform, directions):
+    import mesh
+
+    if "_ray_tree" not in part:
+        part["_ray_tree"] = triangle_tree(part["v"],part["f"])
+    # Rotate rays into the asset frame about the original LiDAR origin.
+    rotation = transform[:3,:3]
+    origin = -transform[:3,3] @ rotation
+    rays = directions @ rotation
+    parallel = np.abs(rays)<=1e-12
+    inverse = 1/np.where(parallel,1.,rays)
+    vertices = part["v"]-origin
+    result = np.full(len(rays),np.inf)
+    def visit(node, indices):
+        lo,hi,children = node
+        zero = parallel[indices]
+        feasible = ~(zero & ((origin<lo)|(origin>hi))).any(axis=1)
+        a,b = (lo-origin)*inverse[indices], (hi-origin)*inverse[indices]
+        start = np.where(zero,-np.inf,np.minimum(a,b)).max(axis=1)
+        end = np.where(zero,np.inf,np.maximum(a,b)).min(axis=1)
+        indices = indices[feasible & (end>=np.maximum(start,0.)) & (start<=result[indices])]
+        if not len(indices):
+            return
+        if isinstance(children,list):
+            for child in children:
+                visit(child,indices)
+        else:
+            result[indices] = np.minimum(result[indices],mesh.cast(vertices,children,rays[indices]))
+    visit(part["_ray_tree"],np.arange(len(rays)))
+    return result
+
+
 def raycast_scene(scene, asset, poses):
     import mesh
 
@@ -174,6 +222,9 @@ def raycast_scene(scene, asset, poses):
         mesh_asset = asset[pose["asset"]] if isinstance(asset,dict) else asset
         hit_depth = np.full(len(near), np.inf)
         for part in mesh_asset.parts:
+            if len(part["f"])>2048:
+                hit_depth = np.minimum(hit_depth,cast_asset_tree(part,pose["transform"],rays))
+                continue
             world = transform_points(part["v"], pose["transform"])
             active = world[np.unique(part["f"])]
             a = active.min(axis=0)*inverse

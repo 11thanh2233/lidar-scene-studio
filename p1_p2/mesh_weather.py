@@ -4,9 +4,11 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt
 
 import p2_render as p2
+from sensor_proof import camera_particle_state
+RAIN_EXPOSURE_S = .008
 
 
-def weather_scan(app, scene, poses, cloud, owners, counts, options, seed):
+def weather_scan(app, scene, poses, cloud, owners, counts, options, seed, provenance=None):
     if options["model"] == "none":
         return cloud, owners, counts
     boxes = scene.frame["boxes"] + [pose["box"] for pose in poses]
@@ -18,6 +20,8 @@ def weather_scan(app, scene, poses, cloud, owners, counts, options, seed):
     # Scattered returns and rain clutter must not inherit the truck instance.
     ids[np.linalg.norm(out[:, :3]-cloud[indices, :3], axis=1) > .12] = 0
     out = np.ascontiguousarray(out[:, :-1])
+    if provenance is not None:
+        provenance[id(out)] = (cloud,indices)
     updated = []
     for pose, row in zip(poses, counts):
         idx = np.flatnonzero(ids==row["id"])
@@ -85,7 +89,41 @@ def road_spray(rgb, cam, depth, boxes, vehicles, strength):
     return rgb*(1-opacity[:,:,None])+np.array([190,198,205])*opacity[:,:,None]
 
 
-def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground=None, boxes=(), vehicles=()):
+def render_rain_particles(rain, camera, depth, streaks):
+    xyz, transform = camera_particle_state(rain,camera)
+    start = xyz @ transform[:3,:3].T + transform[:3,3]
+    # 8 ms is a fixed exposure approximation, since per-image shutter time
+    # is not available in nuScenes. Diameter affects streak opacity.
+    end = start + RAIN_EXPOSURE_S*(rain["velocity"] @ transform[:3,:3].T)
+    K = camera["K"]
+    h,w = depth.shape
+    ids = np.zeros((h,w),np.int32)
+    hit_depth = np.full((h,w),np.inf,np.float32)
+    valid = np.flatnonzero((start[:,2]>.3)&(end[:,2]>.3))
+    aa = start[valid] @ K.T
+    bb = end[valid] @ K.T
+    uv = np.rint(aa[:,:2]/aa[:,2,None]).astype(int)
+    tails = np.rint(bb[:,:2]/bb[:,2,None]).astype(int)
+    for i,(x,y),(u,v) in zip(valid,uv,tails):
+        z = start[i,2]
+        if not (0<=x<w and 0<=y<h):
+            continue
+        n = min(96,max(abs(u-x),abs(v-y))+1)
+        xs = np.rint(np.linspace(x,u,n)).astype(int)
+        ys = np.rint(np.linspace(y,v,n)).astype(int)
+        inside = (xs>=0)&(xs<w)&(ys>=0)&(ys<h)
+        xs,ys = xs[inside],ys[inside]
+        zz = np.linspace(z,end[i,2],n)[inside]
+        shown = (zz+.05<depth[ys,xs])&(zz<hit_depth[ys,xs])
+        xs,ys,zz = xs[shown],ys[shown],zz[shown]
+        ids[ys,xs] = i+1
+        hit_depth[ys,xs] = zz
+        streaks[ys,xs] = np.uint8(np.clip(90+35000*rain["diameter"][i],0,255))
+    return ids,hit_depth
+
+
+def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground=None, boxes=(), vehicles=(),
+                rain=None,camera_sensor=None,proof=None):
     mode = options["model"]
     if mode not in ("fog","rain"):
         return image
@@ -132,11 +170,20 @@ def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground
         # Keep streaks visible when a full camera frame is reduced to a UI tile.
         count = int(850*strength*w*h/(1600*900))
         scale = w/1600
-        for x,y in zip(rng.integers(0,w,count),rng.integers(0,h,count)):
-            length = max(2,round(rng.integers(14,43)*scale))
-            width = max(1,round(rng.uniform(1.1,2.6)*scale))
-            opacity = int(rng.integers(145,256))
-            cv2.line(streaks,(int(x),int(y)),(int(x)-length//4,int(y)+length),opacity,width,cv2.LINE_AA)
+        if rain is not None and camera_sensor is not None:
+            ids,particle_depth = render_rain_particles(rain,camera_sensor,depth,streaks)
+            if proof is not None:
+                evidence = cv2.resize(supported.astype(np.uint8),(w,h),interpolation=cv2.INTER_NEAREST)>0
+                if mesh_depth is not None:
+                    evidence |= np.isfinite(mesh_depth)
+                proof.update(ids=ids,depth=particle_depth,scene_depth=depth,measured=evidence,
+                             streak_intensity=streaks)
+        else:
+            for x,y in zip(rng.integers(0,w,count),rng.integers(0,h,count)):
+                length = max(2,round(rng.integers(14,43)*scale))
+                width = max(1,round(rng.uniform(1.1,2.6)*scale))
+                opacity = int(rng.integers(145,256))
+                cv2.line(streaks,(int(x),int(y)),(int(x)-length//4,int(y)+length),opacity,width,cv2.LINE_AA)
         alpha = streaks[:,:,None].astype(np.float32)*(.13+.35*strength)/255.
         rgb = rgb*(1-alpha)+210*alpha
     return np.clip(np.rint(rgb),0,255).astype(np.uint8)

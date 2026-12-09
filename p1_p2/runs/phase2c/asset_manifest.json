@@ -9391,5 +9391,6097 @@
       "production_enabled": false
     },
     "metric_evidence": "Authored GLB scale, planar ground support; visual review only."
+  },
+  "Dennis_Posed_004": {
+    "id": "Dennis_Posed_004",
+    "path": "E:\\BuildPhase\\assets\\pedestrian\\candidates\\Dennis_Posed_004\\dennis_posed_004_-_male_standing_business_model.glb",
+    "bytes": 11278660,
+    "sha256": "ddea04e4f404009538d25eb994c93a9267389a4ba8cd7097a59e8e2f8e6b3613",
+    "license_sha256": "d34322f079750781e62c584853be4727ef2f4de19802d9fabda5b3de0690e31c",
+    "provenance": {
+      "author": "Renderpeople (https://sketchfab.com/renderpeople)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/dennis-posed-004-male-standing-business-model-e211ffd52a96416e89c0cc415a388d61",
+      "title": "Dennis Posed 004 - Male Standing Business Model",
+      "author_display": "Renderpeople",
+      "declared_source": "https://sketchfab.com/3d-models/dennis-posed-004-male-standing-business-model-e211ffd52a96416e89c0cc415a388d61",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.4497099876403816,
+      0.6418180084228515,
+      1.8711129921674727
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      6.199836730996777e-05,
+      -0.030978012084960954,
+      -0.009945999979972798
+    ],
+    "uniform_scale": 0.01,
+    "triangles": 99964,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.14274463544260055,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "rp_dennis_posed_004_100k_mat",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.6
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 8192,
+        "height": 8192,
+        "mime": "image/jpeg",
+        "sha256": "9c949f06ba20610ee215ddbf28bf7653a6f8d916eb1d2d5c30b3cc961ef4cbe4"
+      }
+    ],
+    "textures": 1,
+    "extensions_used": [],
+    "class_mapping": "pedestrian",
+    "contacts": {
+      "base": {
+        "point_m": [
+          -0.08059556961059611,
+          -0.092571226755778,
+          0.0
+        ],
+        "tread_samples": 21
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "pedestrian",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Fabienne_Percy_001": {
+    "id": "Fabienne_Percy_001",
+    "path": "E:\\BuildPhase\\assets\\pedestrian\\candidates\\Fabienne_Percy_001\\fabienne__percy_001_-_mother_and_child.glb",
+    "bytes": 13911992,
+    "sha256": "9beec6489177140f84ad2963667a167084d5883a86107408755343713886efad",
+    "license_sha256": "5844a15181fa6e15aa25ae671ff5667e4b55cbe124dffadd5f1e7045b23c4a81",
+    "provenance": {
+      "author": "Renderpeople (https://sketchfab.com/renderpeople)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/fabienne-percy-001-mother-and-child-8c9bfd4fb8a444b3a42a4fc31935a2fb",
+      "title": "Fabienne & Percy 001 - Mother and Child",
+      "author_display": "Renderpeople",
+      "declared_source": "https://sketchfab.com/3d-models/fabienne-percy-001-mother-and-child-8c9bfd4fb8a444b3a42a4fc31935a2fb",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.4781780052185059,
+      0.6542749786376953,
+      1.7141409796476363
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      0.037459001541138265,
+      0.08122749328613282,
+      -0.006312000155448958
+    ],
+    "uniform_scale": 0.01,
+    "triangles": 199850,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.1267090983080671,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "rp_fabienne_percy_posed_001_200k_mat",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.6
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 8192,
+        "height": 8192,
+        "mime": "image/jpeg",
+        "sha256": "88ddd6dc9a66f678497cc9a19a5261f8611d7d5f13d7299813df60bfcf7ae303"
+      }
+    ],
+    "textures": 1,
+    "extensions_used": [],
+    "class_mapping": "pedestrian",
+    "contacts": {
+      "base": {
+        "point_m": [
+          0.014406424342205681,
+          -0.09206765613732515,
+          0.0
+        ],
+        "tread_samples": 270
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "pedestrian",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Skylar_Breeze_Summer_Character": {
+    "id": "Skylar_Breeze_Summer_Character",
+    "path": "E:\\BuildPhase\\assets\\pedestrian\\candidates\\Skylar_Breeze_Summer_Character\\skylar_breeze_a_casual_summer_character_scan.glb",
+    "bytes": 20681896,
+    "sha256": "00c71836ff230cb4ab3ab7060eba878ccb96dc6543322fc2a16184e3738e8866",
+    "license_sha256": "62ba1ece646fb63332d8f06a815fe378ecc23204d54c74ae96221e4354c9ca88",
+    "provenance": {
+      "author": "XRProfXR (https://sketchfab.com/pinckneyb)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/skylar-breeze-a-casual-summer-character-scan-3d6c7bcbd19442f1a787ba4b3d75c2e5",
+      "title": "Skylar Breeze, a casual summer character scan",
+      "author_display": "XRProfXR",
+      "declared_source": "https://sketchfab.com/3d-models/skylar-breeze-a-casual-summer-character-scan-3d6c7bcbd19442f1a787ba4b3d75c2e5",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.3673868775367737,
+      0.8343629837036133,
+      1.8990192413330078
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.0003715306520462036,
+      -0.001663506031036377,
+      -0.9507241249084473
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 229198,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.16121177828816416,
+    "materials": [
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 2,
+          "texCoord": 2
+        },
+        "name": "material_0",
+        "normalTexture": {
+          "index": 3,
+          "texCoord": 3
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1,
+            "texCoord": 1
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/jpeg",
+        "sha256": "07cff2c64595bcf1adbc1ed38641d8d4afe77cae51e1681382abf34f3e79b925"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "07ce5be8dd78d1b49e3b17ca09bb2ac1f2eb03f173191bbaa281dd760862eff7"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/jpeg",
+        "sha256": "6ee86aeb549bf6bbc9e5ee22c5f7b0dbab1f11121234ebf80b603ce9f60b470b"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/jpeg",
+        "sha256": "258ec84dadadfd7677bd65e71fbbd336dc77d82cfa469ea195db9ef44a503604"
+      }
+    ],
+    "textures": 4,
+    "extensions_used": [],
+    "class_mapping": "pedestrian",
+    "contacts": {
+      "base": {
+        "point_m": [
+          -0.0038864980496859667,
+          0.03336557411490538,
+          0.0
+        ],
+        "tread_samples": 1252
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "pedestrian",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Woman_Walking_Arion_Digital": {
+    "id": "Woman_Walking_Arion_Digital",
+    "path": "E:\\BuildPhase\\assets\\pedestrian\\candidates\\Woman_Walking_Arion_Digital\\woman_walking.glb",
+    "bytes": 7708148,
+    "sha256": "79737397d54db849dbceb5b2a91ee2205701934f3422cbbeb4cabedf0728b729",
+    "license_sha256": "9946ec9c0c04ac1bba3e27ed86c70839f39d1f8a29ce8dbe133b0c4d5c464b98",
+    "provenance": {
+      "author": "Arion Digital (https://sketchfab.com/andrewswihart)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/woman-walking-7fdd3ab66966442db81cc8a7f4f741aa",
+      "title": "Woman Walking",
+      "author_display": "Arion Digital",
+      "declared_source": "https://sketchfab.com/3d-models/woman-walking-7fdd3ab66966442db81cc8a7f4f741aa",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.6397233737792642,
+      0.5473570861816406,
+      1.7159563918469551
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      0.8955984198570645,
+      -4.57763671690703e-08,
+      -0.8602502350179939
+    ],
+    "uniform_scale": 0.001,
+    "triangles": 14834,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.09686013624683647,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "material_0",
+        "normalTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.6
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "4918daf95081115f0722a6650194acfaa09ea79b5513104fdc38b60dbaf0f4fc"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "0a57d47d2dbd9e51ffbaca1d362c08bb639a43e02710c0738fc85767b3ababe6"
+      }
+    ],
+    "textures": 2,
+    "extensions_used": [],
+    "class_mapping": "pedestrian",
+    "contacts": {
+      "base": {
+        "point_m": [
+          -0.15784505849112107,
+          0.04006943398341535,
+          0.0
+        ],
+        "tread_samples": 8
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "pedestrian",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Casual_Teen_Portrait": {
+    "id": "Casual_Teen_Portrait",
+    "path": "E:\\BuildPhase\\assets\\pedestrian\\candidates\\Casual_Teen_Portrait\\casual_teen_portrait.glb",
+    "bytes": 24925196,
+    "sha256": "d004be3b226d0f21f86fac7653c88ebcac7588118ee1aa9f2eb50184917e428d",
+    "license_sha256": "dd403d3b8db2df280ee3e89c38f9d0b09b8ae36e183c7ec77a5389fbff2295c6",
+    "provenance": {
+      "author": "restore50 (https://sketchfab.com/restore50)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/casual-teen-portrait-afe657a795914012a1a0d448d6f04ed9",
+      "title": "Casual Teen Portrait",
+      "author_display": "restore50",
+      "declared_source": "https://sketchfab.com/3d-models/casual-teen-portrait-afe657a795914012a1a0d448d6f04ed9",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.41847315718769096,
+      0.6272460536129074,
+      1.8991262421623105
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      0.0012545749050332233,
+      -0.0008249721940956078,
+      -0.9506281018257141
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 221346,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.25086153628778146,
+    "materials": [
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "extensions": {
+            "KHR_texture_transform": {
+              "offset": [
+                1.9031e-05,
+                1.90735e-05
+              ],
+              "scale": [
+                15.9071,
+                16.0031
+              ]
+            }
+          },
+          "index": 2,
+          "texCoord": 2
+        },
+        "name": "Material_0",
+        "normalTexture": {
+          "extensions": {
+            "KHR_texture_transform": {
+              "offset": [
+                1.9031e-05,
+                1.90735e-05
+              ],
+              "scale": [
+                15.9071,
+                16.0031
+              ]
+            }
+          },
+          "index": 3,
+          "texCoord": 3
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "extensions": {
+              "KHR_texture_transform": {
+                "offset": [
+                  1.9031e-05,
+                  1.90735e-05
+                ],
+                "scale": [
+                  15.9071,
+                  16.0031
+                ]
+              }
+            },
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "extensions": {
+              "KHR_texture_transform": {
+                "offset": [
+                  1.9031e-05,
+                  1.90735e-05
+                ],
+                "scale": [
+                  15.9071,
+                  16.0031
+                ]
+              }
+            },
+            "index": 1,
+            "texCoord": 1
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "28c5acc9aa7860e567a8bd0ae8107b73109c126bf05bf327eb56ec2d1495de0c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "d09393658cc8e5092487c1b752e533124b5625361ebeb97dc8f431af22b21c9e"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "51261d7bb2b1c41a23b4dcd21195e1c41c76c28a46fcb030d66c04d0331cc960"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "fa533d4ab19ef3cf8fd619b22015b5f098f4e3c5497ba02cead7564cf1acc5a0"
+      }
+    ],
+    "textures": 4,
+    "extensions_used": [
+      "KHR_texture_transform"
+    ],
+    "class_mapping": "pedestrian",
+    "contacts": {
+      "left_sole": {
+        "point_m": [
+          -0.03936194469177064,
+          0.13629210680764892,
+          0.0
+        ],
+        "tread_samples": 670
+      },
+      "right_sole": {
+        "point_m": [
+          -0.05116328430292736,
+          -0.16564871751388413,
+          0.0
+        ],
+        "tread_samples": 734
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "pedestrian",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Full_Body_Scan_Clean_Pose": {
+    "id": "Full_Body_Scan_Clean_Pose",
+    "path": "E:\\BuildPhase\\assets\\pedestrian\\candidates\\Full_Body_Scan_Clean_Pose\\full_body_scan_-_clean_pose.glb",
+    "bytes": 28957432,
+    "sha256": "e555996e113029dc9e5bd8d9868c173be6391dac5bbba5c67a15eb9538cfb17f",
+    "license_sha256": "85026d2b380fcce82fcb2052d5e804275c6e95839378c5baeeec33a65a3799fd",
+    "provenance": {
+      "author": "OverseerThuror (https://sketchfab.com/OverseerThuror)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/full-body-scan-clean-pose-ae9559912f6240a8a87057911b69edd0",
+      "title": "Full Body Scan - Clean Pose",
+      "author_display": "OverseerThuror",
+      "declared_source": "https://sketchfab.com/3d-models/full-body-scan-clean-pose-ae9559912f6240a8a87057911b69edd0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.42653411202989977,
+      0.7966904407653754,
+      1.843902469763925
+    ],
+    "axes_file_to_project": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.02498255191927741,
+      -0.01860471541896566,
+      -0.0007849505421048299
+    ],
+    "uniform_scale": 0.01,
+    "triangles": 153880,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.37283934739627694,
+    "materials": [
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_unlit": {}
+        },
+        "name": "Default_OBJ.001",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 8192,
+        "height": 8192,
+        "mime": "image/jpeg",
+        "sha256": "49bac0c1ea6d31c1e519c72c7c2eb513d122ba7638c4792d3e5be19ca88682e7"
+      }
+    ],
+    "textures": 1,
+    "extensions_used": [
+      "KHR_materials_unlit"
+    ],
+    "class_mapping": "pedestrian",
+    "contacts": {
+      "left_sole": {
+        "point_m": [
+          -0.020721973933396372,
+          0.1343095065538914,
+          0.0
+        ],
+        "tread_samples": 560
+      },
+      "right_sole": {
+        "point_m": [
+          0.017995408441350218,
+          -0.09709357089075922,
+          0.0020026201045838295
+        ],
+        "tread_samples": 606
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "pedestrian",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "2011_Lamborghini_Aventador_LB_Works": {
+    "id": "2011_Lamborghini_Aventador_LB_Works",
+    "path": "E:\\BuildPhase\\assets\\car\\2011_Lamborghini_Aventador_LB_Works\\2011_lamborghini_aventador_lbworks_limited.glb",
+    "bytes": 15760884,
+    "sha256": "04555c8a8de557549cb750ad16e7733483031c61dbd3c8c0cd42cf0849a6c4cd",
+    "license_sha256": "3cca456b3b97fc45679b00b7294af24e56372951a367c60d3d6a9afd0505c96f",
+    "provenance": {
+      "author": "Ddiaz Design (https://sketchfab.com/ddiaz-design)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/2011-lamborghini-aventador-lbworks-limited-94a4c0fcd6e2456dbe6d4f10b872b828",
+      "title": "2011 Lamborghini Aventador LB★WORKS Limited",
+      "author_display": "Ddiaz Design",
+      "declared_source": "https://sketchfab.com/3d-models/2011-lamborghini-aventador-lbworks-limited-94a4c0fcd6e2456dbe6d4f10b872b828",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      4.780000000649131,
+      2.207759704061148,
+      1.0635777076831217
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.06602562277648572,
+      0.0,
+      -0.013336627213364113
+    ],
+    "uniform_scale": 97.19460284063834,
+    "triangles": 172515,
+    "degenerate_triangles": 12,
+    "area_ratio_near_footprint_floor": 0.009824562927471858,
+    "materials": [
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.13257183259987076
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011SeatBelt_Material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0699301,
+            0.0699301,
+            0.0699301,
+            1.0
+          ],
+          "metallicFactor": 0.46171569284782576,
+          "roughnessFactor": 0.48000146286160106
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          },
+          "KHR_materials_transmission": {
+            "transmissionFactor": 1.0
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011WindowA_Material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            0.25
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          },
+          "KHR_materials_transmission": {
+            "transmissionFactor": 1.0
+          }
+        },
+        "name": "RED_GLASS",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.5,
+            0.0,
+            0.0,
+            0.25
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          },
+          "KHR_materials_transmission": {
+            "transmissionFactor": 1.0
+          }
+        },
+        "name": "ORANGE_GLAS",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.876,
+            0.303227,
+            0.0,
+            0.25
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.028952469188477523
+          }
+        },
+        "name": "BLACK_GLASS",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.1386670892711292
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 1
+        },
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 5.897160829442527
+          }
+        },
+        "name": "material",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.8942628736559436
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.0
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011ManufacturerPlateB_Material",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 2
+          },
+          "metallicFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.13257183259987076
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011LightA_Material",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 3
+          },
+          "metallicFactor": 0.2971437627238483,
+          "roughnessFactor": 0.19961965598371345
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_clearcoat": {
+            "clearcoatFactor": 0.4373346661627921,
+            "clearcoatRoughnessFactor": 0.04
+          },
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.05
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Grille6A_Material",
+        "normalTexture": {
+          "index": 5,
+          "texCoord": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 4
+          },
+          "metallicFactor": 0.4,
+          "roughnessFactor": 0.48
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.07161926588728651
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Grille5A_Material",
+        "normalTexture": {
+          "index": 7
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 6
+          },
+          "metallicFactor": 0.364191586107691,
+          "roughnessFactor": 0.5470492862454438
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.09600029257232022
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Grille3A_Material",
+        "normalTexture": {
+          "index": 9
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 8
+          },
+          "metallicFactor": 0.44952517950530896,
+          "roughnessFactor": 0.3337153027513988
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.1630481159561629
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Grille2A_Material",
+        "normalTexture": {
+          "index": 11
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 10
+          },
+          "metallicFactor": 0.41295363947775837,
+          "roughnessFactor": 0.3459058160939157
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.08990503590106179
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Coloured_Material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.008119896746351989,
+            0.008119896746351989,
+            0.008119896746351989,
+            1.0
+          ],
+          "metallicFactor": 0.2118101693262303,
+          "roughnessFactor": 0.12647657592861233
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_clearcoat": {
+            "clearcoatFactor": 0.364191586107691,
+            "clearcoatRoughnessFactor": 0.04
+          },
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.05
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Carbon1_Material",
+        "normalTexture": {
+          "index": 13,
+          "texCoord": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 12
+          },
+          "metallicFactor": 0.4,
+          "roughnessFactor": 0.48
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.17523862929867975
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Base_Material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.38857261279272465
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.24838170935378087
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011BadgeA_Material",
+        "normalTexture": {
+          "index": 15
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 14
+          },
+          "metallicFactor": 0.236191196011264,
+          "roughnessFactor": 0.27276273603881457
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.10209554924357864
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011InteriorTillingA_Material",
+        "normalTexture": {
+          "index": 17
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 16
+          },
+          "metallicFactor": 0.21790542599748874,
+          "roughnessFactor": 0.5592397995879607
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.07771452255854494
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011InteriorA_Material",
+        "normalTexture": {
+          "index": 19,
+          "texCoord": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 18
+          },
+          "metallicFactor": 0.2118101693262303,
+          "roughnessFactor": 0.27276273603881457
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.07771452255854494
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011Grille1A_Material",
+        "normalTexture": {
+          "index": 21
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 20
+          },
+          "metallicFactor": 0.42514415282027523,
+          "roughnessFactor": 0.5104777462178932
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.1569528592849045
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011EngineA_Material",
+        "normalTexture": {
+          "index": 23,
+          "texCoord": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 22
+          },
+          "metallicFactor": 0.3946678694639831,
+          "roughnessFactor": 0.35809632943643255
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.059428752544769654
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011PaintA_Material",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 24
+          },
+          "metallicFactor": 0.08990503590106179,
+          "roughnessFactor": 0.21790542599748874
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.18133388596993819
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011_Wheel1A_3D_3DWheel6A_Material",
+        "normalTexture": {
+          "index": 26
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 25
+          },
+          "metallicFactor": 0.3459058160939157,
+          "roughnessFactor": 0.5104777462178932
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.07771452255854494
+          }
+        },
+        "name": "Lamborghini_LBAventadorLP7004RewardGold_2011CalliperGloss_Material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.6872401896843876,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.46171569284782576,
+          "roughnessFactor": 0.27276273603881457
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "b9fa11eaed16ae78ec205d06344bc84f38e85ff605656157e6a43135a2daf771"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "44b33d3995482b072a2402faa3b7857ccabc13bc47e71eb4be2cb20c7236f4ff"
+      },
+      {
+        "width": 512,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "22165d5a92eb75c4d2d2157a8ed960d0436a5925a9ad197c2fef29bbed01a3bb"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "944c942dbc06f3fb5e5cacb10cc575e0e51c4e5429ae0660744f22dc7e030ad6"
+      },
+      {
+        "width": 64,
+        "height": 64,
+        "mime": "image/png",
+        "sha256": "39cf8b86e9011082bde8b0c3e0e2521876c8f4af2a78f92348b5e67f35ea5f8c"
+      },
+      {
+        "width": 64,
+        "height": 64,
+        "mime": "image/png",
+        "sha256": "c9d120e29f870706d7a28b3843d4066d9e16d141c0da69ee7338d3d906456318"
+      },
+      {
+        "width": 64,
+        "height": 64,
+        "mime": "image/png",
+        "sha256": "1594ba1b741de7513e14c4311a4a96cd9d7fbd3c9bcc0954363e0521f12e2f13"
+      },
+      {
+        "width": 64,
+        "height": 64,
+        "mime": "image/png",
+        "sha256": "606269ffa64deb5d3468801026f72d3b8f801f5e4551dd3fa487816b7fc9e6d5"
+      },
+      {
+        "width": 64,
+        "height": 32,
+        "mime": "image/png",
+        "sha256": "ca66c23e4d412bb9926115d6e23cf146144d94b70ef20ee9695d5ae4ce064054"
+      },
+      {
+        "width": 64,
+        "height": 32,
+        "mime": "image/png",
+        "sha256": "2c3120713dead1e017ecada86169d8ad8efbbeca04761f10e00d9fba11c92fb3"
+      },
+      {
+        "width": 64,
+        "height": 32,
+        "mime": "image/png",
+        "sha256": "027fc47d42c41bb62e9aae5d76fd7e5f84c04a526a028d7e0c3e869744ac5b66"
+      },
+      {
+        "width": 64,
+        "height": 32,
+        "mime": "image/png",
+        "sha256": "33b72d0d57beff71173cac09e7f8ae0efabafa0b15a01749cb096e622babce34"
+      },
+      {
+        "width": 128,
+        "height": 128,
+        "mime": "image/png",
+        "sha256": "0b6ca0891f7381089cb7e824d8e5e7a76673b9120c31a170d8e840a236eae495"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "5c724c109178f7397eefdba7ca7347f0cb3a94db8b103fad17a72ed0abbc5ba9"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "0e1c4798310bfc9ba831493760058c8c155d388c75272144769bb6d48dd4cad9"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "a03a40dd7942974539eafe463edabae4ed7a68822296439ab1ea83a4cb8a57dc"
+      },
+      {
+        "width": 64,
+        "height": 64,
+        "mime": "image/png",
+        "sha256": "98142522791b21d3813ed17f05a18e277619689bbd56412decba731849c1feb0"
+      },
+      {
+        "width": 64,
+        "height": 64,
+        "mime": "image/png",
+        "sha256": "d47b46a505c7ee5146e96dd706f55a80fe98f4e6f4db78a5c2087f21bcf0d47b"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "0cee56cdc2922f6df9aa2f79ef531a8285e8228f6547d1ea52f52c11ee9da100"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "0c97a64a790e5cc984e4a43d02912d8b0a1a40d41dc4b8eb0a239b0d411c56c3"
+      },
+      {
+        "width": 64,
+        "height": 32,
+        "mime": "image/png",
+        "sha256": "198114cf7f8a937b71cc6d2ebb47c8ca1890c0a4830331bd3ab7a6e9c239912d"
+      },
+      {
+        "width": 64,
+        "height": 32,
+        "mime": "image/png",
+        "sha256": "c171bccf7924933e8fbce5f5728be0d39e3046002f959d0d17ba49f957f7ada2"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "2dc5529b174c9dfdd05e45d4a7fd62c887b85dc2cf634bd5cd51737ecd132c00"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "a9d027fb0efc04e738d48f07d319b16c7e4effb39f9f9f148405278206c9e922"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "7e21b6d10c2575a9bd2d9a548c97d56819a3f54bb2b5f55b5a88fdfa8b025ddb"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "f957ec01dc9d9cf3726751a2a14d4d07774423fcd2be00792a7bc7e163b21647"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "b9d14bacf6e649718493868cbd1948fc2556d70749efb9a2ab69e9227dc0a77e"
+      }
+    ],
+    "textures": 27,
+    "extensions_used": [
+      "KHR_materials_specular",
+      "KHR_materials_transmission",
+      "KHR_materials_emissive_strength",
+      "KHR_materials_clearcoat"
+    ],
+    "class_mapping": "car",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -1.3326604893511518,
+          -0.778973339823228,
+          1.3059760493525086e-08
+        ],
+        "tread_samples": 3
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -1.3558755182979483,
+          0.7789733999899427,
+          0.0
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          1.295537313482939,
+          -0.804960805438327,
+          0.008090896582180384
+        ],
+        "tread_samples": 4
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          1.295537307325033,
+          0.8049607893567081,
+          0.008090898783542026
+        ],
+        "tread_samples": 4
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "car",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Ford_Escort_RS1600_1970": {
+    "id": "Ford_Escort_RS1600_1970",
+    "path": "E:\\BuildPhase\\assets\\car\\candidates\\Ford_Escort_RS1600_1970\\ford_escort_rs1600_1970.glb",
+    "bytes": 5174468,
+    "sha256": "29130e4506443781fdbed222e9fc05bb0d591aa209a353ad38c2f4cf9a70e9da",
+    "license_sha256": "08be3c53e9ce1c292682a9408397f7a64de27a8a2efe4b0c16cb83c67d11ec20",
+    "provenance": {
+      "author": "slowpoly (https://sketchfab.com/slowpoly)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ford-escort-rs1600-1970-6e95c7713c1c43b3b9b981d3ccfe5e32",
+      "title": "Ford Escort RS1600 1970",
+      "author_display": "slowpoly",
+      "declared_source": "https://sketchfab.com/3d-models/ford-escort-rs1600-1970-6e95c7713c1c43b3b9b981d3ccfe5e32",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      3.9699998779296877,
+      1.5989400024414062,
+      1.349749965667725
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.03909197998046887,
+      1.3580322265616118e-05,
+      0.014304599761962652
+    ],
+    "uniform_scale": 0.001,
+    "triangles": 1280,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.021448854878978654,
+    "materials": [
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "emissiveTexture": {
+          "index": 0
+        },
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.059428752544769654
+          }
+        },
+        "name": "slowpoly_ford_escort_Standard00D344",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.6
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/jpeg",
+        "sha256": "f33ccde9d3fb0288f417a3c9bbebb8372b22a68f2b29be1e4a5be01dd9bd87e4"
+      }
+    ],
+    "textures": 1,
+    "extensions_used": [
+      "KHR_materials_specular"
+    ],
+    "class_mapping": "car",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -1.0315064697265623,
+          -0.6624266967773438,
+          0.0
+        ],
+        "tread_samples": 2
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -1.0315064086914063,
+          0.6624266662597657,
+          0.0
+        ],
+        "tread_samples": 2
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          1.3560030517578125,
+          -0.6624263305664062,
+          5.325601071248798e-16
+        ],
+        "tread_samples": 2
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          1.356003112792969,
+          0.6624262695312501,
+          5.325601071248798e-16
+        ],
+        "tread_samples": 2
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "car",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Subaru_Impreza_WRX_STi_GRFB": {
+    "id": "Subaru_Impreza_WRX_STi_GRFB",
+    "path": "E:\\BuildPhase\\assets\\car\\candidates\\Subaru_Impreza_WRX_STi_GRFB\\subaru_impreza_wrx_sti_hatchback_grf-b.glb",
+    "bytes": 812832,
+    "sha256": "e3eab7f2a8b6edbd80b30489a5f6a2cabb382a85b5d703847c4b58226cb510e5",
+    "license_sha256": "2d8f9a88d1a5bdaa9937e62f66b29ceceaff6b91e4358959723cfd71359bf985",
+    "provenance": {
+      "author": "Mona x Supercars (https://sketchfab.com/Car2022)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-hatchback-grf-b-f77bb455ad644776ac67dd4cf523c049",
+      "title": "Subaru Impreza WRX STi Hatchback (GRF-B)",
+      "author_display": "Mona x Supercars",
+      "declared_source": "https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-hatchback-grf-b-f77bb455ad644776ac67dd4cf523c049",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      4.414999999926296,
+      2.0089167893056867,
+      1.6492054566646772
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      5.782008736803246,
+      110.75261625980299,
+      0.17911290789168036
+    ],
+    "uniform_scale": 0.24949283432873748,
+    "triangles": 13132,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.015291500708409804,
+    "materials": [
+      {
+        "doubleSided": true,
+        "emissiveTexture": {
+          "index": 0
+        },
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.0
+          }
+        },
+        "name": "Subarugrb0011Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.33866279069767447
+        }
+      },
+      {
+        "doubleSided": true,
+        "emissiveTexture": {
+          "index": 1
+        },
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.0
+          }
+        },
+        "name": "Subarugrb0041Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 1
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.28052325581395354
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "Subarugrb0061Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.6763798261493917,
+            0.9899636880863927,
+            0.9086843257658042,
+            0.501961
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveTexture": {
+          "index": 3
+        },
+        "name": "Subarugrb0071Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 2
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.9872178155266942
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 5
+        },
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 10.0
+          }
+        },
+        "name": "Subarugrb0081Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 4
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.4375
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveTexture": {
+          "index": 7
+        },
+        "name": "Subarugrb0121Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 6
+          },
+          "metallicFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_clearcoat": {
+            "clearcoatFactor": 1.0,
+            "clearcoatRoughnessFactor": 0.0
+          }
+        },
+        "name": "Subarugrb0131Mtl",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0010228792787873706,
+            0.23902771969834619,
+            0.9899636880863927,
+            1.0
+          ],
+          "roughnessFactor": 0.34447674418604646
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 128,
+        "height": 128,
+        "mime": "image/png",
+        "sha256": "0ae430073e6c0662d9a4ea14befd7ff8640411f3050def15f072d7a1317f5dca"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "a2d0d25dd6b683975f1ce7d48861d91def8ff65b50a8bade4c4f005b61680deb"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "cadfd18dd494026910664f67af2fed158aa196b32785cb763b1f0a798c8537ce"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "1a6e7360b1a791f816c8f04ddcf266862b15f2c9e7d57c9178eccb543208bd4a"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "723032ef677d779327378f8acd53e5e26a6497cfa2df6c6475ff2152c78bd3ce"
+      },
+      {
+        "width": 256,
+        "height": 256,
+        "mime": "image/png",
+        "sha256": "325a8146f8db4fea6a8e73611cfafa62b33443bde43032190f9ae1021357c472"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "dfa6cfeaad01e070d56d8f1ba3f82ac044f633c9cf6d9014ef6349b9f5137631"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "2f2e063d7c2ab99e26a63865b5829ebda8f4561ebe10e2ed3adedcdb94cd4a56"
+      }
+    ],
+    "textures": 8,
+    "extensions_used": [
+      "KHR_materials_specular",
+      "KHR_materials_emissive_strength",
+      "KHR_materials_clearcoat"
+    ],
+    "class_mapping": "car",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -1.3900367910998561,
+          -0.744737531735808,
+          0.0
+        ],
+        "tread_samples": 3
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -1.3900367910998561,
+          0.7448136709064244,
+          0.0
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          1.2425868629274026,
+          -0.744737531735808,
+          5.828670879282072e-16
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          1.2425868629274026,
+          0.7448136709064244,
+          5.828670879282072e-16
+        ],
+        "tread_samples": 3
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "car",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "LAZ_695": {
+    "id": "LAZ_695",
+    "path": "E:\\BuildPhase\\assets\\bus\\candidates\\LAZ_695\\laz_695.glb",
+    "bytes": 42630000,
+    "sha256": "6c2350c6c4119634e813d7d30ffac633ea447b14c667a3da0372ee8912f3af93",
+    "license_sha256": "037638173c9eb09ad40be4928e64b267959687307787772a8da1f594f878897c",
+    "provenance": {
+      "author": "Alt (https://sketchfab.com/whisper.alt)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/laz-695-ddfd0b9846c24a058874521e9d170bcb",
+      "title": "Laz 695",
+      "author_display": "Alt",
+      "declared_source": "https://sketchfab.com/3d-models/laz-695-ddfd0b9846c24a058874521e9d170bcb",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      9.30157012939453,
+      2.7318600463867186,
+      2.981838683187963
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.010634918212890643,
+      0.003300018310546826,
+      -0.00396881014108714
+    ],
+    "uniform_scale": 0.01,
+    "triangles": 116480,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.013762106916121833,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "03_-_Default",
+        "normalTexture": {
+          "index": 2
+        },
+        "occlusionTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "08_-_Default",
+        "normalTexture": {
+          "index": 5
+        },
+        "occlusionTexture": {
+          "index": 4
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 3
+          },
+          "metallicRoughnessTexture": {
+            "index": 4
+          }
+        }
+      },
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 8
+        },
+        "name": "09_-_Default",
+        "normalTexture": {
+          "index": 9
+        },
+        "occlusionTexture": {
+          "index": 7
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 6
+          },
+          "metallicRoughnessTexture": {
+            "index": 7
+          }
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "22_-_Default",
+        "normalTexture": {
+          "index": 12
+        },
+        "occlusionTexture": {
+          "index": 11
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 10
+          },
+          "metallicRoughnessTexture": {
+            "index": 11
+          }
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_transmission": {
+            "transmissionFactor": 0.9556021341463414
+          }
+        },
+        "name": "Glass",
+        "normalTexture": {
+          "index": 15
+        },
+        "occlusionTexture": {
+          "index": 14
+        },
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            1.0,
+            1.0,
+            1.0,
+            0.25
+          ],
+          "baseColorTexture": {
+            "index": 13
+          },
+          "metallicRoughnessTexture": {
+            "index": 14
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "676e2376bbdab559d81350c08b3ae42c3d2d7c607b2e48fa5a03551c3a4c81e9"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "711c5bed13f341f33aefec375b5d1c749799e2e3a5fef9cedf4fc7be282e53eb"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "bd55e3316d813ef6df97859abb434fa5b01f7087a9b7cc2d4a83e557695d9f04"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "f6912e7b039f4dd3cf4b310bf9b297a995d0bf5a25b3759ed2bfba3a46b57861"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "76195222b93718cfba50a402e952aef1d7f45651f7ec62bccc4dba8ba9abdb23"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "e36194c38aad8c1fbb07b0d65efa50b98149507f7ad0434f3af8c4cc7b3a23ee"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "fea76b3506960744dcf32d900bf44075516e0d9c16467aa5c047bd337f20011c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "2aadc6d485d245606d8ba5e2f34ea9dfc74c7d3fa7ba25661867f51dacc37bd5"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "ccc5f8a798c322abd08e13841760a86748efbfbcdb7fff4ab8aa735f153fc6b6"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "e8259e23a0c9bd8959ec2a34b5e2b22fce2c45188244ffd8127369a4e3fd370c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "67524f8b15d82319cee622f293d79d51099c83b5ea053a43b7cb4f80b91ac82c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "db47a533e156b4066517c0ae098d38432e0fb62c92b3d5bfcb62e2379396541a"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "e1ca1d9bffd3d215163fc5e6e9a61f5f36bca0719d14c52f1d00df8ebd1cfa81"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "f7bb99b2696e985d027e37306c379806c87d35ab80596d9034a68ea7f0402a53"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "dd8e339e48b10350f3d5a1baaaa2796413d615176f2693c6fb692ca7e8d93f57"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "c082c95d886906b0c43d563d484d611ef0b8eda5b2678281419876cecc50f520"
+      }
+    ],
+    "textures": 16,
+    "extensions_used": [
+      "KHR_materials_transmission"
+    ],
+    "class_mapping": "bus",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -1.6890951538085939,
+          -0.8353300189971923,
+          9.39352762241441e-16
+        ],
+        "tread_samples": 4
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -1.6890951538085939,
+          0.8473874855041504,
+          1.5020370577271264e-07
+        ],
+        "tread_samples": 4
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          2.5384849548339843,
+          -0.9574715042114258,
+          0.0
+        ],
+        "tread_samples": 2
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          2.5384849548339843,
+          0.9569414901733398,
+          3.0010938644429996e-07
+        ],
+        "tread_samples": 2
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "bus",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Van_Hool_A500_Algerian_Bus": {
+    "id": "Van_Hool_A500_Algerian_Bus",
+    "path": "E:\\BuildPhase\\assets\\bus\\candidates\\Van_Hool_A500_Algerian_Bus\\van_hool_a500_algerian_bus.glb",
+    "bytes": 14199032,
+    "sha256": "37c9d21e1ad09afdcf2bb8ca5054e28742e4d6da297a0ff4fdbf266f956733da",
+    "license_sha256": "2bfb4f48ff52735af2f623e699381b984f869cdedf3b526a70708253643383f1",
+    "provenance": {
+      "author": "Belmihoub (https://sketchfab.com/belmihoubm1)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/van-hool-a500-algerian-bus-102a5b1d5dae4a15b44484cba54f941b",
+      "title": "van hool a500 algerian bus",
+      "author_display": "Belmihoub",
+      "declared_source": "https://sketchfab.com/3d-models/van-hool-a500-algerian-bus-102a5b1d5dae4a15b44484cba54f941b",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      11.430002746238635,
+      2.8069627389253022,
+      3.208634234219807
+    ],
+    "axes_file_to_project": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.0522065621826191,
+      0.21727256390231098,
+      -0.09450079746094504
+    ],
+    "uniform_scale": 0.3537276018939745,
+    "triangles": 293145,
+    "degenerate_triangles": 71417,
+    "area_ratio_near_footprint_floor": 0.006620719685149418,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "material_0",
+        "pbrMetallicRoughness": {
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.6
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.083",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.082",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.763734,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.002",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.136041,
+            0.8,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.029",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.028",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.013",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          }
+        },
+        "name": "Material.004",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.030",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.016",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.153271,
+            0.209116,
+            0.266758,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.156863
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.018",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.009",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.17886,
+            0.17886,
+            0.17886,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.303922
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.069",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.205882,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          }
+        },
+        "name": "Material.062",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.228876,
+            0.8,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.073",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 1
+          },
+          "metallicFactor": 0.206,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.070",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 1
+          },
+          "metallicFactor": 0.205882,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.023",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.037",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          }
+        },
+        "name": "Material.020",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 2
+        },
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 10.0
+          },
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          }
+        },
+        "name": "Material.074",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 2
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.038",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.039",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0637208,
+            0.0637208,
+            0.0637208,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.019",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.021",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.025",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.010",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0146696,
+            0.0146696,
+            0.0146696,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.011",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.205882,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.071",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 1
+          },
+          "metallicFactor": 0.206,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.079",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.7999999999999999,
+            0.02579309999999999,
+            0.0,
+            1.0
+          ],
+          "roughnessFactor": 0.217647
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.015",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.017",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.078",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.7999999999999999,
+            0.1821640000000001,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.080",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.111765
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.012",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.058",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.090",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.041",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.031",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0946259,
+            0.0946259,
+            0.0946259,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.003",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.273831,
+            0.273831,
+            0.273831,
+            1.0
+          ],
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.026",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.034",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.132864,
+            0.132864,
+            0.132864,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0,
+            "specularTexture": {
+              "index": 3
+            }
+          }
+        },
+        "name": "material",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "black_wheel",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.020379,
+            0.020379,
+            0.020379,
+            1.0
+          ],
+          "roughnessFactor": 0.418451
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "bolt",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.486898,
+            0.486898,
+            0.486898,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.056",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.156863
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.057",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.0980392
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.005",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.318535,
+            0.318535,
+            0.318535,
+            1.0
+          ],
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.044",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.046",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.050",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.055",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.059",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "extensions": {
+          "KHR_materials_transmission": {
+            "transmissionFactor": 1.0
+          }
+        },
+        "name": "Material.060",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.106191,
+            0.0,
+            0.25
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.061",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          }
+        },
+        "name": "Material.063",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.22970320306469813
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.064",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.007",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 1.0
+          },
+          "KHR_materials_transmission": {
+            "transmissionFactor": 1.0
+          }
+        },
+        "name": "Material.066",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            0.25
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.067",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.194118
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.068",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.075",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.024",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.081",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.536136,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.084",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 4
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "5559fa8a59a5e09f4a09f9897b385711fd6f67d7ffbf193ab839a6eee2e4e4ca"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/jpeg",
+        "sha256": "6bcf06c8088e76da71d271460729f280144861992fe9fafff5bc59d1da1ecba7"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/jpeg",
+        "sha256": "49dc204043f68842453d87ecc2dba70f02c541a1146d8a9763ef600b4f97a7a6"
+      },
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/png",
+        "sha256": "a64cbdbad14181032b5fd38eecf9013693cd237662563faa893399ed6648a03e"
+      },
+      {
+        "width": 128,
+        "height": 128,
+        "mime": "image/png",
+        "sha256": "4e3852b352546275db1502ed34d1e9868b35b21f05c378ae675a645226809747"
+      }
+    ],
+    "textures": 5,
+    "extensions_used": [
+      "KHR_materials_specular",
+      "KHR_materials_emissive_strength",
+      "KHR_materials_transmission"
+    ],
+    "class_mapping": "bus",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -2.244923499376224,
+          -0.9097332788963604,
+          0.004069700614962729
+        ],
+        "tread_samples": 8
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -2.2431573385748607,
+          0.9568429390717355,
+          0.004069700614962729
+        ],
+        "tread_samples": 8
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          3.012838076658709,
+          -1.0121618892577446,
+          0.0053456730302933325
+        ],
+        "tread_samples": 4
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          3.013073526001087,
+          1.0619027243435435,
+          0.0
+        ],
+        "tread_samples": 4
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "bus",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Concrete_Barrier_Neverfollow81": {
+    "id": "Concrete_Barrier_Neverfollow81",
+    "path": "E:\\BuildPhase\\assets\\barrier\\candidates\\Concrete_Barrier_Neverfollow81\\concrete_barrier.glb",
+    "bytes": 11728104,
+    "sha256": "2afdbb8c4eb1aa8ca32ecef28632578cc908f869cf3897248718beadf8423a83",
+    "license_sha256": "67016689596fa7097a0edd2b1de103ab031bbe25188cbfcf915c86cef39e9e8d",
+    "provenance": {
+      "author": "neverfollow81 (https://sketchfab.com/neverfollow81)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/concrete-barrier-d3681275ccc54d0eb7f3904c9bd0a543",
+      "title": "Concrete Barrier",
+      "author_display": "neverfollow81",
+      "declared_source": "https://sketchfab.com/3d-models/concrete-barrier-d3681275ccc54d0eb7f3904c9bd0a543",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.4000000075215727,
+      2.0,
+      1.0000000122578965
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -2.0856584084794072e-08,
+      0.0,
+      -0.5000000085237203
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 1156,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.9999374960313486,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "DefaultMaterial",
+        "normalTexture": {
+          "index": 2
+        },
+        "occlusionTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/jpeg",
+        "sha256": "872c9f78bfa78448a1a40aea55eb6f098a92a8ad97255234e9374e91a4b85fb5"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "72a119ad40db0d9686c86931825ef628ebb266c1e6cdae8db73d8ff3c364c375"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "625ea7ea88bc35ac73232f4c954331e079b6920b4632811f339729f2e096a369"
+      }
+    ],
+    "textures": 3,
+    "extensions_used": [],
+    "class_mapping": "barrier",
+    "contacts": {
+      "base": {
+        "point_m": [
+          -9.991109902370488e-10,
+          0.0,
+          0.0
+        ],
+        "tread_samples": 60
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "barrier",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Water_Barriers": {
+    "id": "Water_Barriers",
+    "path": "E:\\BuildPhase\\assets\\barrier\\candidates\\Water_Barriers\\water_barriers.glb",
+    "bytes": 22608340,
+    "sha256": "9aefeec53d3afe4e04a450bf2c1c5d899689de7a9bcb394be7752f1c4f7a9ce9",
+    "license_sha256": "fe6cc480211961692d724215f4582c2638d5f77c5e56ebed3edb2590b63e697d",
+    "provenance": {
+      "author": "xplanepilot (https://sketchfab.com/xplanepilot)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/water-barriers-b39c313f0b2148dca48bf113529fb06e",
+      "title": "Water Barriers",
+      "author_display": "xplanepilot",
+      "declared_source": "https://sketchfab.com/3d-models/water-barriers-b39c313f0b2148dca48bf113529fb06e",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.6096000270138755,
+      3.811706426776055,
+      1.168399974233665
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -1.655273920708744e-08,
+      0.8390532389494794,
+      -4.9658222514727633e-08
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 2144,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.7689120645764549,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "WaterBarrier_RED_M",
+        "normalTexture": {
+          "index": 2
+        },
+        "occlusionTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "WaterBarrier_WHITE_M",
+        "normalTexture": {
+          "index": 5
+        },
+        "occlusionTexture": {
+          "index": 4
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 3
+          },
+          "metallicFactor": 0.0,
+          "metallicRoughnessTexture": {
+            "index": 4
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "e991a19c191ee9f78274ab9188a4f4e1075751f995cfb2dafde48e9bef0f8689"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "9deab06fb4a8fa4f71fbf1d5b8570ecb303eb9a3540d75c66a77977b3a6f2535"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "3912db8a1650774f6e624f1494d0a6c3e108d3091c8eb8ab44e92fa06577d6ed"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "5dbdf211aa359bb099caaff73447a998f2c89f35e035f5b72cff6a396b35215b"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "3e44aecaace21e3b095f9a9d475ea76fb9675fdcc32aa931592def27729a6f5c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "bc7090a5eaf210384c4a0a07db0f8688b74df232c305be2b79fa449d25a5d728"
+      }
+    ],
+    "textures": 6,
+    "extensions_used": [],
+    "class_mapping": "barrier",
+    "contacts": {
+      "base": {
+        "point_m": [
+          1.6552739203617994e-08,
+          0.012228145922091094,
+          0.0
+        ],
+        "tread_samples": 96
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "barrier",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "No_Parking_Traffic_Cone": {
+    "id": "No_Parking_Traffic_Cone",
+    "path": "E:\\BuildPhase\\assets\\traffic_cone\\candidates\\No_Parking_Traffic_Cone\\no_parking_traffic_cone.glb",
+    "bytes": 6968748,
+    "sha256": "0b33daaaec00dfe37b2c4a57a080a4c5ac3c8a6ef27ddd3311d6aba8ddbc5bca",
+    "license_sha256": "6c29640b92b65f0916e7b3efda6117e862355942020d2f6c8c34d405ab51a3eb",
+    "provenance": {
+      "author": "nahcoika (https://sketchfab.com/nahcoika)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/no-parking-traffic-cone-ffc29b8ecfc44aeda0c7b8878813b860",
+      "title": "No Parking Traffic Cone",
+      "author_display": "nahcoika",
+      "declared_source": "https://sketchfab.com/3d-models/no-parking-traffic-cone-ffc29b8ecfc44aeda0c7b8878813b860",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.25672550322702337,
+      0.25672548654195976,
+      0.39867661761517653
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.04642098737615975,
+      -0.03778642285050487,
+      -0.008269910049714058
+    ],
+    "uniform_scale": 0.001,
+    "triangles": 22864,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.7955331310591228,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "DefaultMaterial",
+        "normalTexture": {
+          "index": 2
+        },
+        "occlusionTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/jpeg",
+        "sha256": "c409bfd997ee50cd2c06d2b9b1d4203334236d17949c7f9f6c7489988cdeab8a"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "633ce954516e81f062e5950b50e2b2f2743183109e1277fe2d811dc32661d0e9"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "956aa220dd0094eeee753fb72df2e1d9bb43fa024dd52adb5e2a7dd64f9325a1"
+      }
+    ],
+    "textures": 3,
+    "extensions_used": [],
+    "class_mapping": "traffic_cone",
+    "contacts": {
+      "base": {
+        "point_m": [
+          1.4682035795465787e-09,
+          -5.0929385778109015e-09,
+          0.0
+        ],
+        "tread_samples": 664
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "traffic_cone",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Traffic_Cone_Jamie_McFarlane": {
+    "id": "Traffic_Cone_Jamie_McFarlane",
+    "path": "E:\\BuildPhase\\assets\\traffic_cone\\candidates\\Traffic_Cone_Jamie_McFarlane\\traffic_cone.glb",
+    "bytes": 2472716,
+    "sha256": "45d3b423227f903a3e2ec53f022b07c18ab251ce22ebaf5120b60a80a9ee6de7",
+    "license_sha256": "42d017dd2bff1fce66618ca72137289051e27cecb981147eed06abcd84b35c7e",
+    "provenance": {
+      "author": "Jamie McFarlane (https://sketchfab.com/jamiemcfarlane)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/traffic-cone-66b282e65d3b4da8a883ae8579bfb33c",
+      "title": "Traffic Cone",
+      "author_display": "Jamie McFarlane",
+      "declared_source": "https://sketchfab.com/3d-models/traffic-cone-66b282e65d3b4da8a883ae8579bfb33c",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      0.4236798836034621,
+      0.4236798822879791,
+      0.7000000108059179
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -1.4641244897029004e-08,
+      0.0,
+      -0.350000009259818
+    ],
+    "uniform_scale": 0.35,
+    "triangles": 672,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.9818669775819291,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "initialShadingGroup",
+        "normalTexture": {
+          "index": 2
+        },
+        "occlusionTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/jpeg",
+        "sha256": "2cc059c8fd70004b53a553cbcd783e7c1601105e46b5c84610164c562bbc2068"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "6ecc20cd84969dcc95cb3947369df3e1c8286b5bc1e891facdc13674e3b7df7e"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "5db3769f55a004c48dc608bee5f4cb0377afdbd42b5e688e20af5af93f838f7a"
+      }
+    ],
+    "textures": 3,
+    "extensions_used": [],
+    "class_mapping": "traffic_cone",
+    "contacts": {
+      "base": {
+        "point_m": [
+          -6.577417013819975e-10,
+          0.0,
+          0.0
+        ],
+        "tread_samples": 8
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "traffic_cone",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Classic_Motorbike": {
+    "id": "Classic_Motorbike",
+    "path": "E:\\BuildPhase\\assets\\motorcycle\\candidates\\Classic_Motorbike\\classic_motorbike.glb",
+    "bytes": 20354072,
+    "sha256": "9cbaa4c336a9e1de025d6a184083412e7d6c4bdd3cdcee2cc114d9c9577e8903",
+    "license_sha256": "2151dbfbfbce86235c64e8e2054db257cce411c648ede73157bfc4ffbd2fcf62",
+    "provenance": {
+      "author": "DeclanLea14 (https://sketchfab.com/DeclanLea14)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/classic-motorbike-24158b63a5ed4e9f90b2b8f6b37dc399",
+      "title": "Classic Motorbike",
+      "author_display": "DeclanLea14",
+      "declared_source": "https://sketchfab.com/3d-models/classic-motorbike-24158b63a5ed4e9f90b2b8f6b37dc399",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      2.246000328034568,
+      1.2992309344298314,
+      1.3116268696473912
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.718511633819183,
+      -0.008069495740572474,
+      0.017959935355527323
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 285144,
+    "degenerate_triangles": 32,
+    "area_ratio_near_footprint_floor": 0.013081558230980181,
+    "materials": [
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "extensions": {
+          "KHR_materials_clearcoat": {
+            "clearcoatFactor": 1.0,
+            "clearcoatRoughnessFactor": 0.04
+          }
+        },
+        "name": "lambert1",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.5309484134,
+            0.775209618,
+            0.7466972773,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Colour_Map",
+        "normalTexture": {
+          "index": 2
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "StingrayPBS27",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8147951299,
+            0.864824582,
+            0.4864613268,
+            0.1053734756
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "71ac511adb532edc94e21a912ef4ecae25a7354fe283070dfa105bb7d3ffc602"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "0daa9028a65e28e20825eef6b686bd921b8609a54816aa07f73d5ec371d4deb5"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "1598a6fb4600f00c3f5dcccef128d555ad8e1025230e82164e772c170a50fdbc"
+      }
+    ],
+    "textures": 3,
+    "extensions_used": [
+      "KHR_materials_clearcoat"
+    ],
+    "class_mapping": "motorcycle",
+    "contacts": {
+      "axle_-1_side_0": {
+        "point_m": [
+          -0.7360611274891296,
+          0.0247033402688297,
+          0.0
+        ],
+        "tread_samples": 4
+      },
+      "axle_1_side_0": {
+        "point_m": [
+          0.747480426709899,
+          0.0320636382816694,
+          0.005161579590161166
+        ],
+        "tread_samples": 9
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "motorcycle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Classic_Motorcycle": {
+    "id": "Classic_Motorcycle",
+    "path": "E:\\BuildPhase\\assets\\motorcycle\\candidates\\Classic_Motorcycle\\classic_motorcycle.glb",
+    "bytes": 8807292,
+    "sha256": "852b25b870eaf63a47b5596a9e93f80cdb9aad576b2cb4e6bcaffb41c78f0f16",
+    "license_sha256": "c7825cf0f4aa8bdd9c56079da33095815b0fd92fb5ed97f5f5f4984dd200900d",
+    "provenance": {
+      "author": "DeclanLea14 (https://sketchfab.com/DeclanLea14)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/classic-motorcycle-f246ff1a68d3459892f9420b744a58b6",
+      "title": "Classic Motorcycle",
+      "author_display": "DeclanLea14",
+      "declared_source": "https://sketchfab.com/3d-models/classic-motorcycle-f246ff1a68d3459892f9420b744a58b6",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      2.228802060031906,
+      1.0973225964560664,
+      1.3061941374658468
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.7696544403002599,
+      0.23094576508518266,
+      0.012748120514972707
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 107780,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.01405219961091416,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "Bike_Uv_N",
+        "normalTexture": {
+          "index": 2
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          },
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          0.316167788
+        ],
+        "name": "StingrayPBS24",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.6
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "041735dba22a3a7e14d5524831782ebc7e064a20e9c7859bf222090f76ecd589"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "e0b47d2c3d1a952a9a13c6329289b097fe6fb64746ed9d74d6e08e03c4e3e09b"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "825bb162b0f247985ba4bf137639f3500e22978dd93f367014ebe18d4c63fc84"
+      }
+    ],
+    "textures": 3,
+    "extensions_used": [],
+    "class_mapping": "motorcycle",
+    "contacts": {
+      "rear_tire": {
+        "point_m": [
+          -0.7305937257324664,
+          -0.18976585221805445,
+          0.0
+        ],
+        "tread_samples": 4
+      },
+      "kickstand": {
+        "point_m": [
+          -0.24269123326914643,
+          0.08358472138259765,
+          0.0008466465274309075
+        ],
+        "tread_samples": 6
+      },
+      "front_tire": {
+        "point_m": [
+          0.7777435032978909,
+          -0.2126775171800105,
+          0.008438695244469106
+        ],
+        "tread_samples": 6
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "motorcycle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Motorcycle_Jelvehkar": {
+    "id": "Motorcycle_Jelvehkar",
+    "path": "E:\\BuildPhase\\assets\\motorcycle\\candidates\\Motorcycle_Jelvehkar\\motorcycle.glb",
+    "bytes": 23967132,
+    "sha256": "12cf6ae09d8043c727dff0792809aa01edd02ebfe0abb2722aefb64f309b98ae",
+    "license_sha256": "b870ba593665b377761d681132f452e9b1640a09f15d123bf431a7b27d82ff20",
+    "provenance": {
+      "author": "Jelvehkar (https://sketchfab.com/alihoseini13000)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/motorcycle-a315eb26f85741a798f648dbcb526fb7",
+      "title": "MOTORCYCLE",
+      "author_display": "Jelvehkar",
+      "declared_source": "https://sketchfab.com/3d-models/motorcycle-a315eb26f85741a798f648dbcb526fb7",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      2.1999930699277552,
+      0.9646732035351061,
+      1.256544672729485
+    ],
+    "axes_file_to_project": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      3.002122179464097,
+      0.0,
+      -0.37513489385886506
+    ],
+    "uniform_scale": 0.2962125190181902,
+    "triangles": 735893,
+    "degenerate_triangles": 917,
+    "area_ratio_near_footprint_floor": 0.014933125216641124,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "Material.005",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.6053283849968216,
+            0.5412580065389024,
+            0.5412580065389024,
+            1.0
+          ],
+          "roughnessFactor": 0.34058
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.010",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0110856,
+            0.0110856,
+            0.0110856,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.5
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.019",
+        "normalTexture": {
+          "index": 0
+        },
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0110851,
+            0.0110851,
+            0.0110851,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.708696
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.007",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.5469729369111547,
+            0.5046171817974329,
+            0.5046171817974329,
+            1.0
+          ],
+          "roughnessFactor": 0.0797101
+        }
+      },
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          0.9669930000000002,
+          0.10636799999999991
+        ],
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 4.87062404870624
+          }
+        },
+        "name": "glass",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.9700679790705267,
+            0.4434847574807438,
+            0.02941254728650467,
+            1.0
+          ]
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.018",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8464433773127846,
+            0.5901658044574468,
+            0.0012729164358242834,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.253623
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.015",
+        "pbrMetallicRoughness": {
+          "roughnessFactor": 0.144928
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.004",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.03267530146887529,
+            0.031747588404856926,
+            0.03282970664197667,
+            1.0
+          ],
+          "roughnessFactor": 0.536232
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.022",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0170861,
+            0.0153252,
+            0.0173871,
+            1.0
+          ],
+          "roughnessFactor": 0.536232
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.006",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.43425069249245785,
+            0.4008619537911955,
+            0.4008619537911955,
+            1.0
+          ],
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.024",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.527606,
+            0.466843,
+            0.466843,
+            1.0
+          ],
+          "roughnessFactor": 0.195652
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.025",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0110789,
+            0.0110789,
+            0.0110789,
+            1.0
+          ]
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.023",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.289855
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.020",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.401944,
+            0.401944,
+            0.401944,
+            1.0
+          ],
+          "roughnessFactor": 0.317391
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.008",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.028",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            1.0,
+            0.9961966569448142,
+            0.9899636880863927,
+            1.0
+          ],
+          "roughnessFactor": 0.0942027
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.001",
+        "normalTexture": {
+          "index": 1,
+          "scale": 0.4444444444444444
+        },
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.01757134435090431,
+            0.018248555528612504,
+            0.018704943955272953,
+            1.0
+          ],
+          "metallicFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.002",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.732532985489547,
+            0.3660642653800328,
+            0.07953818844573862,
+            1.0
+          ],
+          "metallicFactor": 0.985507,
+          "roughnessFactor": 0.1
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_clearcoat": {
+            "clearcoatFactor": 1.0,
+            "clearcoatRoughnessFactor": 0.04
+          },
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.4505327245053272
+          }
+        },
+        "name": "Material.003",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.7579697625090449,
+            0.018807490460698174,
+            0.004768142095553692,
+            1.0
+          ],
+          "metallicFactor": 0.0669710806697108,
+          "roughnessFactor": 0.243531202435312
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.009",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.925821,
+            0.925821,
+            0.925821,
+            1.0
+          ],
+          "roughnessFactor": 0.210145
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.011",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.8,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.0942029
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.026",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.748377,
+            0.748377,
+            0.748377,
+            1.0
+          ],
+          "roughnessFactor": 0.217391
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.012",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.00733519,
+            0.00270214,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.253623
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.013",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.8,
+            0.489619,
+            0.1267,
+            1.0
+          ],
+          "metallicFactor": 0.956522,
+          "roughnessFactor": 0.195652
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.017",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0310568,
+            0.0310568,
+            0.0310568,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.297101
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.016",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.045003,
+            0.282136,
+            0.8,
+            1.0
+          ],
+          "roughnessFactor": 0.152174
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material.014",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.527695,
+            0.527695,
+            0.527695,
+            1.0
+          ],
+          "roughnessFactor": 0.34058
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 512,
+        "height": 512,
+        "mime": "image/jpeg",
+        "sha256": "7e59cc4c2f761a55a7c334536ffef5dd75da38f1c1e8a7362496b7dacfdd30f1"
+      },
+      {
+        "width": 128,
+        "height": 128,
+        "mime": "image/jpeg",
+        "sha256": "2f14af76f949ccd654796fdc7d5f5e8ae068cc364d92008e29021b55a4aa36f5"
+      }
+    ],
+    "textures": 2,
+    "extensions_used": [
+      "KHR_materials_emissive_strength",
+      "KHR_materials_clearcoat",
+      "KHR_materials_specular"
+    ],
+    "class_mapping": "motorcycle",
+    "contacts": {
+      "axle_-1_side_0": {
+        "point_m": [
+          -0.6958490965920601,
+          -1.5048676089285396e-08,
+          0.0
+        ],
+        "tread_samples": 5
+      },
+      "axle_1_side_0": {
+        "point_m": [
+          0.7508028560168181,
+          9.552125601120996e-11,
+          0.00248985098452964
+        ],
+        "tread_samples": 10
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "motorcycle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Asia_Towner_Daihatsu_HiJet": {
+    "id": "Asia_Towner_Daihatsu_HiJet",
+    "path": "E:\\BuildPhase\\assets\\bus\\candidates\\Asia_Towner_Daihatsu_HiJet\\asia_towner__daihatsu_hijet.glb",
+    "bytes": 13866756,
+    "sha256": "4b65626c5242e64cfac30c100bc2efb3733ebeb76c3b00d2f6dab87e69ec0909",
+    "license_sha256": "f97eaa10181bd50245d81fed414986c2fb93781ef56c1de13aeb1b1b3f8f31e6",
+    "provenance": {
+      "author": "Red Fox / nokillnando (https://sketchfab.com/nokillnando)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/asia-towner-daihatsu-hijet-05af2473934e4bc68975fa89f842481c",
+      "title": "Asia Towner / Daihatsu HiJet",
+      "author_display": "Red Fox / nokillnando",
+      "declared_source": "https://sketchfab.com/3d-models/asia-towner-daihatsu-hijet-05af2473934e4bc68975fa89f842481c",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      3.446821878428958,
+      1.663164241092704,
+      1.8737055741167308
+    ],
+    "axes_file_to_project": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.00024238295492828854,
+      -0.00616305496145142,
+      -0.9509129311685353
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 43508,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.019833916347019483,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "Body",
+        "normalTexture": {
+          "index": 2
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "Windows",
+        "normalTexture": {
+          "index": 5
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 3
+          },
+          "metallicRoughnessTexture": {
+            "index": 4
+          }
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Trims",
+        "normalTexture": {
+          "index": 8
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 6
+          },
+          "metallicRoughnessTexture": {
+            "index": 7
+          }
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "Lights",
+        "normalTexture": {
+          "index": 11
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 9
+          },
+          "metallicRoughnessTexture": {
+            "index": 10
+          }
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "suspension",
+        "normalTexture": {
+          "index": 8
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 12
+          },
+          "metallicRoughnessTexture": {
+            "index": 13
+          }
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "Wheel",
+        "normalTexture": {
+          "index": 16
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 14
+          },
+          "metallicRoughnessTexture": {
+            "index": 15
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "51d773f14b5e7ce1bd69601821ef966d8acaf2fadad58e1d9b562f2aff17bf82"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "3a4ec04f02e3ab8eea232393ef4effbe67f1053e6282d01ebdcdb343ff68aabd"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "dae7abb3498e33cb718ee60a146455b5b082da94ce61ab2266be4e303b85be77"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "d85f316e0b83274bdff6c2efbb1a92a6c0d1dca9d4aa82aa52b69f137434f0d7"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "b5cc85d374c456ab3a02511fac09a7c335cb6f56c578ec87bfd2bc04c9a21f90"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "7b857b8ce6c1564d9421458fdc5c27ab589465698ce8a03a332376b1c2661481"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "1da61ab0f7c9f9e2d1aa8f1312f38c0bee0b098eed5ad2703ba1afd625a9aa88"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "fd9e97a207bdd8dd85af213bc34555f29458ff8a854daf2c3e28405408485dd7"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "ce13fab9dbd9746b766885a470460bc166ce8eb6b6a6118c8317ec881259e031"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "d9a9c0a85f3754a055dc69e7581fc2ced65592421189ebdadebca2467b67d92b"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "3531a1f0b30e6e2773a2bffc6f6d522702c497a11bf07fcf367a85b081e4f0b4"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "b282f35530398ae81f2719971d2a718f8dd26fa59d242fd5b43baf3c6203cf3a"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "029d0b67c4064e2b8779ca9547573b4a36c2ff1762de171d7b6040e4a2173c23"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "5d1e0b2c35154d76dbebdf9830da1bb9aabd0f09cafa943072cd548d4ede13a0"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "cb52e80562366cec82f105c8b8b55fbd33ee987b7ccdd3ba8a43f3e45791f7b8"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "f7030d86106c66f6fe01f1beba73673e03134b993a9ba6a5916063f636ed2040"
+      },
+      {
+        "width": 1024,
+        "height": 1024,
+        "mime": "image/png",
+        "sha256": "cc87be33e437accc1bc0874766b48f1c7440ad942d563af971f14091ee483ef2"
+      }
+    ],
+    "textures": 17,
+    "extensions_used": [],
+    "class_mapping": "bus",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -0.9837933813903833,
+          -0.5620269278867502,
+          7.771561172376096e-16
+        ],
+        "tread_samples": 3
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -0.9781787703899277,
+          0.5839677700746309,
+          4.440892098500626e-16
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          0.8837833841601758,
+          -0.571176810578798,
+          2.220446049250313e-16
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          0.8893980714536608,
+          0.5748178870087981,
+          0.0
+        ],
+        "tread_samples": 3
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "bus",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Mini_Bus_Hippe": {
+    "id": "Mini_Bus_Hippe",
+    "path": "E:\\BuildPhase\\assets\\bus\\candidates\\Mini_Bus_Hippe\\mini-bus_hippe.glb",
+    "bytes": 36818972,
+    "sha256": "ede82c51176437cf91f8f6b9a93d3f59b64bc1b1b98e73fa059228063aaca81c",
+    "license_sha256": "11110101d9ce4a0d5621d3217a019ea36fab58f5a1d68f420090bc5ce382cafa",
+    "provenance": {
+      "author": "emelyarules (https://sketchfab.com/emelyarules)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mini-bus-hippe-30736c8fad4a46f792578084be3d72f8",
+      "title": "Mini-bus Hippe",
+      "author_display": "emelyarules",
+      "declared_source": "https://sketchfab.com/3d-models/mini-bus-hippe-30736c8fad4a46f792578084be3d72f8",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      4.499998481287747,
+      2.190165602247551,
+      2.212891439109939
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.16690143549950753,
+      0.0,
+      0.0015636757871081975
+    ],
+    "uniform_scale": 0.7040413538245873,
+    "triangles": 57906,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.00469436825069187,
+    "materials": [
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 2
+        },
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 2.3047070045026623
+          }
+        },
+        "name": "map_FC_01",
+        "normalTexture": {
+          "index": 3
+        },
+        "occlusionTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          },
+          "roughnessFactor": 0.9956699255342255
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "95a65762e40169771706e52ab51a8e4c86b329fccfaeacd79c67a603de9ba7fb"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "27deb7c84674355e889dc69c358bb3557ac72d098871ac1759a8a0844116ec2f"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "98920acbce04349964e2f36120505b34fa49aeb6e6198cf1ab4e875b166452e7"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "66f151e77dab2913a175143686742cfd010a0249049cea57da5391415076e05b"
+      }
+    ],
+    "textures": 4,
+    "extensions_used": [
+      "KHR_materials_emissive_strength"
+    ],
+    "class_mapping": "bus",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -1.0270984688248792,
+          -0.7682485363140991,
+          0.0
+        ],
+        "tread_samples": 2
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -1.0270984688248792,
+          0.7682485363140991,
+          0.0
+        ],
+        "tread_samples": 2
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          1.3609013398238943,
+          -0.7682485363140991,
+          5.301748623454117e-16
+        ],
+        "tread_samples": 2
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          1.3609013398238943,
+          0.7682485363140991,
+          5.301748623454117e-16
+        ],
+        "tread_samples": 2
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "bus",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Mini_Bicycle": {
+    "id": "Mini_Bicycle",
+    "path": "E:\\BuildPhase\\assets\\bicycle\\candidates\\Mini_Bicycle\\mini_bicycle.glb",
+    "bytes": 16243516,
+    "sha256": "36cfeef7b18acc824d4c741b17135bff3fc69e2de024ee03f26853f407ef7925",
+    "license_sha256": "09472171c130e4c6e5e0c830d560d182c6588d7bf7bb627011eef4ec3ede9c43",
+    "provenance": {
+      "author": "Absolute Pen (https://sketchfab.com/absolutepen)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/mini-bicycle-056e8466659f4df5888d4b92d6891e67",
+      "title": "Mini bicycle",
+      "author_display": "Absolute Pen",
+      "declared_source": "https://sketchfab.com/3d-models/mini-bicycle-056e8466659f4df5888d4b92d6891e67",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      1.6975195511799948,
+      0.5225505467469711,
+      1.1654074621186852
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      -0.20862201496852784,
+      -0.03251049632251157,
+      -0.017830449934864046
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 112437,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.005701585779448343,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "bicycle",
+        "normalTexture": {
+          "index": 1,
+          "texCoord": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "roughnessFactor": 0.552786
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "glass",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0522164,
+            0.0522164,
+            0.0522164,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "137a46eea0721c79b30ac571de6594a00a1f6976dd968005d97c855e1b524e63"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "d9af6a7171f58d5f448664796ea922c4093926c56f80a27dd2233c085933bd55"
+      }
+    ],
+    "textures": 2,
+    "extensions_used": [],
+    "class_mapping": "bicycle",
+    "contacts": {
+      "axle_-1_side_0": {
+        "point_m": [
+          -0.4973828210092095,
+          -0.019769740848711373,
+          0.0
+        ],
+        "tread_samples": 20
+      },
+      "axle_1_side_0": {
+        "point_m": [
+          0.5301234888509261,
+          -0.03868753779407837,
+          0.031056207818487447
+        ],
+        "tread_samples": 3
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "bicycle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Vintage_Bicycle_Onur": {
+    "id": "Vintage_Bicycle_Onur",
+    "path": "E:\\BuildPhase\\assets\\bicycle\\candidates\\Vintage_Bicycle_Onur\\vintage_bicycle.glb",
+    "bytes": 18607268,
+    "sha256": "90bd2b5dd5a288f2fcc7f52e2a66a474b858c55a9233e109e230a2ef6cd9847f",
+    "license_sha256": "db32d3bcc6aec267af8cbcd92d730df89ab09fdbebf9fbfba689cfea24d3fb42",
+    "provenance": {
+      "author": "Onur (https://sketchfab.com/onurpearl)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/vintage-bicycle-973be19e62d94d308b668679d9abacf0",
+      "title": "Vintage Bicycle",
+      "author_display": "Onur",
+      "declared_source": "https://sketchfab.com/3d-models/vintage-bicycle-973be19e62d94d308b668679d9abacf0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      1.6833964586257917,
+      0.40543256929916716,
+      0.9975925958288526
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      7.229809195763437e-09,
+      0.0,
+      -0.4987963027518859
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 132110,
+    "degenerate_triangles": 0,
+    "area_ratio_near_footprint_floor": 0.016748657348951135,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "DefaultMaterial",
+        "normalTexture": {
+          "index": 2
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicRoughnessTexture": {
+            "index": 1
+          }
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/jpeg",
+        "sha256": "12d3bbe2ce1cf6ea40239d13cdb686abbb33e81debe163e43285dc3056a4fe88"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "d7e8d4f8cc56aff59f0c7c43354ccbff30d16e957b705b080ec2be2986a7b736"
+      },
+      {
+        "width": 4096,
+        "height": 4096,
+        "mime": "image/png",
+        "sha256": "d3011559fe140a2b1d231b33ad5fa0866e1b67e9e9f087600b17d0b5c00805f0"
+      }
+    ],
+    "textures": 3,
+    "extensions_used": [],
+    "class_mapping": "bicycle",
+    "contacts": {
+      "axle_-1_side_0": {
+        "point_m": [
+          -0.5083007062547751,
+          -0.0005377848769741019,
+          0.0
+        ],
+        "tread_samples": 5
+      },
+      "axle_1_side_0": {
+        "point_m": [
+          0.5083009057812948,
+          -0.0005377848769741019,
+          4.443706236312295e-08
+        ],
+        "tread_samples": 5
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "bicycle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Motorcycle_Gdev_Swapon": {
+    "id": "Motorcycle_Gdev_Swapon",
+    "path": "E:\\BuildPhase\\assets\\motorcycle\\candidates\\Motorcycle_Gdev_Swapon\\motorcycle.glb",
+    "bytes": 32125640,
+    "sha256": "67979b01b6465f933a0cb36e370c5080a9db20dfe8c6bb36235fc92e994c4ac0",
+    "license_sha256": "13827738392005e719e3c30fe3ce15316e089f22ef0c330515dc2184b2fa6abe",
+    "provenance": {
+      "author": "gdev.swapon (https://sketchfab.com/gdev.swapon)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/motorcycle-3834fb8c1fc748f19439f9bfaf1d89f3",
+      "title": "motorcycle",
+      "author_display": "gdev.swapon",
+      "declared_source": "https://sketchfab.com/3d-models/motorcycle-3834fb8c1fc748f19439f9bfaf1d89f3",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      2.085606018336103,
+      0.8212324060710893,
+      1.1606365884674341
+    ],
+    "axes_file_to_project": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      0.07243069918078776,
+      -0.012508299975771853,
+      0.0018410702617443636
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 1021060,
+    "degenerate_triangles": 2,
+    "area_ratio_near_footprint_floor": 0.020742629936603568,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "mattemetal.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.83077,
+            0.83077,
+            0.83077,
+            1.0
+          ],
+          "roughnessFactor": 0.123272
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "red.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.292591,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.262861
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "white.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.9412,
+            0.9412,
+            0.9412,
+            1.0
+          ],
+          "metallicFactor": 0.912255,
+          "roughnessFactor": 0.145153
+        }
+      },
+      {
+        "doubleSided": true,
+        "extensions": {
+          "KHR_materials_specular": {
+            "specularColorFactor": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specularFactor": 0.5104777462178932
+          }
+        },
+        "name": "black.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.025191469456802472,
+            0.025191469456802472,
+            0.025191469456802472,
+            1.0
+          ],
+          "roughnessFactor": 0.38
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "chrome.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.602691,
+            0.602691,
+            0.602691,
+            1.0
+          ],
+          "roughnessFactor": 0.208239
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "carpaint_second.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.01499303941969177,
+            0.014551103720710045,
+            0.014551103720710045,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.233
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "carpaint.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.025186899999999998,
+            0.0761854,
+            0.24228099999999994,
+            1.0
+          ],
+          "metallicFactor": 0.226446,
+          "roughnessFactor": 0.147634
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "gold.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.5647,
+            0.3804,
+            0.0902,
+            1.0
+          ],
+          "roughnessFactor": 0.226
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "brakedisk.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.496933,
+            0.496933,
+            0.496933,
+            1.0
+          ],
+          "roughnessFactor": 0.063
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "gray.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.5373,
+            0.5373,
+            0.5373,
+            1.0
+          ],
+          "roughnessFactor": 0.20217
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "blue.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.1412,
+            0.1412,
+            0.5373,
+            1.0
+          ],
+          "roughnessFactor": 0.123272
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "clearglass.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.0,
+            0.0,
+            0.0,
+            0.251
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "redglass.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.389089,
+            0.0,
+            0.0,
+            0.815149
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "name": "orangeglass.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.7373,
+            0.2941,
+            0.0,
+            0.997222
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "LicPlate_black.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.00262881,
+            0.00262881,
+            0.00262881,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.359967
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "LicPlate_white.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.625407,
+            0.625407,
+            0.625407,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.898325
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "mirror.001",
+        "pbrMetallicRoughness": {
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.0
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "bronze.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.3961,
+            0.3333,
+            0.251,
+            1.0
+          ],
+          "roughnessFactor": 0.22
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "rim_second.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.341914,
+            0.341914,
+            0.341914,
+            1.0
+          ],
+          "roughnessFactor": 0.281068
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "tire.001",
+        "pbrMetallicRoughness": {
+          "baseColorFactor": [
+            0.00334654,
+            0.00334654,
+            0.00334654,
+            1.0
+          ],
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.494204
+        }
+      }
+    ],
+    "images": [],
+    "textures": 0,
+    "extensions_used": [
+      "KHR_materials_specular"
+    ],
+    "class_mapping": "motorcycle",
+    "contacts": {
+      "axle_-1_side_0": {
+        "point_m": [
+          -0.7219270376626492,
+          0.008905234242136748,
+          0.0
+        ],
+        "tread_samples": 51
+      },
+      "axle_1_side_0": {
+        "point_m": [
+          0.7365882358894358,
+          0.0036802188278753836,
+          0.004718319827044761
+        ],
+        "tread_samples": 41
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "motorcycle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
+  },
+  "Forklift_Loader_Special_Equipment": {
+    "id": "Forklift_Loader_Special_Equipment",
+    "path": "E:\\BuildPhase\\assets\\construction_vehicle\\candidates\\Forklift_Loader_Special_Equipment\\forklift_loader_-_special_equipment.glb",
+    "bytes": 58380508,
+    "sha256": "6078766491d98cbaeb27b14ee3b083b758e9e9fca462d58cd05e1822cafd06c4",
+    "license_sha256": "75a75e9d74cf600f69684871f36da4e1760f6af7d1bafb2261b50deb8c72a568",
+    "provenance": {
+      "author": "arpoint (https://sketchfab.com/arpoint)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/forklift-loader-special-equipment-4b649a22107d42dfbe2eea82e80182e3",
+      "title": "Forklift loader - special equipment",
+      "author_display": "arpoint",
+      "declared_source": "https://sketchfab.com/3d-models/forklift-loader-special-equipment-4b649a22107d42dfbe2eea82e80182e3",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_page_confirmed": false
+    },
+    "dimensions_native_m": [
+      3.3580020108796544,
+      1.1929699213884037,
+      2.120279030220716
+    ],
+    "axes_file_to_project": [
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "origin_offset_m": [
+      0.5274507636458696,
+      -3.427266997979572e-07,
+      0.03522583029148668
+    ],
+    "uniform_scale": 1.0,
+    "triangles": 159462,
+    "degenerate_triangles": 4,
+    "area_ratio_near_footprint_floor": 0.0857524844858708,
+    "materials": [
+      {
+        "doubleSided": true,
+        "name": "Material_26",
+        "normalTexture": {
+          "index": 1
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 0
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_27",
+        "normalTexture": {
+          "index": 3
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 2
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_28",
+        "normalTexture": {
+          "index": 5
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 4
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_29",
+        "normalTexture": {
+          "index": 7
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 6
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_30",
+        "normalTexture": {
+          "index": 9
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 8
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_31",
+        "normalTexture": {
+          "index": 11
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 10
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_32",
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 12
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_33",
+        "normalTexture": {
+          "index": 14
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 13
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_34",
+        "normalTexture": {
+          "index": 16
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 15
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_35",
+        "normalTexture": {
+          "index": 18
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 17
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_36",
+        "normalTexture": {
+          "index": 20
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 19
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "emissiveTexture": {
+          "index": 22
+        },
+        "name": "Material_37",
+        "normalTexture": {
+          "index": 23
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 21
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_25",
+        "normalTexture": {
+          "index": 25
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 24
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_38",
+        "normalTexture": {
+          "index": 27
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 26
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      },
+      {
+        "doubleSided": true,
+        "name": "Material_39",
+        "normalTexture": {
+          "index": 29
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 28
+          },
+          "metallicFactor": 0.0,
+          "roughnessFactor": 0.93007462163784
+        }
+      }
+    ],
+    "images": [
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "4b43666d8cf09ac902a5b036a79db2b3cdb94d204dc525cf2edaf30d2d16725b"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "8ad6cd24cd17bccd7a3bbaf333de98883b4a2ea21899ba2cc2c90d459be2b3d8"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "55daee761e5be2c536ba57e15a3be8838065db007a35096df3681e6c420f748a"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "041f23b35ae387cc22fec717f4b5b4b1b42eb93028e9a4411a2d7534fa533b3c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "2eaf5e65ad8177f1ddb734b5ee10a61375238ad619b017b6dc3d7b346c9729bc"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "07fdb701b941d73604d99dc8723aa7c7ba9519ecb9e0812ec1860e2e3b14c765"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "7ff8c18ce340b7a09f0a3283fd128b130c680c91f69ba50029efe4e3d213fa2d"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "f64f02f73d43a77e74817af3d3c9c89826f87af4e8150c628efa6fa317fccc97"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "bacee43f3160cfe5ae46d76359d6c6273e6721c76945e03d1a870ad7b5c730f3"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "dd5ffc244ed5566e60613bce81ca645dbba40c0b462c6113ac80a1594a6a10a1"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "63d64d5a097f844391c7a83024cd4ee01c1f83a7d7ae5e8d9b731ee2a0e8cb16"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "2904ca4a0006cab9a726cf83054dcd396dfcc52723f1e0d09c5855aef0be566d"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "a3588ac0abdf19844de5d76a9c255a498d656e425d5082dabc75e0fd3df16995"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "61b9fb81c9ed3431f7691a55ec3ed65a5dcec93659abe6959d92a1b45ce5fe19"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "7828019da467824d37ecc10c5a30801d710ee39e5c539e44accdb6dd01e7a774"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "915686fc94a282f2d8b9d7422158484fb9ed996bb8335c2c5696cfdac05472ff"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "c089c96593a700ea67b23ab3c5088efcc8de14c5847412d2d37794931cb1e6fb"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "3107ae8e30359fa9b7a22ebf4ad45e81e5ff2b50409f9e55eb79ecdeacbda426"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "c5e7ac602ad4a0d224a0edc7a7f61c24160c96a795464666ceb5d124c609bfd6"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "c285a76bc5c032cd0c42385511e6faa78509be99103855ec488331aeadb296d8"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "4672d0352f27dd3d5ea3a205fb1080c3cea9f763fa31e83dd145b921b4830ae2"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "9e8aa498f0b41527f82916f071f74a19be46123602a6608c91e7a159a8921151"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "ea5b7b81e1b21989abded79e4df21367169f03af01844a78b984eccee622716c"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "103e423e07440c807a75d2ad5154e602059732b3185819055f8fca8e8fa8ebf8"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "82d91ae84d1b16910a89fba307f628f298a6dd49b172d5672b979d0fa9fab8b0"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "9475c0ae62287c2306d122a6fba2353be93125186e99e682d456dcb92f348c69"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "2c99f5d214191b177589c0fca1d1f36120811ac2b7b4152e4d018ddce32c82ee"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "73144f5cfe56c79798a9a67954e21a92fadea5805c066aa9eeeb8401fd5ee194"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "80df6e22cc4aa1e55c07b9c36c02a9f5e79dcd1d8a5971915902273e3e9558b0"
+      },
+      {
+        "width": 2048,
+        "height": 2048,
+        "mime": "image/png",
+        "sha256": "4bbe0b724a9b7af3f1a4833925727d24e24ed318dbdd818bcabdb73b92b54b60"
+      }
+    ],
+    "textures": 30,
+    "extensions_used": [],
+    "class_mapping": "construction_vehicle",
+    "contacts": {
+      "axle_-1_side_-1": {
+        "point_m": [
+          -1.381912807960214,
+          -0.48490217734346863,
+          0.013450300189401326
+        ],
+        "tread_samples": 3
+      },
+      "axle_-1_side_1": {
+        "point_m": [
+          -1.3819129073012841,
+          0.48490262437829446,
+          0.013450240584752693
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_-1": {
+        "point_m": [
+          0.11720614900588999,
+          -0.48136214829420193,
+          0.009496849323035572
+        ],
+        "tread_samples": 3
+      },
+      "axle_1_side_1": {
+        "point_m": [
+          0.11720587085088985,
+          0.4813621681624164,
+          0.009496789718379084
+        ],
+        "tread_samples": 3
+      }
+    },
+    "reasons": [],
+    "training_export_allowed": false,
+    "integration": {
+      "mesh_label": "construction_vehicle",
+      "review_only": true,
+      "training_export_allowed": false
+    }
   }
 }

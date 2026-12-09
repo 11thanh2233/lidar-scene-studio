@@ -99,7 +99,18 @@ def in_box(pts: np.ndarray, b: dict, margin: float = 0.0) -> np.ndarray:
             & (np.abs(pts[:, 2] - b["z"]) <= b["height"] / 2 + margin))
 
 
+def footprint_box(b: dict) -> dict:
+    """Yaw-aligned envelope of the complete tilted cuboid on the ground."""
+    if not (b.get("pitch") or b.get("roll")):
+        return b
+    yaw_only = box_R(dict(b,pitch=0.,roll=0.))
+    local = yaw_only.T @ box_R(b)
+    length,width = np.abs(local[:2]) @ [b["length"],b["width"],b["height"]]
+    return dict(b,length=float(length),width=float(width),pitch=0.,roll=0.)
+
+
 def corners(b: dict, margin: float = 0.0) -> np.ndarray:
+    b = footprint_box(b)
     c, s = math.cos(b["yaw"]), math.sin(b["yaw"])
     hl, hw = b["length"] / 2 + margin, b["width"] / 2 + margin
     loc = np.array([[hl, hw], [-hl, hw], [-hl, -hw], [hl, -hw]])
@@ -108,6 +119,7 @@ def corners(b: dict, margin: float = 0.0) -> np.ndarray:
 
 def bev_overlap(a: dict, b: dict, margin: float = 0.0) -> bool:
     """Hai hình chữ nhật xoay có giao nhau trên BEV không (định lý trục tách). margin = khe hở tối thiểu."""
+    a,b = footprint_box(a),footprint_box(b)
     if math.hypot(a["x"] - b["x"], a["y"] - b["y"]) > (math.hypot(a["length"], a["width"])
                                                       + math.hypot(b["length"], b["width"])) / 2 + margin:
         return False

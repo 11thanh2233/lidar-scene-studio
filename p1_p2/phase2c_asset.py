@@ -2,8 +2,7 @@
 import hashlib
 import io
 import json
-import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 import re
 import struct
 
@@ -19,6 +18,8 @@ ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "runs" / "phase2c"
 GLB_LICENSE = "https://creativecommons.org/licenses/by/4.0/"
 FRENCH_VAN_SCALE = 4.28 / 165.116
+from pathlib import PureWindowsPath
+import os
 
 
 def asset_path(path):
@@ -34,6 +35,46 @@ def asset_path(path):
 
 # Forward axes and contact regions correspond to the unmodified source GLBs.
 VEHICLE_PRESETS = {
+    "Asia_Towner_Daihatsu_HiJet": ("bus",(-1,0,0),1.0,"Red Fox / nokillnando",
+        "05af2473934e4bc68975fa89f842481c",None,None,"centered_corners"),
+    "Mini_Bus_Hippe": ("bus",(0,0,-1),4.5/6.39167,"emelyarules",
+        "30736c8fad4a46f792578084be3d72f8",None,None,"centered_corners"),
+    "Classic_Motorbike": ("motorcycle",(0,0,-1),1.0,"DeclanLea14",
+        "24158b63a5ed4e9f90b2b8f6b37dc399",None,None,"centered_axles"),
+    "Classic_Motorcycle": ("motorcycle",(0,0,-1),1.0,"DeclanLea14",
+        "f246ff1a68d3459892f9420b744a58b6",None,None,"parked_motorcycle"),
+    "Motorcycle_Jelvehkar": ("motorcycle",(1,0,0),2.2/7.4271,"Jelvehkar",
+        "a315eb26f85741a798f648dbcb526fb7",None,None,"centered_axles"),
+    "LAZ_695": ("bus",(0,0,1),.01,"Alt",
+        "ddfd0b9846c24a058874521e9d170bcb",None,None,"centered_corners"),
+    "Van_Hool_A500_Algerian_Bus": ("bus",(-1,0,0),11.43/32.313,"Belmihoub",
+        "102a5b1d5dae4a15b44484cba54f941b",None,None,"centered_corners"),
+    "Concrete_Barrier_Neverfollow81": ("barrier",(0,0,1),1.0,"neverfollow81",
+        "d3681275ccc54d0eb7f3904c9bd0a543",None,None,"base"),
+    "Water_Barriers": ("barrier",(0,0,1),1.0,"xplanepilot",
+        "b39c313f0b2148dca48bf113529fb06e",None,None,"base"),
+    "No_Parking_Traffic_Cone": ("traffic_cone",(0,0,1),.001,"nahcoika",
+        "ffc29b8ecfc44aeda0c7b8878813b860",None,None,"base"),
+    "Traffic_Cone_Jamie_McFarlane": ("traffic_cone",(0,0,1),.35,"Jamie McFarlane",
+        "66b282e65d3b4da8a883ae8579bfb33c",None,None,"base"),
+    "2011_Lamborghini_Aventador_LB_Works": ("car",(0,0,1),4.78/.0491796855,"Ddiaz Design",
+        "94a4c0fcd6e2456dbe6d4f10b872b828",None,None,"centered_corners"),
+    "Ford_Escort_RS1600_1970": ("car",(0,0,-1),.001,"slowpoly",
+        "6e95c7713c1c43b3b9b981d3ccfe5e32",None,None,"centered_corners"),
+    "Subaru_Impreza_WRX_STi_GRFB": ("car",(0,0,-1),4.415/17.69589901,"Mona x Supercars",
+        "f77bb455ad644776ac67dd4cf523c049",None,"Subarugrb0011Mtl","centered_corners"),
+    "Dennis_Posed_004": ("pedestrian",(0,0,1),.01,"Renderpeople",
+        "e211ffd52a96416e89c0cc415a388d61",None,None,"base"),
+    "Fabienne_Percy_001": ("pedestrian",(0,0,1),.01,"Renderpeople",
+        "8c9bfd4fb8a444b3a42a4fc31935a2fb",None,None,"base"),
+    "Skylar_Breeze_Summer_Character": ("pedestrian",(0,0,1),1.0,"XRProfXR",
+        "3d6c7bcbd19442f1a787ba4b3d75c2e5",None,None,"base"),
+    "Woman_Walking_Arion_Digital": ("pedestrian",(0,0,1),.001,"Arion Digital",
+        "7fdd3ab66966442db81cc8a7f4f741aa",None,None,"base"),
+    "Casual_Teen_Portrait": ("pedestrian",(0,0,1),1.0,"restore50",
+        "afe657a795914012a1a0d448d6f04ed9",None,None,"feet"),
+    "Full_Body_Scan_Clean_Pose": ("pedestrian",(-1,0,0),.01,"OverseerThuror",
+        "ae9559912f6240a8a87057911b69edd0",None,None,"feet"),
     "Jersey_Barrier": ("barrier",(0,0,1),1.0,"emran.bayati",
         "b52246c9611a42a99a03b425535a0237",None,None,"base"),
     "Road_Cone_Emil_Gilmutdinov": ("traffic_cone",(0,0,1),1.0,"Emil Gilmutdinov",
@@ -48,8 +89,14 @@ VEHICLE_PRESETS = {
         "8a13596153504f92a1b39320c70860c4",None,None,"centered_corners"),
     "Rusty_Bicycle": ("bicycle",(0,0,-1),1.75/8.43674612,'Piotr "Pjot" Dyderski',
         "08d23d386ea54399bf56e5f01a392674",None,None,"centered_axles"),
+    "Mini_Bicycle": ("bicycle",(0,0,-1),1.0,"Absolute Pen",
+        "056e8466659f4df5888d4b92d6891e67",None,None,"centered_axles"),
+    "Vintage_Bicycle_Onur": ("bicycle",(0,0,-1),1.0,"Onur",
+        "973be19e62d94d308b668679d9abacf0",None,None,"centered_axles"),
     "Motorcycle_Chenchanchong": ("motorcycle",(1,0,0),1.0,"Chenchanchong",
         "d3077af5fcf8464c884c6c1d611ff69b",None,None,"centered_axles"),
+    "Motorcycle_Gdev_Swapon": ("motorcycle",(-1,0,0),1.0,"gdev.swapon",
+        "3834fb8c1fc748f19439f9bfaf1d89f3",None,None,"centered_axles"),
     "Etalon_A079_Reworked": ("bus",(0,0,-1),3.8/4.532,"Randonavt",
         "a948b6756f634a939cca2a4ef5f71815","_wheel",None,"nodes"),
     "Old_Bicycle": ("bicycle",(1,0,0),1.10/9.94,"Tidominer",
@@ -60,6 +107,8 @@ VEHICLE_PRESETS = {
         "3ae998672f994c6f9ce2f336c88c8cac",None,None,"loader"),
     "JCB_Loader_2K": ("construction_vehicle",(-1,0,0),2.5665,"rollthebryce",
         "7c1b41c38b3747aeb3d12298aec42376",None,"TireRubber","corners"),
+    "Forklift_Loader_Special_Equipment": ("construction_vehicle",(0,0,1),1.0,"arpoint",
+        "4b649a22107d42dfbe2eea82e80182e3","/Wheel_rear","Material_39","centered_corners"),
     "Lowpoly_Rusty_Car_Trailer_Game_Ready": ("trailer",(0,0,1),2.0/12.317,"Rashad Ibrahimli",
         "076c42db114b40f191a2119f3c67f3fe",None,None,"trailer"),
     "Trailer_Svartfilin": ("trailer",(1,0,0),1.0,"svartfilin",
@@ -95,7 +144,8 @@ for name,(label,axis,scale,author,uid,node,material,method) in VEHICLE_PRESETS.i
 DTYPES = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 SUPPORTED = {"KHR_materials_pbrSpecularGlossiness", "KHR_texture_transform",
-             "KHR_materials_clearcoat", "KHR_materials_emissive_strength", "KHR_materials_specular"}
+             "KHR_materials_clearcoat", "KHR_materials_emissive_strength", "KHR_materials_specular",
+             "KHR_materials_unlit"}
 
 
 class Candidate:
@@ -105,14 +155,15 @@ class Candidate:
         self.source = path
         self.name = path.parent.name
         self.policy = ASSETS[self.name]
-        self.bytes = path.stat().st_size
-        self.sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-        license_file = path.parent/"LICENSE.txt"
-        self.license = license_file.read_text(encoding="utf-8").strip()
-        self.license_sha256 = hashlib.sha256(license_file.read_bytes()).hexdigest()
+        raw = path.read_bytes()
+        self.bytes = len(raw)
+        self.sha256 = hashlib.sha256(raw).hexdigest()
+        license_bytes = (path.parent/"LICENSE.txt").read_bytes()
+        self.license = license_bytes.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip()
+        self.license_sha256 = hashlib.sha256(license_bytes).hexdigest()
         self.parts = []
         self.contacts = {}
-        self.read_glb(path.read_bytes())
+        self.read_glb(raw)
         self.verify_license()
         self.materials = self.doc["materials"]
         self.images = self.read_images()
@@ -287,7 +338,7 @@ class Candidate:
             planar_area = np.cross(floor[:,1]-floor[:,0],floor[:,2]-floor[:,0])[:,2]
             floor_area += .5*np.abs(planar_area).sum()
         self.floor_area_ratio = floor_area/(self.size[0]*self.size[1])
-        if self.floor_area_ratio>.25 and self.policy.get("contact_method")!="base":
+        if self.floor_area_ratio>.25 and self.policy.get("contact_method") not in ("base","feet"):
             self.rejected.append("GROUND_LIKE_GEOMETRY_ATTACHED")
         if self.name=="Fire_Truck":
             self.rejected.extend(["FIRE_APPARATUS_NOT_IN_ACTIVE_NUSCENES_TAXONOMY", "METRIC_SCALE_UNVERIFIED"])
@@ -329,6 +380,16 @@ class Candidate:
                     x,y = vertices[:,:2].T-((self.native_lo+self.native_hi)/2)[:2,None]
                 if method=="base":
                     groups = [("base",vertices)]
+                elif method=="feet":
+                    midline = (self.native_lo[1]+self.native_hi[1])/2
+                    groups = [("left_sole",vertices[y>=midline]),
+                              ("right_sole",vertices[y<midline])]
+                elif method=="parked_motorcycle":
+                    x = x-(self.native_lo[0]+self.native_hi[0])/2
+                    wheel_limit = .20*self.size[0]
+                    groups = [("rear_tire",vertices[x < -wheel_limit]),
+                              ("kickstand",vertices[np.abs(x) <= wheel_limit]),
+                              ("front_tire",vertices[x > wheel_limit])]
                 elif method in ("trailer","centered_trailer"):
                     groups = [("jockey_support",vertices[(x>1.5)&(np.abs(y)<.15)])]
                     groups += [(f"wheel_{side}",vertices[(x<0)&(side*y>.45)]) for side in (-1,1)]
@@ -339,7 +400,8 @@ class Candidate:
             self.save_tire_contacts(groups)
             expected = {"nodes":6 if self.name=="Etalon_A079_Reworked" else 2,
                         "corners":4,"centered_corners":4,"axles":2,"centered_axles":2,
-                        "loader":4,"trailer":3,"centered_trailer":3,"base":1}[method]
+                        "loader":4,"trailer":3,"centered_trailer":3,"base":1,"feet":2,
+                        "parked_motorcycle":3}[method]
             levels = [p[0][2] for p in self.contacts.values()]
             require(len(levels)==expected and np.ptp(levels)<=.04 and min(levels)-self.native_lo[2]<=.025,
                     "VEHICLE_CONTACTS_UNVERIFIED")
