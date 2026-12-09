@@ -803,7 +803,7 @@ if __name__ == "__main__":
     if not a.spec:
         demo()
         sys.exit()
-    spec, ds = json.loads(a.spec.read_text()), load_ds(a.ds)
+    spec, ds = json.loads(a.spec.read_text(encoding="utf-8")), load_ds(a.ds)
     errors = validate_spec(spec, ds)
     if errors:
         sys.exit("\n".join(errors))

@@ -31,7 +31,7 @@ EGO = dict(x=0.0, y=0.0, z=-1.0, length=5.0, width=2.2, height=2.0, yaw=math.pi 
 # ---------------------------------------------------------------- dataset IO
 def load_ds(path) -> dict:
     path = Path(path)
-    ds = json.loads(path.read_text())
+    ds = json.loads(path.read_text(encoding="utf-8"))
     ds["_root"] = path.resolve().parent
     return ds
 
