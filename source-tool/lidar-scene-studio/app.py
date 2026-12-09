@@ -624,19 +624,56 @@ def play_compute(name: str, fid: str, mode: str, wx: dict, k: int, seed: int, la
     return pts0, g, scene, boxes, dropped, why, log, params
 
 
-def play(q: dict) -> dict:
-    """Thử nhanh một scene, hoàn toàn trong bộ nhớ."""
+def play_args(q: dict) -> tuple:
+    """Tham số của Thử nhanh từ query, đúng thứ tự đối số của play_compute."""
     name, fid, mode = q.get("dataset", [""])[0], q.get("scene", [""])[0], q.get("mode", ["p1"])[0]
-    ds = get_ds(name)
-    if fid not in ds["frames"] or mode not in ("none", "b0", "p1", "manual"):
+    if fid not in get_ds(name)["frames"] or mode not in ("none", "b0", "p1", "manual"):
         raise KeyError("scene/mode")
-    wx = weather_args(q)
-    k, seed = int(num(q, "k", 3, 1, 6)), int(num(q, "seed", 42, 0, 10 ** 6))
-    t0 = time.perf_counter()
-    fr = ds["frames"][fid]
     picks = picks_arg(name, json.loads(q.get("picks", ["[]"])[0])) if mode == "manual" else None
     labels = labels_arg(name, q.get("labels")) if mode in ("b0", "p1") else None
-    pts0, g, scene, boxes, dropped, why, log, params = play_compute(name, fid, mode, wx, k, seed, labels, picks)
+    return name, fid, mode, weather_args(q), int(num(q, "k", 3, 1, 6)), int(num(q, "seed", 42, 0, 10 ** 6)), labels, picks
+
+
+def frame_cams(fr: dict) -> dict:
+    """Camera có thông số chiếu và có file ảnh trên máy: {tên: {path, K, R, t}}."""
+    return {k: c for k, c in (fr.get("cams") or {}).items() if isinstance(c, dict) and Path(c["path"]).is_file()}
+
+
+def cam_order(cams: dict, boxes: list[dict]) -> list[str]:
+    """Tên camera: camera thấy nhiều tâm vật chèn nhất lên đầu, còn lại theo thứ tự trước-trái … sau-phải."""
+    c0 = np.array([[b["x"], b["y"], b["z"]] for b in boxes if b.get("synthetic")]).reshape(-1, 3)
+
+    def seen(c):
+        K, q = np.array(c["K"]), c0 @ np.array(c["R"]).T + c["t"]
+        u = (q @ K.T)[:, :2] / np.maximum(q[:, 2:], 1e-6)
+        # ponytail: khổ ảnh suy từ tâm quang học (≈ giữa ảnh) để khỏi mở file ảnh
+        return int(((q[:, 2] > 1) & (u >= 0).all(1) & (u < 2 * K[[0, 1], 2]).all(1)).sum())
+    return sorted(cams, key=lambda k: (-seen(cams[k]), tools.CAM_ORDER.index(k) if k in tools.CAM_ORDER else 99, k))
+
+
+def cam_jpeg(cams: dict, q: dict, boxes: list[dict], pts, occ) -> bytes:
+    """Ảnh camera q["cam"] có vật chiếu lên; q["show"] = "box", "shape" hoặc "box,shape" (xem cvatio.project_boxes)."""
+    c = cams.get(q.get("cam", [""])[0])
+    if not c:
+        raise KeyError("Scene này không có ảnh camera đó trên máy.")
+    show = tuple(s for s in q.get("show", ["box,shape"])[0].split(",") if s in ("box", "shape"))
+    return tools.project_boxes(c["path"], c, boxes, show, pts, occ)
+
+
+def play_camera(q: dict) -> bytes:
+    """Ảnh camera của Thử nhanh: tính lại đúng scene đang xem (cùng seed thì cùng kết quả)."""
+    args = play_args(q)
+    pts0, g, scene, boxes = play_compute(*args)[:4]
+    return cam_jpeg(frame_cams(get_ds(args[0])["frames"][args[1]]), q, boxes, scene, pts0[g.h > OBST_H[0]])
+
+
+def play(q: dict) -> dict:
+    """Thử nhanh một scene, hoàn toàn trong bộ nhớ."""
+    args = play_args(q)
+    t0 = time.perf_counter()
+    ds = get_ds(args[0])
+    fr = ds["frames"][args[1]]
+    pts0, g, scene, boxes, dropped, why, log, params = play_compute(*args)
     obst = pts0[g.h > OBST_H[0]]
     rows = []
     for i, b in enumerate(boxes):
@@ -652,7 +689,7 @@ def play(q: dict) -> dict:
             "dropped": [{**geom3(b, g), "syn": bool(b.get("synthetic"))} for b in dropped], "picks": log,
             # lưới 1 m, ô [x + 60, y + 60]: 1 = xe đặt được, 2 = chỉ người đi bộ đặt được (để tô nền khi đặt tay)
             "blocks": blocks(pts0, np.asarray(g.h), fr["boxes"]), "marks": road_marks(ds, fr),
-            "zones": zones(g),
+            "zones": zones(g), "cams": cam_order(frame_cams(fr), boxes),
             "stats": {"points_before": len(pts0), "points_after": len(scene), "rejects": dict(why),
                       "ms": round(1000 * (time.perf_counter() - t0)), "weather": params, "desc": fr.get("desc", "")}}
 
@@ -824,12 +861,32 @@ def scene_list(rid: str, reviewer: str) -> dict:
     return {"scenes": [{"id": s, "review": done.get(s)} for s in ids]}
 
 
-def scene_view(rid: str, sid: str, blind: bool) -> dict:
+def scene_base(rid: str, sid: str):
+    """Scene của lô để duyệt: (thư mục lô, bộ duyệt, frame, điểm sau, điểm trước, hộp thật, mặt đất của scene trước)."""
     d, ds = review_ds(rid)
     fr = ds["frames"][sid]
     after, before = read_pts(ds, fr), read_pts(ds, fr, "parent_bin")
     real = [b for b in fr["boxes"] if not b.get("synthetic")]
-    g = ground(ds, fr, before, real, parent=True)
+    return d, ds, fr, after, before, real, ground(ds, fr, before, real, parent=True)
+
+
+def review_cams(rid: str, sid: str) -> dict:
+    """Ảnh camera của khung hình gốc mà scene sid dựng từ đó (xem context_images)."""
+    try:
+        src = get_ds(read_meta(rid)["dataset"])
+    except (KeyError, FileNotFoundError):  # bộ dữ liệu gốc không còn trên máy: vẫn duyệt được, chỉ không có ảnh
+        return {}
+    return frame_cams(src["frames"].get(sid.split("__")[0], {}))
+
+
+def scene_camera(rid: str, q: dict) -> bytes:
+    sid = q.get("sid", [""])[0]
+    _, _, fr, after, before, _, g = scene_base(rid, sid)
+    return cam_jpeg(review_cams(rid, sid), q, fr["boxes"], after, before[g.h > OBST_H[0]])
+
+
+def scene_view(rid: str, sid: str, blind: bool) -> dict:
+    d, ds, fr, after, before, real, g = scene_base(rid, sid)
     codes = cached(("codes", rid), d / "review_checks.csv", lambda: {
         (r["scene"], int(r["idx"])): r["codes"].split() for r in csv.DictReader((d / "review_checks.csv").open())})
     rows = []
@@ -843,7 +900,8 @@ def scene_view(rid: str, sid: str, blind: bool) -> dict:
     return {"before": pack(before, g, []), "after": pack(after, g, [b for b in fr["boxes"] if b.get("synthetic")]),
             "boxes": rows, "real_before": [geom3(b, g) for b in real + gone],
             "dropped": [{**geom3(b, g), "syn": bool(b.get("synthetic"))} for b in fr.get("dropped", [])],
-            "blocks": blocks(before, np.asarray(g.h), real + gone), "marks": road_marks(ds, fr), "zones": zones(g), "weather": fr.get("weather")}
+            "blocks": blocks(before, np.asarray(g.h), real + gone), "marks": road_marks(ds, fr), "zones": zones(g), "weather": fr.get("weather"),
+            "cams": cam_order(review_cams(rid, sid), fr["boxes"])}
 
 
 def save_review(rid: str, body: dict) -> dict:
@@ -1461,6 +1519,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and a == ["play"]:
                 with COMPUTE:
                     return self.send(200, play(q))
+            if method == "GET" and a == ["play", "camera"]:
+                with COMPUTE:
+                    return self.send(200, play_camera(q), "image/jpeg")
             if method == "POST" and a == ["play", "export"]:
                 return self.send(200, quick_export(body, self.headers.get("Cookie")))
             if method == "GET" and a[:2] == ["quick", "file"] and len(a) == 3 and a[2] in QUICK_FILES and (QUICK / a[2]).is_file():
@@ -1477,6 +1538,9 @@ class Handler(BaseHTTPRequestHandler):
                 if method == "GET" and rest == ["scene"]:
                     with COMPUTE:
                         return self.send(200, scene_view(rid, q.get("sid", [""])[0], q.get("blind", ["1"])[0] == "1"))
+                if method == "GET" and rest == ["camera"]:
+                    with COMPUTE:
+                        return self.send(200, scene_camera(rid, q), "image/jpeg")
                 if method == "GET" and rest[:1] == ["file"] and "/".join(rest[1:]) in FILES:
                     name = "/".join(rest[1:])
                     ctype = "image/png" if name.endswith(".png") else "application/octet-stream"

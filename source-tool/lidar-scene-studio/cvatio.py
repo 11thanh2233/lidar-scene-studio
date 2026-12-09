@@ -43,10 +43,43 @@ def rotation(b: dict) -> list[float]:
     return [round(math.atan2(-R[1, 2], R[2, 2]), 4), round(ry, 4), round(math.atan2(-R[0, 1], R[0, 0]), 4)]
 
 
-def project_boxes(path, cam: dict, boxes: list[dict]) -> bytes:
-    """Ảnh camera (JPEG) có khung dây của mọi cuboid chiếu lên: vật thật nét mảnh xanh, vật chèn nét đậm cam kèm tên lớp.
-    Mặt trước của hộp có dấu chéo. cam = {K, R, t} với p_cam = R p_lidar + t."""
+SYN = (235, 104, 52)  # màu vật chèn trên ảnh
+
+
+def mesh_world(b: dict):
+    """Lưới tam giác của vật chèn từ mô hình 3D, đặt đúng như hộp b (cùng phép lật của insert.tip). Trả (V n×3, F)."""
+    import mesh
+    V0, F = mesh.get(b["mesh"])
+    u, v, w = V0[:, 0], V0[:, 1], V0[:, 2] - np.ptp(V0[:, 2]) / 2   # gốc lưới ở giữa đáy, hộp tính từ tâm
+    if b.get("pose") == "side":
+        v, w = -w, v
+    elif b.get("pose") == "roof":
+        v, w = -v, -w
+    c, s = math.cos(b["yaw"]), math.sin(b["yaw"])
+    return np.column_stack([b["x"] + c * u - s * v, b["y"] + s * u + c * v, b["z"] + w]), F
+
+
+def _depth_grid(occ, K, R, t, W, H, cell=8):
+    """Độ sâu gần nhất theo ô cell×cell px từ điểm vật cản của scene, nới ra 1 ô mỗi phía: dùng để ẩn phần vật chèn
+    nằm sau vật thật. ponytail: LiDAR thưa hơn ảnh nhiều nên mép chỗ bị che răng cưa cỡ một ô."""
+    gw, gh = W // cell + 1, H // cell + 1
+    g = np.full((gh + 2, gw + 2), np.inf)
+    q = occ[:, :3] @ R.T + t
+    q = q[q[:, 2] > 1.0]
+    u = K @ q.T
+    i, j = (u[1] / u[2] // cell).astype(int), (u[0] / u[2] // cell).astype(int)
+    m = (i >= 0) & (i < gh) & (j >= 0) & (j < gw)
+    np.minimum.at(g, (i[m] + 1, j[m] + 1), q[m, 2])
+    return np.min([g[1 + di:gh + 1 + di, 1 + dj:gw + 1 + dj] for di in (-1, 0, 1) for dj in (-1, 0, 1)], axis=0)
+
+
+def project_boxes(path, cam: dict, boxes: list[dict], show=("box",), pts=None, occ=None) -> bytes:
+    """Ảnh camera (JPEG) có vật chiếu lên. cam = {K, R, t} với p_cam = R p_lidar + t.
+    show: "box" = khung dây mọi cuboid (vật thật nét mảnh xanh, vật chèn nét đậm cam, mặt trước có dấu chéo);
+    "shape" = asset 3D của vật chèn: lưới tô bóng nếu vật dựng từ mô hình 3D, còn lại là điểm LiDAR của vật (cần pts).
+    occ: điểm vật cản của scene gốc, để ẩn phần asset nằm sau vật thật. Ảnh vẫn là ảnh gốc: chỉ là hình minh hoạ."""
     from PIL import Image, ImageDraw, ImageFont
+    from core import in_box
     img = Image.open(path).convert("RGB")
     d, (W, H) = ImageDraw.Draw(img), img.size
     K, R, t, near = np.array(cam["K"]), np.array(cam["R"]), np.array(cam["t"]), 1.0
@@ -54,10 +87,47 @@ def project_boxes(path, cam: dict, boxes: list[dict]) -> bytes:
         font = ImageFont.load_default(size=30)
     except TypeError:  # Pillow < 10.1
         font = ImageFont.load_default()
+    syn = [b for b in boxes if b.get("synthetic")]
+    if "shape" in show and syn:
+        depth = _depth_grid(occ, K, R, t, W, H) if occ is not None and len(occ) else None
+        hidden = lambda q: depth is not None and depth[int(q[1] / q[2] // 8), int(q[0] / q[2] // 8)] < q[2] - 0.7 \
+            if 0 <= q[0] / q[2] < W and 0 <= q[1] / q[2] < H else False
+        tris, dots = [], []   # (độ sâu, đa giác hoặc tâm, màu); vẽ xa trước gần sau (thuật toán hoạ sĩ)
+        for b in syn:
+            if b.get("mesh"):
+                V, F = mesh_world(b)
+                Q = V @ R.T + t
+                for f in F:
+                    q = Q[f]
+                    if (q[:, 2] < near).any():
+                        continue
+                    n = np.cross(q[1] - q[0], q[2] - q[0])
+                    cen = q.mean(0)
+                    if hidden(K @ cen):
+                        continue
+                    k = 0.35 + 0.65 * abs(n @ cen) / (np.linalg.norm(n) * np.linalg.norm(cen) + 1e-9)   # sáng khi mặt nhìn thẳng vào camera
+                    p = q @ K.T
+                    tris.append((cen[2], [tuple(x) for x in p[:, :2] / p[:, 2:]], tuple(int(c * k) for c in SYN)))
+            elif pts is not None:
+                q = pts[in_box(pts, b), :3] @ R.T + t
+                for x in q[q[:, 2] > near]:
+                    u = K @ x
+                    if not hidden(u):
+                        dots.append((x[2], (u[0] / u[2], u[1] / u[2]), SYN))
+        layer = Image.new("RGBA", img.size)
+        ld = ImageDraw.Draw(layer)
+        for z, poly, col in sorted(tris + dots, key=lambda e: -e[0]):
+            if isinstance(poly[0], tuple):
+                ld.polygon(poly, fill=col + (215,))
+            else:
+                r = max(2.0, 40.0 / z)   # chấm gần to, xa nhỏ
+                ld.ellipse((poly[0] - r, poly[1] - r, poly[0] + r, poly[1] + r), fill=col + (230,), outline=(0, 0, 0, 160))
+        img = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+        d = ImageDraw.Draw(img)
     # 8 góc: chỉ số = 4*(phía sau) + 2*(bên phải) + (trên); cạnh đáy, cạnh nóc, cạnh đứng, rồi hai đường chéo mặt trước
     sign = np.array([[sx, sy, sz] for sx in (1, -1) for sy in (1, -1) for sz in (-1, 1)]) / 2
     edges = [(0, 2), (2, 6), (6, 4), (4, 0), (1, 3), (3, 7), (7, 5), (5, 1), (0, 1), (2, 3), (4, 5), (6, 7), (0, 3), (1, 2)]
-    for b in sorted(boxes, key=lambda b: bool(b.get("synthetic"))):  # vật chèn vẽ sau cùng để nằm trên
+    for b in sorted(boxes if "box" in show else syn, key=lambda b: bool(b.get("synthetic"))):  # vật chèn vẽ sau cùng để nằm trên
         P = (sign * [b["length"], b["width"], b["height"]]) @ box_R(b).T + [b["x"], b["y"], b["z"]]
         Q = P @ R.T + t
         segs = []
@@ -74,11 +144,11 @@ def project_boxes(path, cam: dict, boxes: list[dict]) -> bytes:
         xs, ys = [v for g in segs for v in g[::2]], [v for g in segs for v in g[1::2]]
         if not segs or max(xs) < 0 or min(xs) > W or max(ys) < 0 or min(ys) > H:
             continue
-        syn = bool(b.get("synthetic"))
-        for g in segs:
-            d.line(g, fill=(235, 104, 52) if syn else (80, 170, 255), width=5 if syn else 2)
-        if syn:
-            d.text((min(max(min(xs), 4), W - 200), min(max(min(ys) - 38, 4), H - 40)), b["label"], fill=(235, 104, 52), font=font,
+        is_syn = bool(b.get("synthetic"))
+        for g in segs if "box" in show else ():
+            d.line(g, fill=SYN if is_syn else (80, 170, 255), width=5 if is_syn else 2)
+        if is_syn:
+            d.text((min(max(min(xs), 4), W - 200), min(max(min(ys) - 38, 4), H - 40)), b.get("tag", b["label"]), fill=SYN, font=font,
                    stroke_width=3, stroke_fill=(0, 0, 0))
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88)

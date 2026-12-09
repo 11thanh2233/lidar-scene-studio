@@ -189,6 +189,15 @@
       <figure><figcaption>Scene gốc</figcaption><canvas id="rv-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
       <figure style="position: relative;"><figcaption>Scene cần duyệt</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="rv-c1" role="img" aria-label="Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
     </div>
+    <div class="card" id="rv-cam-card" hidden>
+      <h3 id="t-rv-cam">Ảnh camera</h3>
+      <div class="row" id="rv-cam-body" role="group" aria-labelledby="t-rv-cam" style="align-items: end;">
+        <div><label class="top-l" for="rv-cam">Camera</label><select id="rv-cam" style="inline-size: auto;"></select></div>
+        <div class="opt"><input type="checkbox" id="rv-cam-box" checked><label for="rv-cam-box">Cuboid 3D</label></div>
+        <div class="opt"><input type="checkbox" id="rv-cam-shape" checked><label for="rv-cam-shape">Asset 3D</label></div></div>
+      <p class="muted" id="rv-cam-msg" role="status"></p>
+      <img id="rv-cam-img" alt="" style="inline-size: 100%; block-size: auto;">
+    </div>
     <div class="cols">
       <div class="card"><h3>Vật cần xem</h3><p class="muted">Bấm vào một vật để phóng tới chỗ nó; bấm lần nữa để về toàn cảnh.</p><ol class="objs" id="rv-list"></ol></div>
       <form class="card" id="rv-form">
@@ -250,6 +259,15 @@
   <div class="views" id="p-views">
     <figure><figcaption>Scene gốc</figcaption><canvas id="p-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
     <figure style="position: relative;"><figcaption id="p-cap">Sau khi chèn</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+  </div>
+  <div class="card" id="p-cam-card" hidden>
+    <h3 id="t-p-cam">Ảnh camera</h3>
+    <div class="row" id="p-cam-body" role="group" aria-labelledby="t-p-cam" style="align-items: end;">
+      <div><label class="top-l" for="p-cam">Camera</label><select id="p-cam" style="inline-size: auto;"></select></div>
+      <div class="opt"><input type="checkbox" id="p-cam-box" checked><label for="p-cam-box">Cuboid 3D</label></div>
+      <div class="opt"><input type="checkbox" id="p-cam-shape" checked><label for="p-cam-shape">Asset 3D</label></div></div>
+    <p class="muted" id="p-cam-msg" role="status"></p>
+    <img id="p-cam-img" alt="" style="inline-size: 100%; block-size: auto;">
   </div>
   <div class="card" id="p-export-card">
     <h3 id="t-p-export">Xuất sang CVAT</h3>
@@ -623,6 +641,27 @@ const WX = { none: t("Trời quang"), fog: t("Sương"), rain: t("Mưa"), naive:
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
 
 const busy = (id, on) => $(id).setAttribute("aria-busy", on);   // hiện vòng xoay trong khung có id này
+/* Ảnh camera có vật chiếu lên (P = "p-" Thử nhanh, "rv-" Duyệt). url: đường API chưa có cam và show; cams: camera thấy nhiều vật chèn nhất đứng đầu. */
+const CAMS = { CAM_FRONT: "Trước", CAM_FRONT_LEFT: "Trước trái", CAM_FRONT_RIGHT: "Trước phải", CAM_BACK: "Sau", CAM_BACK_LEFT: "Sau trái", CAM_BACK_RIGHT: "Sau phải" };
+const camUrl = {};
+function camImage(P, cams, url) {
+  camUrl[P] = url;
+  $(P + "cam").replaceChildren(...cams.map((c) => new Option(CAMS[c] || c, c)));
+  $(P + "cam-card").hidden = false; $(P + "cam-body").hidden = $(P + "cam-img").hidden = !cams.length;
+  if (cams.length) camShow(P);
+  else $(P + "cam-msg").textContent = "Scene này không có ảnh camera trên máy (hiện chỉ bộ nuScenes mini có ảnh).";
+}
+function camShow(P) {
+  const show = [["box", "cam-box"], ["shape", "cam-shape"]].filter(([, id]) => $(P + id).checked).map(([k]) => k).join(","), img = $(P + "cam-img");
+  $(P + "cam-msg").textContent = "Đang vẽ ảnh camera…";
+  img.alt = `Ảnh camera ${$(P + "cam").selectedOptions[0].text.toLowerCase()} của khung hình gốc, vật chèn chiếu lên`;
+  img.src = `/api/${camUrl[P]}&cam=${encodeURIComponent($(P + "cam").value)}&show=${show}`;
+}
+for (const P of ["p-", "rv-"]) {
+  $(P + "cam-body").addEventListener("change", () => camShow(P));
+  $(P + "cam-img").addEventListener("load", () => { $(P + "cam-msg").textContent = "Minh hoạ: vật chèn chỉ có trong LiDAR, ảnh là ảnh gốc. Asset 3D: vật dựng từ mô hình 3D hiện thành khối tô bóng; vật lấy từ scene khác hiện bằng chính các điểm LiDAR của nó."; });
+  $(P + "cam-img").addEventListener("error", () => { $(P + "cam-msg").textContent = "Không vẽ được ảnh camera."; });
+}
 async function api(path, body) {
   let r;
   const headers = { "X-Lang": LANG };   // server trả lời lỗi theo ngôn ngữ giao diện
@@ -1132,7 +1171,8 @@ async function showReview() {
   if (s.review) { form.elements.verdict.value = s.review.verdict; s.review.reasons.split(" ").filter(Boolean).forEach((k) => { const c = $("rv-r-" + k); if (c) c.checked = true; }); form.elements.note.value = s.review.note; }
   $("rv-title").textContent = `Scene ${rvI + 1}/${rvScenes.length}` + (s.review ? " (đã duyệt, đang sửa)" : "");
   $("rv-msg").textContent = "Đang tải scene…"; busy("rv-views", true);
-  try { const res = await api(`runs/${rvRun}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`); rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res); $("rv-msg").textContent = ""; }
+  try { const res = await api(`runs/${rvRun}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`); rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res); $("rv-msg").textContent = "";
+    camImage("rv-", res.cams, `runs/${rvRun}/camera?sid=${encodeURIComponent(s.id)}`); }
   catch (e) { $("rv-msg").textContent = "Không tải được scene: " + e.message; }
   busy("rv-views", false);
   $("rv-title").focus(); rvShown = performance.now();
@@ -1290,7 +1330,7 @@ async function runPlay() {
   try {
     const res = await api("play?" + q); if (my !== playTicket) return;
     pv.blocks = res.blocks ? atob(res.blocks) : ""; pv.marks = res.marks; if (manual) pv.pins = myPicks().map((p, i) => ({ ...p, fail: !!res.picks[i] && !res.picks[i].placed }));
-    pv.focus = -1; pv.zones = res.zones ? atob(res.zones) : null; pv.show(res); renderPicks(res.picks, res.boxes);
+    pv.focus = -1; pv.zones = res.zones ? atob(res.zones) : null; pv.show(res); renderPicks(res.picks, res.boxes); camImage("p-", res.cams, "play/camera?" + q);
     const st = res.stats, syn = res.boxes.filter((b) => b.syn), mode = q.get("mode");
     $("p-cap").textContent = (mode === "none" ? "Scene gốc" : manual ? "Sau khi đặt tay" : "Sau khi chèn kiểu " + mode.toUpperCase()) + (st.weather ? ", " + WX[st.weather.model].toLowerCase() : "");
     const rej = Object.entries(st.rejects).map(([k, v]) => `${k} ${v}`).join(", "), lostSyn = res.dropped.filter((b) => b.syn).length;
