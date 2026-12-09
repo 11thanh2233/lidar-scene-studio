@@ -3,7 +3,7 @@
  * axes: dark/grotesk-sans/chromatic-lime · posture: restrained · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P3 H3 E4 S3 R4 V3 · weakest: S, màn làm việc dày chữ và form; giữ đủ chữ hướng dẫn cũ nhưng hạ thành muted, gom form vào thẻ viền mảnh, bỏ thẻ lồng thẻ */
 /* answered: 44b, 58: màn ứng dụng (scope app), không có hero; lượng chữ là hướng dẫn thao tác có sẵn của Studio */
-/* Hallmark · reworded "N3-08C Studio" to "LiDAR Scene Studio" (tên ứng dụng .exe) · dropped "Bắt đầu nhanh" · thay bằng danh sách "Bắt đầu" có dấu xong và nút làm ngay, giữ đủ các bước cũ */
+/* Hallmark · dropped "Bắt đầu nhanh" · thay bằng danh sách "Bắt đầu" có dấu xong và nút làm ngay, giữ đủ các bước cũ */
 @import url("./tokens.css");
 @import url("./base.css");
 

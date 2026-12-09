@@ -1,4 +1,4 @@
-"""app.py — ứng dụng web chạy trên máy cho trọn quy trình N3-08C, không cần gõ lệnh pipeline.
+"""app.py — ứng dụng web chạy trên máy cho trọn quy trình LiDAR Scene Studio, không cần gõ lệnh pipeline.
 
   python3 app.py            # rồi mở http://localhost:8932
 
@@ -410,7 +410,7 @@ def write_card(meta: dict, d: Path):
     """dataset_card.md: lô này được tạo từ câu lệnh nào, bản mô tả nào, ra bao nhiêu, giới hạn gì."""
     r, s, spec = meta.get("spec_report", {}), meta.get("summary", {}), meta["spec"]
     lines = [f"# {meta['name']}", "",
-             f"- Tạo lúc {meta['created']} bằng LiDAR Scene Studio (N3-08C), từ bộ dữ liệu `{meta['dataset']}`.",
+             f"- Tạo lúc {meta['created']} bằng LiDAR Scene Studio, từ bộ dữ liệu `{meta['dataset']}`.",
              f"- Yêu cầu gốc: {meta.get('prompt') or '(không ghi)'}",
              f"- Xin {r.get('scenes_requested')} cảnh, được {r.get('scenes')} cảnh, {r.get('frames')} frame.",
              "- Vật chèn (số vật khác nhau mỗi cảnh): " + (", ".join(f"{k} {v}" for k, v in r.get("per_scene", {}).items()) or "không có, lô chỉ áp thời tiết") + ".",
@@ -1102,7 +1102,7 @@ def cvat_push(rid: str, cookie_header: str | None) -> dict:
     n, m = tools.cvat(ds, d / "cvat", images=images)
     n_img = sum(len(v) for v in images.values())
     labels = sorted({b["label"] for f in ds["frames"].values() for b in f["boxes"]})
-    tid = cvat_upload(auth, f"N3-08C · {meta['name']}", labels, d / "cvat")
+    tid = cvat_upload(auth, f"Labelking · {meta['name']}", labels, d / "cvat")
     meta["cvat"] = {"task": tid, "url": f"{auth['base']}/tasks/{tid}", "frames": n, "cuboids": m}
     write_meta(meta)
     return {"message": L(f"Đã tạo task #{tid} trong CVAT: {n} khung hình, {m} cuboid, {n_img} ảnh camera. {CVAT_HINT[0]}",
@@ -1149,7 +1149,7 @@ def quick_export(body: dict, cookie_header: str | None) -> dict:
     if kind == "cvat":
         return {"message": L(f"Đã xuất {what}.", f"Exported {what}."), "files": list(QUICK_FILES)}
     labels = sorted({b["label"] for f in frames.values() for b in f["boxes"]})
-    tid = cvat_upload(auth, f"N3-08C · Thử nhanh {time.strftime('%m%d-%H%M%S')}", labels, QUICK)
+    tid = cvat_upload(auth, f"Labelking · Thử nhanh {time.strftime('%m%d-%H%M%S')}", labels, QUICK)
     return {"message": L(f"Đã tạo task #{tid} trong CVAT: {what}. {CVAT_HINT[0]}", f"Created CVAT task #{tid}: {what}. {CVAT_HINT[1]}"),
             "url": f"{auth['base']}/tasks/{tid}", "files": list(QUICK_FILES)}
 

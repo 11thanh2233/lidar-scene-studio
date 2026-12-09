@@ -1,4 +1,4 @@
-# Báo cáo train detector LiDAR với mưa + sương mô phỏng (N3-08C)
+# Báo cáo train detector LiDAR với mưa + sương mô phỏng
 
 *Cập nhật 09/12/2026 · Code mô phỏng: nhánh `khai/rain-clutter-calib` @ `f3609eb` (mưa đã hiệu chỉnh, sương theo LiDAR_fog_sim)*
 

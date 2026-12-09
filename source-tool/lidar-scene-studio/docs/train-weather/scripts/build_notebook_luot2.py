@@ -1,4 +1,4 @@
-"""Dựng notebook Kaggle train mưa + sương (N3-08C). Chỉ cần python3 (stdlib).
+"""Dựng notebook Kaggle train mưa + sương. Chỉ cần python3 (stdlib).
 
 python3 build_train.py <thư mục source-tool/lidar-scene-studio> <file .ipynb ra>
 Nhúng nguyên code của nhánh (git HEAD) vào notebook bằng %%writefile, vì repo private nên Kaggle không clone được.
@@ -18,7 +18,7 @@ def md(s): cells.append({"cell_type": "markdown", "metadata": {}, "source": s.st
 def code(s): cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": s.strip("\n")})
 
 md(r"""
-# N3-08C · Train mưa + sương, lượt 2b: chạy nốt seed 3 (A s3, W s3) sau lỗi CUDA
+# Train mưa + sương, lượt 2b: chạy nốt seed 3 (A s3, W s3) sau lỗi CUDA
 
 Dùng đúng thí nghiệm `weather` của `trainexp.py` + `pillarnet.py` trong repo (code nhánh `""" + BRANCH + "` @ `" + HEAD + r"""`, đã có mưa hiệu chỉnh và sương sửa theo LiDAR_fog_sim).
 

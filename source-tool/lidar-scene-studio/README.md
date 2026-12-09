@@ -1,13 +1,13 @@
-# N3-08C: chèn vật thể và mô phỏng thời tiết trong point cloud
+# LiDAR Scene Studio: chèn vật thể và mô phỏng thời tiết trong point cloud
 
-Bộ công cụ cho đề tài bài tập lớn N3-08C: lấy điểm LiDAR của vật thể đã gán nhãn chèn vào scene khác kèm cuboid, mô phỏng mưa/sương, và đo hai chỉ số của đề: **tỉ lệ scene hợp lệ** và **số scene/giờ**.
+Bộ công cụ cho bài tập lớn của nhóm Labelking: lấy điểm LiDAR của vật thể đã gán nhãn chèn vào scene khác kèm cuboid, mô phỏng mưa/sương, và đo hai chỉ số của đề: **tỉ lệ scene hợp lệ** và **số scene/giờ**.
 
 ## Một nhân, hai bản
 
 | Phần | File | Chạy |
 |---|---|---|
 | **Nhân** (thuật toán, dùng chung) | `core.py`, `insert.py`, `mesh.py`, `weather.py`, `validate.py`, `adapters.py`, `nd.py`, `cvatio.py` | không chạy riêng |
-| **Bản local** "N3-08C Studio": chạy lô, chấm, duyệt, đẩy sang CVAT trên máy | `app.py`, `app.html`, `tools.py`, `maps.py` | `python3 app.py` |
+| **Bản local** "LiDAR Scene Studio": chạy lô, chấm, duyệt, đẩy sang CVAT trên máy | `app.py`, `app.html`, `tools.py`, `maps.py` | `python3 app.py` |
 | **Bản web** "LiDAR Scene Studio": trang tĩnh, Python chạy trong trình duyệt | `web/`, `webapi.py` | máy chủ tĩnh bất kỳ trỏ vào `web/` |
 
 Hai bản không gọi nhau và không cần nhau để chạy: bản local nhập thẳng các module của nhân; bản web mang theo một bản chép của nhân trong `web/py/` nên thư mục `web/` tự đứng được (triển khai Vercel: đặt Root Directory là `web`, không có bước build). Thuật toán chỉ sửa ở một chỗ, là các file nhân ở gốc; sau đó chạy `sh web/sync.sh` để chép sang `web/py/`. `python3 test_selfcheck.py` báo lỗi nếu `web/py/` lệch với nhân.

@@ -278,7 +278,7 @@ def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
         if fr.get("seg") and not fr.get("parent_seg"):
             frames[new_id]["parent_seg"] = frames[new_id].pop("seg")
         n_before, n_after, n_drop = n_before + len(pts), n_after + len(new), n_drop + len(dropped)
-        manifest.write(json.dumps({"scene": new_id, "from": fid, "generator": "n3-08c/weather.py", "version": VERSION,
+        manifest.write(json.dumps({"scene": new_id, "from": fid, "generator": "lidar-scene-studio/weather.py", "version": VERSION,
                                    "seed": seed, "weather": params, "points": [len(pts), len(new)],
                                    "labels_dropped_zero_points": len(dropped),
                                    "labels_sparse": sum(b["n_pts"] < MIN_PTS for b in boxes)}) + "\n")

@@ -268,7 +268,7 @@ button[type=submit] { background: var(--accent); border-color: var(--accent); co
 </main>
 <script>
 const SCENES = __SCENES__;
-const KEY = "n3-08c-review:" + SCENES.join("|").length + ":" + SCENES[0];
+const KEY = "lss-review:" + SCENES.join("|").length + ":" + SCENES[0];
 const $ = (id) => document.getElementById(id);
 const form = $("form");
 let state = { reviewer: "", i: 0, rows: {} };

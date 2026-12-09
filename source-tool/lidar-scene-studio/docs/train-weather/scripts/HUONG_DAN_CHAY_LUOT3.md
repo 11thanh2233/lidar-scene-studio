@@ -1,4 +1,4 @@
-# N3-08C · Lượt 3 chạy trên GPU của lead
+# Lượt 3 chạy trên GPU của lead
 
 ## Mục đích
 Lượt 2 (Kaggle) đã cho thấy model **W** (train thêm mưa/sương mô phỏng bằng `weather.py` của tool) tốt hơn model **A** (chỉ dữ liệu khô) trên **mưa thật** của nuScenes. mAP4 tăng từ 0,475 lên 0,489, đúng ở cả 3 seed và cả 4 lớp, và không tụt khi trời khô.
@@ -18,7 +18,7 @@ Lượt 3 trả lời câu hỏi: **cái giúp có phải là mô hình vật l�
 
 ## File cần có
 ```
-n308c_luot3/
+luot3/
   run_local.py      script chính
   ctl.py, ana.py    sinh dữ liệu N + tập theo cường độ; chấm theo khoảng cách
   lss/              code repo nhánh khai/rain-clutter-calib @ f3609eb (9 file, không sửa)

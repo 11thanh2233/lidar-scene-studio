@@ -1,9 +1,9 @@
-"""Sinh trang hoạt họa tiến độ N3-08C. Chấm điểm và toạ độ hình được tính ở đây để khỏi gõ tay."""
+"""Sinh trang hoạt họa tiến độ LiDAR Scene Studio. Chấm điểm và toạ độ hình được tính ở đây để khỏi gõ tay."""
 import math
 import random
 from pathlib import Path
 
-OUT = Path(__file__).with_name("tien-do-n3-08c.html")
+OUT = Path(__file__).with_name("tien-do.html")
 random.seed(7)
 
 # ---------------------------------------------------------------- hình 1: B0 và P1 (nhìn từ trên xuống)
@@ -190,7 +190,7 @@ balance = bars([("trailer", 58, "real", "58"), ("", 129, "p1", "129"),
 offroad = bars([("Xe thật trong nuScenes", 0.10, "real", "754/7.246 = 10%"), ("Xe do B0 chèn", 0.52, "b0", "338/644 = 52%"),
                 ("Xe do P1 chèn", 0.0, "p1", "0/515 = 0%")], 1)
 
-HTML = f'''<title>Tiến độ N3-08C</title>
+HTML = f'''<title>Tiến độ LiDAR Scene Studio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -342,7 +342,7 @@ td.zero {{ font-weight: 600; }}
 
 <div class="wrap">
 <header>
-  <p class="eyebrow">Bài tập lớn Cohort 5A · đề N3-08C · cập nhật 01/12/2026</p>
+  <p class="eyebrow">Bài tập lớn Cohort 5A · nhóm Labelking · cập nhật 01/12/2026</p>
   <h1>Chèn vật thể và thời tiết vào point cloud: đã làm gì, làm gì tiếp</h1>
   <div class="prose">
     <p>Bộ công cụ đã chạy trọn trên 404 keyframe nuScenes v1.0-mini (14.129 hộp, có bản đồ đường) và 24 frame VinFast. Cách chèn mới cho <strong>404/404 scene hợp lệ</strong>, so với 9/404 của cách dán thông thường, ở tốc độ khoảng 35.000–41.000 scene mỗi giờ máy. Mô hình mưa đã được khớp với 56 scene mưa thật.</p>
@@ -464,7 +464,7 @@ td.zero {{ font-weight: 600; }}
       <dl><dt>Vì sao</dt><dd>Lớp hiếm và vật ở xa là hai chỗ dữ liệu thật thiếu nhất; hiện mới giải quyết được lớp hiếm.</dd>
       <dt>Hướng làm</dt><dd>Chọn vật nguồn theo khoảng cách thay vì ngẫu nhiên, và cải thiện ước lượng độ cao mặt đất ở xa.</dd></dl></li>
   </ol>
-  <div class="prose"><p class="muted">Mã nguồn và số liệu đầy đủ nằm trong thư mục <code>vinai/n3-08c</code>; chạy lại mọi con số bằng <code>sh run_all.sh</code>.</p></div>
+  <div class="prose"><p class="muted">Mã nguồn và số liệu đầy đủ nằm trong thư mục <code>source-tool/lidar-scene-studio</code>; chạy lại mọi con số bằng <code>sh run_all.sh</code>.</p></div>
 </section>
 </div>
 

@@ -3,7 +3,7 @@
 
 **Lead tuần này:** TRẦN QUANG NAM
 
-**Dự án Build Phase:** đề N3-08C — Chèn vật thể và mô phỏng thời tiết trong point cloud (nuScenes)
+**Dự án Build Phase:** Chèn vật thể và mô phỏng thời tiết trong point cloud (nuScenes)
 
 **Công cụ / source:** [`source-tool/lidar-scene-studio/`](../source-tool/lidar-scene-studio/) (LiDAR Scene Studio)
 

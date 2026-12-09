@@ -1,4 +1,4 @@
-# Báo cáo kiểm chứng mô hình mưa LiDAR (N3-08C)
+# Báo cáo kiểm chứng mô hình mưa LiDAR
 
 *Cập nhật 09/12/2026 (thêm mục 4.2b: so với nhiễu Gauss) · Code: nhánh `khai/rain-clutter-calib`*
 
@@ -282,6 +282,6 @@ Từ 1–7, có thể kết luận: **bộ tham số ở mục 2 là bộ tốt 
 | Singapore: quét mm/h và lưới (07/12) | notebook9613b71128 | CPU, 24 phút | `data/08` |
 | E3: so với nhiễu Gauss và nhiễu cùng ngân sách (09/12) | notebook9n3-08c-e3-gaussian-kaggle2f2c0d23b | CPU, 20 phút | `data/09` |
 
-- Notebook và script nằm trong thư mục project của nhóm (`n3-08c/colab/`, `n3-08c/results/*/scripts/`). Script của mục 4.2b nằm trong `scripts/` cạnh báo cáo này: `e3_gaussian.py` (dùng `rain_calib.py`, `ablate_points.py`). `build_notebook_e3.py` dựng notebook Kaggle khi chạy trong thư mục có `weather.py`, `core.py` của nhánh và các script trên.
+- Notebook và script nằm trong thư mục project của nhóm (`colab/`, `results/*/scripts/`). Script của mục 4.2b nằm trong `scripts/` cạnh báo cáo này: `e3_gaussian.py` (dùng `rain_calib.py`, `ablate_points.py`). `build_notebook_e3.py` dựng notebook Kaggle khi chạy trong thư mục có `weather.py`, `core.py` của nhánh và các script trên.
 - Dữ liệu nuScenes được tải trực tiếp từ CDN chính thức, và chỉ lấy những file cần dùng.
 - Mọi bước dùng seed cố định (`numpy.random.default_rng(0)` cho việc chọn frame và bootstrap). Seed mô phỏng mưa được tính từ đường dẫn file.
