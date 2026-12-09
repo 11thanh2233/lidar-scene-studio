@@ -29,5 +29,5 @@ icon = str(ROOT / "ui" / "brand" / ("studio.ico" if WIN else "logo-256.png"))   
 exe = EXE(pyz, a.scripts, [("X utf8", None, "OPTION")], exclude_binaries=True, name=NAME, icon=icon, console=False, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False)
 if MAC:
-    app = BUNDLE(coll, name=f"{NAME}.app", icon=icon, bundle_identifier="vn.n3-08c.lidar-scene-studio",
+    app = BUNDLE(coll, name=f"{NAME}.app", icon=icon, bundle_identifier="vn.labelking.lidar-scene-studio",
                  info_plist={"CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION, "NSHighResolutionCapable": True})

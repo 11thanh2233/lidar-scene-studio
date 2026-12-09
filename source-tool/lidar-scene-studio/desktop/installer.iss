@@ -15,7 +15,7 @@
 AppId={{944A1022-1751-41F9-B9E9-08BDA6BBF8B0}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Nhóm N3-08C
+AppPublisher=Nhóm Labelking
 AppPublisherURL=https://github.com/AI20K-Build-Phase-Cohort-5/A-001
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes

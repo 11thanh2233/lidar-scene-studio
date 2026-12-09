@@ -1,4 +1,4 @@
-"""Dựng notebook Kaggle lượt 3 (N3-08C): nhánh đối chứng N (nhiễu thường cùng ngân sách) + phân tích theo khoảng cách
+"""Dựng notebook Kaggle lượt 3: nhánh đối chứng N (nhiễu thường cùng ngân sách) + phân tích theo khoảng cách
 và cường độ. Chỉ cần python3 (stdlib).
 
 python3 build_train_v4.py <thư mục source-tool/lidar-scene-studio> <thư mục chứa ctl.py, ana.py> <file .ipynb ra>
@@ -19,7 +19,7 @@ def md(s): cells.append({"cell_type": "markdown", "metadata": {}, "source": s.st
 def code(s): cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": s.strip("\n")})
 
 md(r"""
-# N3-08C · Lượt 3: nhánh đối chứng "nhiễu thường" + phân tích theo khoảng cách và cường độ
+# Lượt 3: nhánh đối chứng "nhiễu thường" + phân tích theo khoảng cách và cường độ
 
 Code nhánh `""" + BRANCH + "` @ `" + HEAD + r"""` (mưa hiệu chỉnh, sương theo LiDAR_fog_sim), cùng dữ liệu và cách chia như lượt 2 (blob 01–06, scene Boston: 160 scene train khô, 54 scene test khô, 93 scene mưa thật).
 

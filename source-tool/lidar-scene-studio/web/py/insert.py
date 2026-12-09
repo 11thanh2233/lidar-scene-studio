@@ -378,7 +378,7 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
         frames[new_id] = {"bin": rel, "dim": fr.get("dim", 4), "group": fr.get("group"), "source": "synthetic",
                           "parent": fid, "parent_bin": str(parent), "parent_dim": fr.get("dim", 4),
                           "boxes": boxes, "dropped": dropped, **{k: fr[k] for k in FRAME_KEYS if k in fr},
-                          "provenance": {"generator": "n3-08c/insert.py", "version": VERSION, "mode": mode,
+                          "provenance": {"generator": "lidar-scene-studio/insert.py", "version": VERSION, "mode": mode,
                                          "seed": seed, "k": k, "balance": balance,
                                          "labels": sorted(labels) if labels else None, "manual": bool(picks),
                                          "parent_sha256": sha256(parent)}}

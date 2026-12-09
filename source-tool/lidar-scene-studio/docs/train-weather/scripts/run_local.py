@@ -1,10 +1,10 @@
-"""N3-08C lượt 3 chạy trên máy có GPU (bản chuyển từ notebook Kaggle N3-08C_train_wx_v3b_KAGGLE).
+"""Lượt 3 chạy trên máy có GPU (bản chuyển từ notebook Kaggle train_wx_v3b_KAGGLE).
 
 Việc làm: train nhánh đối chứng N (nhiễu thường cùng ngân sách) × 3 seed, rồi chấm lại 9 model (A, W của lượt 2 + N)
 theo khoảng cách và cường độ thời tiết. A và W KHÔNG train lại: lấy model.pt của lượt 2 (thư mục --prev).
 
-  python run_local.py --prev models_luot2 --work work_n308c --nusc /data/nuscenes          # đã có nuScenes trainval
-  python run_local.py --prev models_luot2 --work work_n308c --download                      # chưa có: tải blob 01–06
+  python run_local.py --prev models_luot2 --work work_luot3 --nusc /data/nuscenes          # đã có nuScenes trainval
+  python run_local.py --prev models_luot2 --work work_luot3 --download                      # chưa có: tải blob 01–06
 
 Chạy lại cùng lệnh sau khi bị ngắt: bước nào đã xong thì bỏ qua.
 Kết quả: <work>/runs_ctl/ (summary_ctl.csv, range.csv, levels.csv, levels.png, ana/*.json, N_s*/res.json, log.txt).

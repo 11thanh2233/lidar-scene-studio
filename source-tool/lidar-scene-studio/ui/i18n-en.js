@@ -3,7 +3,7 @@
    Thêm câu mới vào giao diện thì thêm bản dịch ở đây; câu thiếu thì vẫn hiện tiếng Việt. */
 const EN = {
   // khung, thanh bên, thanh trên
-  "Nhóm N3-08C": "Team N3-08C", "Các bước làm việc": "Workflow steps",
+  "Nhóm Labelking": "Team Labelking", "Các bước làm việc": "Workflow steps",
   "Dữ liệu": "Data", "Dữ liệu (Ctrl+1)": "Data (Ctrl+1)", "Tạo lô": "Make batch", "Tạo lô (Ctrl+2)": "Make batch (Ctrl+2)",
   "Kết quả": "Results", "Kết quả (Ctrl+3)": "Results (Ctrl+3)", "Duyệt": "Review", "Duyệt (Ctrl+4)": "Review (Ctrl+4)",
   "Thử nhanh": "Quick try", "Thử nhanh (Ctrl+5)": "Quick try (Ctrl+5)", "Nhật ký MCP": "MCP log", "Nhật ký MCP (Ctrl+6)": "MCP log (Ctrl+6)",
@@ -258,7 +258,7 @@ const EN = {
 
   // Thông tin, bản mới
   "Kiểm tra bản mới": "Check for updates", "Cần cài thêm gì?": "Anything else to install?", "Thông tin chi tiết (gửi kèm khi báo lỗi)": "Details (include when reporting a bug)",
-  "Dữ liệu nuScenes theo giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại. Nhóm N3-08C, chương trình AI20K.": "nuScenes data is licensed CC BY-NC-SA 4.0: non-commercial use only. Team N3-08C, AI20K programme.",
+  "Dữ liệu nuScenes theo giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại. Nhóm Labelking, chương trình AI20K.": "nuScenes data is licensed CC BY-NC-SA 4.0: non-commercial use only. Team Labelking, AI20K programme.",
   "Đang kiểm tra máy": "Checking this machine", "Đang kiểm tra máy (Docker mất vài giây)…": "Checking this machine (Docker takes a few seconds)…",
   " (chạy từ mã nguồn)": " (running from source)", "Không cần cài thêm gói nào": "No extra packages needed",
   "Python, numpy, scipy, matplotlib đã nằm sẵn trong bản cài.": "Python, numpy, scipy and matplotlib are bundled with the app.",

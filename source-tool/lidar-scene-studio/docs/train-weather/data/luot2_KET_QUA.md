@@ -1,4 +1,4 @@
-# N3-08C · Kết quả train mưa + sương, lượt 2 (data lớn, 3 seed)
+# Kết quả train mưa + sương, lượt 2 (data lớn, 3 seed)
 
 Kaggle: notebookb1a4ccbd4f (A/W seed 1, 2) + n3-08c-train-wx-v2b-kaggle (A/W seed 3, sau khi vá lỗi chỉ số ô ở mép lưới). Code nhánh khai/rain-clutter-calib @ f3609eb (mưa hiệu chỉnh, sương theo LiDAR_fog_sim).
 

@@ -4,7 +4,7 @@ def md(s): cells.append({"cell_type": "markdown", "metadata": {}, "source": s.st
 def code(s): cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": s.strip("\n")})
 rd = lambda f: open(f, encoding="utf-8").read()
 md("""
-# N3-08C · E3 bổ sung: mưa giả so với nhiễu Gauss (CPU, khoảng 30–40 phút)
+# E3 bổ sung: mưa giả so với nhiễu Gauss (CPU, khoảng 30–40 phút)
 
 Câu hỏi: mưa giả có giống mưa thật hơn **nhiễu ngẫu nhiên** không, chứ không chỉ hơn "không mưa"?
 Cùng thước đo (6 thành phần, 2 thành phần Wasserstein intensity), cùng 200 frame khô / 600 frame mưa mỗi tập, cùng seed với bước ablation 04/12 (blob 06, Boston).
@@ -63,5 +63,5 @@ print(f"VAL: không mưa {v['khong_mua']:.3f} | Gauss ({g['config']}, chọn tr�
 nb = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
       "language_info": {"name": "python"}, "kaggle": {"accelerator": "none", "isInternetEnabled": True, "isGpuEnabled": False}},
       "nbformat": 4, "nbformat_minor": 4}
-json.dump(nb, open("N3-08C_E3_gaussian_KAGGLE.ipynb", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump(nb, open("E3_gaussian_KAGGLE.ipynb", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(len(cells), "cells")

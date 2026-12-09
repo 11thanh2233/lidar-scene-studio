@@ -161,7 +161,7 @@ Vòng làm việc mà mô tả tool hướng AI đi theo: xem bộ dữ liệu, 
 Kết nối (người xây kiểm lại theo tài liệu hiện hành của từng công cụ):
 
 ```sh
-claude mcp add lidar-scene-studio -- python3 /đường/dẫn/n3-08c/mcp_server.py
+claude mcp add lidar-scene-studio -- python3 /đường/dẫn/lidar-scene-studio/mcp_server.py
 ```
 
 Codex: thêm mục `[mcp_servers.lidar-scene-studio]` với `command` và `args` tương ứng vào `~/.codex/config.toml`.
