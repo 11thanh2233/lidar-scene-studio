@@ -88,6 +88,15 @@ def revalidate(scene, source, asset):
         except ValueError as exc:
             rejected[str(exc)] += 1
             continue
+        if ground.get("tilt"):
+            box["pitch"],box["roll"] = ground["tilt"]
+            footprint = scene.core.footprint_box(box)
+            if not (scene.g.on_road(footprint) and scene.model.exact_road(footprint)):
+                rejected["TILTED_FOOTPRINT_OUTSIDE_SURFACE"] += 1
+                continue
+            if scene.collisions(footprint):
+                rejected["TILTED_FOOTPRINT_COLLISION"] += 1
+                continue
         box["z"] += ground["dz_total_m"]
         if scene.occupied(box)>scene.insert.FREE_K:
             rejected["LIDAR_OCCUPIED_VOLUME"] += 1

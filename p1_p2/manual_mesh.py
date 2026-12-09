@@ -1,0 +1,296 @@
+"""Exact-position, mixed-class Fast Preview placements."""
+from collections import Counter
+from copy import deepcopy
+import io
+import json
+import math
+import secrets
+import zipfile
+
+import numpy as np
+
+from animal_donors import SOURCES, animal_asset
+from mesh_weather import weather_scan
+from p1p2 import CAMERAS, array_hash, clean, require
+from p2_classes import LANE_VEHICLES, STATIC
+from phase2a_diagnostic import Scene, lane_pose_hypotheses
+from phase2b_validate import raycast_scene
+from phase2c_benchmark import revalidate
+from sensor_proof import calibration, physical_rain_returns, rain_field
+
+
+def catalog(service, dataset):
+    import mesh
+
+    services = service.bridge.mesh_reviews
+    labels = set(dict(service.app.ds_summary(dataset)["classes"])) | set(services) | set(mesh.names()) | set(SOURCES)
+    output = {}
+    for label in sorted(labels):
+        assets = {name: dict(row) for name, row in services[label].bank.items()} if label in services else {}
+        if label in SOURCES:
+            name = SOURCES[label][0]
+            try:
+                asset = animal_asset(label)
+                require(len(asset.contacts) == 4, "ANIMAL_HOOF_CONTACTS_UNVERIFIED")
+                require(not asset.rejected, ", ".join(asset.rejected))
+                assets[name] = dict(status="REVIEW_ONLY", sha256=asset.sha256, source_class=label,
+                                    dimensions_m=asset.size, reasons=[])
+            except (OSError, ValueError, KeyError) as exc:
+                assets[name] = dict(status="BLOCKED", reasons=[str(exc)])
+        for row in assets.values():
+            if row.get("source_class") not in (label, None) or row.get("source_class") is None and row["status"] != "BLOCKED":
+                row.update(status="BLOCKED", reasons=["INCOMPATIBLE_CLASS_MAPPING"])
+        output[label] = assets
+    return clean(output)
+
+
+def placements(app, dataset, raw):
+    parsed = app.picks_arg(dataset, raw)
+    explicit = [value["id"] for value in raw if "id" in value]
+    require(all(type(i) is int and 1 <= i <= 255 for i in explicit)
+            and len(set(explicit)) == len(explicit), "INVALID_OR_DUPLICATE_OBJECT_ID")
+    free_ids = (i for i in range(1, 256) if i not in explicit)
+    for pick, extras in zip(parsed, raw):
+        name = extras.get("asset", "")
+        require(isinstance(name, str) and len(name) <= 200, "INVALID_ASSET_NAME")
+        pick.update(id=extras["id"] if "id" in extras else next(free_ids), asset=name)
+        pick["unsupported_pose"] = any(extras.get(key, default) != default for key,default in
+                                       (("pitch",0),("roll",0),("scale",1)))
+    return parsed
+
+
+def exact_pose(scene, pick, asset, index):
+    label = pick["label"]
+    x,y,yaw = pick["x"],pick["y"],pick["yaw"]
+    if label in LANE_VEHICLES:
+        headings = scene.lanes.headings(x,y)
+        require(len(headings) > 0, "LANE_HEADING_UNVERIFIED")
+        if yaw is None:
+            yaw = float(headings[0])
+        else:
+            require(min(abs(scene.lanes.difference(yaw, h)) for h in headings)
+                    <= scene.lanes.MAX_DEVIATION + 1e-8, "WRONG_LANE_HEADING")
+    elif yaw is None:
+        yaw = 0.
+    # Static objects and animal scenarios may use pedestrian-area ground
+    # evidence. Keep the semantic label on the actual mesh cuboid.
+    support_label = "pedestrian" if label in SOURCES or label in STATIC else label
+    source = dict(x=x,y=y,yaw=yaw,label=support_label)
+    valid,reasons = revalidate(scene, {"physical_grid":{"valid_poses":[source]}}, asset)
+    require(bool(valid), next(iter(reasons), "GROUND_VALIDATION_FAILED"))
+    pose = valid[0]
+    pose["box"].update(label=label, synthetic=True, mesh=True, pick=index)
+    pose.update(index=index, asset=asset.name, object_id=pick["id"], mesh_sha256=asset.sha256,
+                source_glb=str(asset.source), pitch=pose["box"].get("pitch",0.),
+                roll=pose["box"].get("roll",0.), scale=1., source_scale=asset.uniform_scale)
+    return pose
+
+
+def random_picks(scene, bank, seed, count, selected_class=""):
+    rng = np.random.default_rng(seed)
+    labels = [label for label, assets in bank.items()
+              if (not selected_class or selected_class==label)
+              and any(row["status"]=="SYNC_REVIEW_AVAILABLE" or
+                      label in SOURCES and row["status"]=="REVIEW_ONLY" for row in assets.values())]
+    pools = {}
+    for kind in ("truck", "pedestrian"):
+        points = list(lane_pose_hypotheses(scene, kind))
+        pools[kind] = (points, iter(rng.permutation(len(points))[:600]))
+    if not labels:
+        return
+    for index in range(min(240, 40 * count)):
+        if index % len(labels) == 0:
+            rng.shuffle(labels)
+        label = labels[index % len(labels)]
+        points, order = pools["truck" if label in LANE_VEHICLES else "pedestrian"]
+        candidate = next(order, None)
+        if candidate is not None:
+            yield dict(points[candidate], label=label, asset="", id=index+1, unsupported_pose=False)
+
+
+def play(service, q, *, random_mixed=False, weather_from=None):
+    import core
+    import maps
+    import p2_render as p2
+
+    app,bridge = service.app,service.bridge
+    sig = bridge.signature(q)
+    fid,dataset,weather,seed = (sig[k] for k in ("scene","dataset","weather","seed"))
+    picks = [] if random_mixed else placements(app,dataset,json.loads(q.get("picks",["[]"])[0]))
+    requested = sig["k"] if random_mixed else len(picks)
+    bank = catalog(service,dataset)
+    selected_class = sig["random_mesh_label"]
+    rng = np.random.default_rng(seed)
+    with service.lock, app.COMPUTE:
+        if getattr(service,"manual_scene", (None,None))[0] != (dataset,fid):
+            service.manual_scene = (dataset,fid),Scene(core,app.insert,maps,app.get_ds(dataset),fid)
+        scene = service.manual_scene[1]
+        assets,poses,logs = {},[],[]
+        if weather_from:
+            source = service.get(weather_from)
+            previous = source["signature"]
+            require(not source.get("diagnostic_mode") and not (source["rain"] or {}).get("controlled"),
+                    "WEATHER_SOURCE_IS_DIAGNOSTIC")
+            require(all(previous.get(k) == sig.get(k) for k in ("dataset","scene","mode","seed","k","labels","random_mesh_label")),
+                    "WEATHER_SOURCE_LAYOUT_CHANGED")
+            require(previous["weather"] != weather, "WEATHER_SOURCE_UNCHANGED")
+            poses = deepcopy(source["info"]["poses"])
+            logs = deepcopy(source["info"].get("manual_picks", []))
+            for log in logs:
+                log["why"] = Counter(log["why"])
+            requested = source["info"]["requested_objects"]
+            random_mixed = source["info"].get("random_mixed",False)
+            assets = source.get("manual_assets",service.assets)
+        provenance = {} if weather["model"] == "rain" else None
+
+        def scan(layout):
+            if layout:
+                points, ids, counts = raycast_scene(scene, assets, layout)
+            else:
+                points, ids, counts = scene.points, np.zeros(len(scene.points),np.uint8), []
+            if provenance is not None:
+                provenance.clear()
+            return weather_scan(app,scene,layout,points,ids,counts,weather,seed,provenance)
+
+        proposals = iter(random_picks(scene,bank,seed,requested,selected_class) if random_mixed else picks)
+
+        def fill():
+            while len(poses) < requested:
+                pick = next(proposals, None)
+                if pick is None:
+                    break
+                index = len(logs)
+                label,name = pick["label"],pick["asset"]
+                candidates = bank.get(label,{})
+                statuses = ("SYNC_REVIEW_AVAILABLE",) if random_mixed and label not in SOURCES else ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY")
+                valid_names = [n for n,row in candidates.items() if row["status"] in statuses]
+                if random_mixed:
+                    rng.shuffle(valid_names)
+                used = Counter(p["asset"] for p in poses)
+                log = dict(placed=False, why=Counter(), tried=0, object_id=pick["id"])
+                logs.append(log)
+                if not label:
+                    log["why"]["SELECT_SEMANTIC_CLASS_FOR_ALL_CLASSES"] += 1
+                    continue
+                if name and name not in valid_names:
+                    log["why"].update(candidates.get(name,{}).get("reasons") or ["ASSET_NOT_REGISTERED_FOR_CLASS"])
+                    continue
+                if not valid_names:
+                    log["why"].update(["NO_COMPATIBLE_GLTF_ASSET"])
+                    for row in candidates.values():
+                        log["why"].update(row.get("reasons",[]))
+                    continue
+                if pick["unsupported_pose"] or any(k in pick for k in ("free","pose","size","track")):
+                    log["why"]["LEGACY_FREE_OR_NON_RIGID_POSE_UNSUPPORTED"] += 1
+                    continue
+                if not p2.mesh_lighting_supported(scene.frame):
+                    log["why"]["UNSUPPORTED_SCENE_LIGHTING"] += 1
+                    continue
+                for candidate in ([name] if name else sorted(valid_names,key=lambda n:used[n])):
+                    asset = animal_asset(label) if label in SOURCES else bridge.mesh_reviews[label].assets[candidate]
+                    assets[candidate] = asset
+                    log["tried"] += 1
+                    try:
+                        pose = exact_pose(scene,pick,asset,index)
+                        require(not any(core.bev_overlap(pose["box"], p["box"], scene.insert.GAP)
+                                        for p in poses), "SYNTHETIC_FOOTPRINT_COLLISION")
+                        scan(poses+[pose])
+                    except ValueError as exc:
+                        log["why"][str(exc).replace("VISIBLE_TRUCK","VISIBLE_OBJECT").replace("TRUCK_RETURNS","OBJECT_RETURNS")] += 1
+                        continue
+                    log.update(placed=True,asset=candidate)
+                    poses.append(pose)
+                    break
+
+        if not weather_from:
+            fill()
+        # A valid pose can still lack observable RGB or encounter unresolved
+        # foreground. Reject only at the requested coordinates and rerun the
+        # remaining layout together so returned depth and ownership are current.
+        camera_inputs = {}
+        retries = 2 if random_mixed else 0
+        while True:
+            cloud,ids,lidar = scan(poses)
+            validated = {}
+            failures = {}
+            visible = set()
+            if poses:
+                for channel in CAMERAS:
+                    result = service.render_layout_camera(scene,fid,channel,assets,poses,cloud,ids,camera_inputs)
+                    validated[channel] = result
+                    output = result[0]
+                    visible.update(np.unique(output[2]))
+                    for row in output[4]:
+                        if row["status"]=="RENDER_FAILED":
+                            failures.setdefault(row["id"],Counter())[channel+" "+row["reason"]] += 1
+                for pose in poses:
+                    i = pose["object_id"]
+                    if i not in visible:
+                        failures.setdefault(i,Counter())["NO_VISIBLE_RGB_IN_SIX_CAMERAS"] += 1
+            if not failures:
+                break
+            require(not weather_from, "WEATHER_LAYOUT_RGB_UNRESOLVED: "+str(failures))
+            for pose in poses:
+                if pose["object_id"] in failures:
+                    log = logs[pose["index"]]
+                    log["placed"] = False
+                    log["why"].update(failures[pose["object_id"]])
+            poses = [p for p in poses if p["object_id"] not in failures]
+            if retries:
+                retries -= 1
+                fill()
+
+        sensors = calibration(scene.frame)
+        rain = rain_field(sensors[0],fid,scene.frame.get("group"),weather,seed) if sensors and provenance is not None else None
+        ray_input = provenance[id(cloud)] if rain is not None else None
+        before_returns = cloud.copy() if rain is not None else None
+        audit = {}
+        hits = physical_rain_returns(rain,cloud,ids,audit,reference=ray_input) if rain is not None else {}
+        boxes,dropped = app.recount(cloud,scene.frame["boxes"])
+        for pose, stats in zip(poses,lidar):
+            pose["box"]["n_pts"] = stats["accepted_returns"]
+            boxes.append(pose["box"])
+        reasons = sum((p["why"] for p in logs if not p["placed"]), Counter())
+
+        def compute(*args, **kwargs):
+            return scene.points,scene.g,cloud,boxes,dropped,reasons,logs,weather if weather["model"]!="none" else None
+
+        bridge.local.mesh_compute = compute
+        try:
+            view = app.play(q)
+        finally:
+            bridge.local.mesh_compute = None
+        token = "mesh-review-"+secrets.token_hex(16)
+        info = dict(token=token,scene=fid,poses=poses,weather=weather,seed=seed,
+                    manual_mesh=True,random_mixed=random_mixed,requested_objects=requested,asset_counts=dict(Counter(p["asset"] for p in poses)),
+                    lidar=lidar,cloud_sha256=array_hash(cloud),placement_rejections=dict(reasons),manual_picks=logs)
+        service.snapshots[token] = dict(info=info,scene=scene,cloud=cloud,ids=ids,boxes=clean(boxes),report=None,
+                                        sensors=sensors,rain=rain,rain_hits=hits,rain_lidar_audit=audit,
+                                        rain_ray_input=ray_input,rain_before_returns=before_returns,
+                                        validated_cameras=validated,manual_mesh=True,manual_assets=assets,signature=sig)
+        service.prune_snapshots()
+        for row,pose in zip((b for b in view["boxes"] if b["syn"]),poses):
+            row.update(object_id=pose["object_id"],asset=pose["asset"])
+        return dict(view,p1p2_token=token)
+
+
+def evidence(service,token):
+    with service.lock:
+        snap = service.get(token)
+        require(snap.get("manual_mesh"), "MANUAL_MESH_SNAPSHOT_REQUIRED")
+        report = service.report(token)
+        path = service.root/token
+        out = io.BytesIO()
+        cloud = io.BytesIO()
+        np.savez_compressed(cloud,cloud=snap["cloud"],object_ids=snap["ids"])
+        def encode(data):
+            return json.dumps(clean(data),ensure_ascii=False,indent=2)
+        with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("lidar.npz",cloud.getvalue())
+            archive.writestr("report.json",encode(report))
+            archive.writestr("calibration.json",encode(snap["sensors"]))
+            for channel in CAMERAS:
+                archive.write(snap["scene"].frame["cams"][channel]["path"], channel+"/original.jpg")
+                for file in (path/channel).iterdir():
+                    archive.write(file,channel+"/"+file.name)
+        return out.getvalue()

@@ -446,6 +446,7 @@ def geom(b: dict) -> dict:
 def geom3(b: dict, g) -> dict:
     """geom + chiều cao hộp và độ cao đáy hộp so với mặt đất tại chỗ, cho khung xem 3D."""
     return {**geom(b), "label": b["label"], "height": round(float(b["height"]), 3),
+            "pitch": float(b.get("pitch",0.)), "roll": float(b.get("roll",0.)),
             "base": round(float(b["z"] - b["height"] / 2 - g.z(b["x"], b["y"])), 3)}
 
 
