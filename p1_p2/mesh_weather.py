@@ -1,0 +1,142 @@
+"""Weather augmentation for a synchronized truck mesh snapshot."""
+import cv2
+import numpy as np
+from scipy.ndimage import distance_transform_edt
+
+import p2_render as p2
+
+
+def weather_scan(app, scene, poses, cloud, owners, counts, options, seed):
+    if options["model"] == "none":
+        return cloud, owners, counts
+    boxes = scene.frame["boxes"] + [pose["box"] for pose in poses]
+    # The existing weather engine preserves extra columns of every return.
+    tagged = np.column_stack((cloud, np.arange(len(cloud), dtype=cloud.dtype)))
+    out, _ = app.weather.simulate(tagged, boxes, rng=np.random.default_rng(seed), **options)
+    indices = out[:, -1].astype(int)
+    ids = owners[indices].copy()
+    # Scattered returns and rain clutter must not inherit the truck instance.
+    ids[np.linalg.norm(out[:, :3]-cloud[indices, :3], axis=1) > .12] = 0
+    out = np.ascontiguousarray(out[:, :-1])
+    updated = []
+    for pose, row in zip(poses, counts):
+        idx = np.flatnonzero(ids==row["id"])
+        ids[idx[~scene.core.in_box(out[idx],pose["box"],.08)]] = 0
+        retained = out[ids==row["id"]]
+        if not len(retained):
+            raise ValueError("WEATHER_REMOVED_ALL_TRUCK_RETURNS")
+        updated.append(dict(row,returns_before_weather=row["accepted_returns"],
+                            accepted_returns=len(retained),rings=len(np.unique(retained[:,4]))))
+    return out,ids,updated
+
+
+def wet_road(rgb, xy, z, is_road, tile, cells, depth, mesh_depth, wet):
+    road_depth = np.full_like(cells,np.inf)
+    rx,ry = xy[is_road].T
+    np.minimum.at(road_depth,(ry//tile,rx//tile),z[is_road])
+    supported = np.isfinite(road_depth) & (road_depth<=cells+.6)
+    # Fill gaps between LiDAR scan rows only where no nearer surface was measured.
+    bridged = cv2.morphologyEx(supported.astype(np.uint8),cv2.MORPH_CLOSE,
+                              np.ones((7,3),np.uint8)).astype(bool)
+    supported |= bridged & ~np.isfinite(cells)
+    h,w = rgb.shape[:2]
+    weight = cv2.resize(supported.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
+    weight = cv2.GaussianBlur(weight,(0,0),max(1.,w/380))
+    if mesh_depth is not None:
+        weight[np.isfinite(mesh_depth)] = 0
+    luminance = cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
+    # Darkened diffuse asphalt with broad glancing highlights. Bright markings
+    # keep most of their contrast; the shader does not invent mirror imagery.
+    darkening = .26*wet*weight*(1-np.clip((luminance-125)/135,0,.85))
+    glancing = .13*wet*weight*np.clip((depth-5)/30,0,1)
+    return rgb*(1-darkening[:,:,None])+glancing[:,:,None]*np.maximum(np.array([157,171,187])-rgb,0)
+
+
+def road_spray(rgb, cam, depth, boxes, vehicles, strength):
+    h,w = depth.shape
+    focal = float(np.asarray(cam["K"])[0,0])
+    opacity = np.zeros_like(depth)
+    for b in boxes:
+        if b["label"].lower() not in vehicles or not b.get("moving",True):
+            continue
+        c,s = np.cos(b["yaw"]),np.sin(b["yaw"])
+        floor = b["z"]-b["height"]/2
+        for distance in (.6,1.5,2.8,4.4,6.1):
+            back = b["length"]/2+distance
+            center = p2.m.camera_xyz(np.array([[b["x"]-back*c,b["y"]-back*s,
+                                                  floor+.17+.052*distance]]),cam)
+            d = center[0,2]
+            if d<=1:
+                continue
+            x,y = p2.m.uv(center,cam)[0]
+            sx = max(1.,focal*(.29*b["width"]+.07*distance)/d)
+            sy = max(1.,focal*(.14+.049*distance)/d)
+            l,r = max(0,int(x-3*sx)),min(w,int(x+3*sx)+1)
+            t,f = max(0,int(y-3*sy)),min(h,int(y+3*sy)+1)
+            if r<=l or f<=t:
+                continue
+            yy,xx = np.ogrid[t:f,l:r]
+            puff = np.exp(-.5*(((xx-x)/sx)**2+((yy-y)/sy)**2))
+            # A nearer depth return blocks the spray. Preserve the RGB mask
+            # and annotation arrays even where spray is in front of the mesh.
+            visibility = np.clip((depth[t:f,l:r]-d+.25)/.65,0,1)
+            alpha = puff*visibility*(.33*strength*np.exp(-distance/4))
+            opacity[t:f,l:r] = 1-(1-opacity[t:f,l:r])*(1-alpha)
+    return rgb*(1-opacity[:,:,None])+np.array([190,198,205])*opacity[:,:,None]
+
+
+def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground=None, boxes=(), vehicles=()):
+    mode = options["model"]
+    if mode not in ("fog","rain"):
+        return image
+    h,w = image.shape[:2]
+    tile = 8
+    cells = np.full(((h+tile-1)//tile,(w+tile-1)//tile),np.inf,np.float32)
+    # Project once; keep each projected point paired with its ground evidence.
+    camera_points = p2.m.camera_xyz(original_cloud[:,:3],cam)
+    indices = np.where(camera_points[:,2]>1.)[0]
+    xy = np.rint(p2.m.uv(camera_points[indices],cam)).astype(int)
+    inside = ((xy>=0)&(xy<[w,h])).all(axis=1)
+    xy,indices = xy[inside],indices[inside]
+    z = camera_points[indices,2]
+    np.minimum.at(cells,(xy[:,1]//tile,xy[:,0]//tile),z)
+    supported = np.isfinite(cells)
+    far = float(np.clip(np.percentile(z,95),35,120)) if len(z) else 65.
+    measured_cells = cells
+    if supported.any():
+        distance,nearest = distance_transform_edt(~supported,return_indices=True)
+        cells = np.where(distance<=5,cells[tuple(nearest)],far)
+    else:
+        cells = np.full_like(cells,far)
+    depth = cv2.resize(cells,(w,h),interpolation=cv2.INTER_LINEAR)
+    if mesh_depth is not None:
+        depth = np.where(np.isfinite(mesh_depth),mesh_depth,depth)
+    rgb = image.astype(np.float32)
+    if mode=="fog":
+        transmission = np.exp(-3*np.clip(depth,0,120)/options["v"])[:,:,None]
+        rgb = rgb*transmission + np.array([218,224,229])*(1-transmission)
+    else:
+        strength = min(1.,options["rate"]/75.)
+        wet = options.get("wet",0.)
+        if wet and ground is not None:
+            xy_ground = original_cloud[indices,:2]
+            drivable = ground.exact(xy_ground,False) if ground.exact is not None else ground._lookup(ground.road,xy_ground)
+            is_road = (np.abs(ground.h[indices])<.18)&drivable
+            rgb = wet_road(rgb,xy,z,is_road,tile,measured_cells,depth,mesh_depth,wet)
+        if options.get("spray",0.):
+            rgb = road_spray(rgb,cam,depth,boxes,vehicles,options["spray"]*np.sqrt(strength))
+        transmission = np.exp(-.0025*strength*np.clip(depth,0,120))[:,:,None]
+        rgb = (rgb*transmission + np.array([174,184,194])*(1-transmission))*(1-.12*strength)
+        streaks = np.zeros((h,w),np.uint8)
+        rng = np.random.default_rng(seed)
+        # Keep streaks visible when a full camera frame is reduced to a UI tile.
+        count = int(850*strength*w*h/(1600*900))
+        scale = w/1600
+        for x,y in zip(rng.integers(0,w,count),rng.integers(0,h,count)):
+            length = max(2,round(rng.integers(14,43)*scale))
+            width = max(1,round(rng.uniform(1.1,2.6)*scale))
+            opacity = int(rng.integers(145,256))
+            cv2.line(streaks,(int(x),int(y)),(int(x)-length//4,int(y)+length),opacity,width,cv2.LINE_AA)
+        alpha = streaks[:,:,None].astype(np.float32)*(.13+.35*strength)/255.
+        rgb = rgb*(1-alpha)+210*alpha
+    return np.clip(np.rint(rgb),0,255).astype(np.uint8)

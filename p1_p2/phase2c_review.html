@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 2C · Kiểm duyệt truck</title>
+<style>
+:root{color-scheme:dark;--ink:#edf0f5;--secondary:#c0c9d2;--accent:#d3e9fe;--line:#354152;--panel:#161e2a}
+*{box-sizing:border-box}body{margin:0;background:#0e131c;color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:1550px;padding:28px clamp(15px,4vw,65px) 55px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+h1{font-size:clamp(1.65rem,3vw,2.6rem);line-height:1.15;margin:0 0 8px}h2{margin:0;font-size:1.32rem}
+p{margin:5px 0 12px}.muted,figcaption{color:var(--secondary);font-size:.91rem}
+a{color:var(--accent)}a:hover{text-decoration-thickness:2px}
+nav,.tools{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0}
+.controls{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:12px;margin:15px 0}
+label{display:flex;flex-direction:column;gap:5px;color:var(--secondary);font-size:.88rem}
+select,button{font:inherit;color:var(--ink);background:#202a38;border:1px solid #637488;border-radius:7px;padding:9px 10px}
+button{cursor:pointer}button:disabled{cursor:default;opacity:.45}button[aria-pressed=true]{background:#dcecff;color:#101826}
+:focus-visible{outline:3px solid #ffd17c;outline-offset:3px}
+.panel{background:var(--panel);border:1px solid var(--line);padding:17px;margin:14px 0;border-radius:12px}
+.pass{color:#99f0b1}.fail{color:#ffc3ab}ul{margin:.4rem 0 .6rem;padding-left:23px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}figure{margin:0}
+img{display:block;width:100%;height:auto;border-radius:6px;background:#0a0e15}figcaption{margin-top:3px}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:8px 0;text-align:left}
+td,th{padding:7px;border-bottom:1px solid var(--line);vertical-align:top}
+details summary{cursor:pointer;font-weight:600}details[open] summary{margin-bottom:10px}
+code{overflow-wrap:anywhere;color:#cce7f9;font-size:.86rem}
+#isolatedImg{background-color:#262d36;background-image:repeating-conic-gradient(#343d47 0% 25%,transparent 0% 50%);background-size:18px 18px}
+[hidden]{display:none!important}
+@media(max-width:740px){.controls,.grid{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Kiểm duyệt truck · Phase 2C</h1><p class="muted">nuScenes Mini · RGB và LiDAR hiệu chuẩn</p></div>
+    <nav><a href="BAO_CAO_PHASE_2C.md">Báo cáo QC</a><a href="asset_manifest.json">Asset manifest</a></nav>
+  </header>
+  <div class="controls">
+    <label>Asset<select id="asset"></select></label>
+    <label>Ca thử<select id="run"></select></label>
+    <label>Camera<select id="camera"></select></label>
+    <label>Ảnh bên trái<select id="reference"></select></label>
+  </div>
+  <section class="panel">
+    <h2 id="title"></h2>
+    <p id="stats" class="muted"></p>
+    <ul id="reasons"></ul>
+    <p id="credit" class="muted"></p>
+    <p><span class="muted">GLB nguồn</span><br><code id="sourcePath"></code><br><span class="muted">SHA-256</span><br><code id="hash"></code></p>
+  </section>
+  <section id="comparison" class="panel">
+    <div class="tools" id="layers" aria-label="Lớp hiển thị"></div>
+    <p id="metric" class="muted" aria-live="polite"></p>
+    <div class="grid">
+      <figure><img id="original" alt="Ảnh đối chiếu nuScenes"><figcaption id="leftLabel"></figcaption></figure>
+      <figure><img id="result" alt="Kết quả lớp đã chọn"><figcaption id="rightLabel"></figcaption></figure>
+    </div>
+    <p id="referenceSource" class="muted" hidden></p>
+    <table><thead><tr><th>Truck</th><th>Trạng thái camera</th><th>Pixel thấy được</th><th>Che thật</th><th>Che tổng hợp</th></tr></thead>
+      <tbody id="rows"></tbody></table>
+    <p id="downloads"></p>
+    <div class="grid">
+      <figure id="isolation" hidden><label>Vật render riêng trước khi ghép<select id="isolatedId"></select></label>
+        <img id="isolatedImg" alt="Truck đã render riêng trên nền trong suốt"></figure>
+      <figure id="nearby" hidden><img id="nearbyImg" alt="Đối chiếu truck với một xe thật lân cận trong cùng ảnh">
+        <figcaption>Xe thật lân cận và xe chèn trong cùng khung hình</figcaption></figure>
+    </div>
+  </section>
+  <p id="unavailable" class="panel" hidden>Asset dừng trước bước chèn. Ảnh kết xuất kiểm tra hình học ở dưới.</p>
+  <details open class="panel">
+    <summary>Kiểm tra asset từ sáu hướng</summary>
+    <img id="diagnostic" alt="Sáu góc kiểm tra mesh">
+    <p class="muted" id="previewNote"></p>
+  </details>
+</main>
+<script>
+const data = /*__REVIEW_DATA__*/;
+const $ = id => document.getElementById(id);
+const layerNames = {rgb:"RGB", cuboid:"Cuboid", mask:"Instance mask", depth:"Depth", lidar:"LiDAR BEV"};
+const number = new Intl.NumberFormat("vi-VN");
+let current = "rgb";
+function select(id, labels, values) {
+  const el=$(id);
+  el.replaceChildren(...labels.map((label,i)=>new Option(label, values ? values[i] : String(i))));
+  el.disabled=labels.length<2;
+}
+function anchor(label,link){
+  const el=document.createElement("a");el.textContent=label;el.href=link;return el;
+}
+function updateAsset(){
+  const a=data.assets[Number($("asset").value)];
+  $("title").textContent=a.name+" · "+a.state;
+  $("title").className=a.state.startsWith("PASS")?"pass":"fail";
+  $("stats").textContent=a.dimensions.map(x=>number.format(x.toFixed(3))).join(" × ")+" m · "+number.format(a.triangles)+" tam giác";
+  $("reasons").replaceChildren(...a.reasons.map(reason=>{const li=document.createElement("li");li.textContent=reason;return li;}));
+  $("credit").replaceChildren(document.createTextNode("Tác giả "+a.provenance.author_display+" · "),
+    anchor("Nguồn",a.provenance.source),document.createTextNode(" · "),anchor("CC BY 4.0",a.provenance.license_url),
+    document.createTextNode(" · Ảnh review dùng mesh chuẩn hóa hướng và gốc."));
+  $("diagnostic").src=a.image;
+  $("sourcePath").textContent=a.source_path;
+  $("hash").textContent=a.sha256;
+  $("previewNote").textContent=a.lod?"Ảnh chẩn đoán dùng LOD giảm riêng cho kiểm tra hình học.":"Ảnh chẩn đoán từ mesh đầy đủ.";
+  $("unavailable").hidden=a.cases.length>0;
+  $("comparison").hidden=!a.cases.length;
+  select("run",a.cases.map(c=>c.label));
+  updateRun();
+}
+function updateRun(){
+  const a=data.assets[Number($("asset").value)];
+  const c=a.cases[Number($("run").value)];
+  if(!c){select("camera",[]);select("reference",[]);return;}
+  const channels=Object.keys(c.cameras);
+  const shown=channels.find(n=>c.cameras[n].rows.some(r=>r.visible>0));
+  select("camera",channels,channels);if(shown)$("camera").value=shown;
+  current="rgb";updateCamera();
+}
+function updateCamera(){
+  const a=data.assets[Number($("asset").value)],c=a.cases[Number($("run").value)];
+  const channel=$("camera").value, v=c.cameras[channel];
+  const reference=data.references.find(r=>r.label.split("_white_reference")[0]===c.label.split("_single")[0]);
+  const matched=reference && JSON.stringify(reference.placements)===JSON.stringify(c.placements);
+  select("reference",reference?["RGB gốc","Truck trắng đối chứng"]:["RGB gốc"]);
+  const available={...v.files,lidar:c.lidar};
+  if(!available[current])current="rgb";
+  $("layers").replaceChildren(...Object.entries(layerNames).map(([k,label])=>{
+    const b=document.createElement("button");b.textContent=label;b.disabled=!available[k];
+    b.setAttribute("aria-pressed",String(current===k));b.onclick=()=>{current=k;display();};return b;
+  }));
+  $("metric").textContent=c.rgb+"/"+c.geometry+" truck có RGB · "+number.format(c.seconds.toFixed(2))+" s · "+number.format(Math.round(c.rss))+" MiB";
+  $("rows").replaceChildren(...v.rows.map(row=>{
+    const tr=document.createElement("tr");
+    for(const value of [row.id,row.status+(row.reason?" · "+row.reason:""), row.visible,row.real,row.synthetic]){
+      const td=document.createElement("td");td.textContent=String(value);tr.append(td);
+    }return tr;
+  }));
+  $("downloads").replaceChildren(anchor("Bản ghi ca thử",c.result),document.createTextNode(" · "),anchor("Depth NPZ",v.files.numeric));
+  const ids=Object.keys(v.isolated);
+  $("isolation").hidden=!ids.length;
+  $("nearby").hidden=!v.nearby;
+  if(v.nearby)$("nearbyImg").src=v.nearby;
+  select("isolatedId",ids.map(i=>"Truck "+i),ids);
+  if(ids.length){
+    const showIsolated=()=>$("isolatedImg").src=v.isolated[$("isolatedId").value];
+    $("isolatedId").onchange=showIsolated;showIsolated();
+  }
+  $("reference").onchange=display;display();
+  function display(){
+    const comparison=$("reference").value==="1" && reference ? reference.cameras[channel].files.rgb : v.files.original;
+    $("original").src=comparison;$("leftLabel").textContent=$("reference").selectedOptions[0].textContent+
+        ($("reference").value==="1" ? (matched?" · cùng XY/yaw":" · khác pose") : "");
+    const showWhite=$("reference").value==="1" && reference && reference.source;
+    $("referenceSource").hidden=!showWhite;
+    if(showWhite)$("referenceSource").textContent="Đối chứng Phase 2B · "+reference.source.source_path+" · "+reference.source.sha256;
+    $("result").src=available[current];$("rightLabel").textContent=layerNames[current]+" · "+channel;
+    [...$("layers").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(Object.keys(layerNames)[i]===current)));
+  }
+}
+select("asset",data.assets.map(a=>a.name));
+const first=data.assets.findIndex(a=>a.name==="Truck_Old_One");
+if(first>=0)$("asset").value=String(first);
+$("asset").onchange=updateAsset;$("run").onchange=updateRun;$("camera").onchange=updateCamera;updateAsset();
+</script>
+</body>
+</html>

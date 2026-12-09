@@ -1,0 +1,23 @@
+{
+  "schema": "p2-human-reviewed-masks-v1",
+  "approved": [
+    {
+      "donor_id": "e6e877f31dd447199b56cae07f86daad#6",
+      "camera": "CAM_FRONT_RIGHT",
+      "source_image_sha256": "85f33f534feacfc0eeab946f82362ab0679d5e8d9833aae7e4ed54fbfd6f5bff",
+      "mask_file_sha256": "9f05629f13181781583be3fbf9e3c2603db101b31a87275533dbd5e4464b0526"
+    },
+    {
+      "donor_id": "af8c2d8187aa463eab3cccbd6abc1573#14",
+      "camera": "CAM_FRONT",
+      "source_image_sha256": "6fe90d4a231d9219a08f63a600764e86182d71a96122cad779a6fb87611e9d90",
+      "mask_file_sha256": "90703788ebb80aa7e2f3b0b9f2e494e66fbbab968c9e2ed58c774a18312278e3"
+    },
+    {
+      "donor_id": "79937d5eae1d450499677a0dcffa210c#1",
+      "camera": "CAM_FRONT_LEFT",
+      "source_image_sha256": "135c729419b130c52cc42129ca57ab8c9477130c4fc10bba26f09d0625947ffe",
+      "mask_file_sha256": "61df14ff305df4a65ce8d550d42d6bd92896d79d0b8d9f4ea97220f0a8b5b823"
+    }
+  ]
+}

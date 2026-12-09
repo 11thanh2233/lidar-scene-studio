@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from core import read_pts
+from core import box_R, read_pts
 
 
 def pcd_bytes(pts: np.ndarray) -> bytes:
@@ -30,6 +30,19 @@ CVAT_ORIGIN = {"name": "origin", "mutable": False, "input_type": "select", "defa
 CAM_ORDER = ["CAM_FRONT_LEFT", "CAM_FRONT", "CAM_FRONT_RIGHT", "CAM_BACK_LEFT", "CAM_BACK", "CAM_BACK_RIGHT"]
 
 
+def rotation(b: dict) -> list[float]:
+    """Góc Euler [rx, ry, rz] cho cuboid CVAT. Hộp chỉ có yaw thì giữ đúng [0, 0, yaw] như cũ.
+
+    Hộp nghiêng: tách R = Rx·Ry·Rz (thứ tự XYZ mặc định của three.js mà CVAT dùng).
+    ponytail: chưa đối chiếu trên CVAT thật; góc nghiêng ≤ ~6° nên sai thứ tự chỉ lệch bậc hai.
+    """
+    if not (b.get("pitch") or b.get("roll")):
+        return [0.0, 0.0, round(b["yaw"], 4)]
+    R = box_R(b)
+    ry = math.asin(max(-1.0, min(1.0, R[0, 2])))
+    return [round(math.atan2(-R[1, 2], R[2, 2]), 4), round(ry, 4), round(math.atan2(-R[0, 1], R[0, 0]), 4)]
+
+
 def project_boxes(path, cam: dict, boxes: list[dict]) -> bytes:
     """Ảnh camera (JPEG) có khung dây của mọi cuboid chiếu lên: vật thật nét mảnh xanh, vật chèn nét đậm cam kèm tên lớp.
     Mặt trước của hộp có dấu chéo. cam = {K, R, t} với p_cam = R p_lidar + t."""
@@ -45,8 +58,7 @@ def project_boxes(path, cam: dict, boxes: list[dict]) -> bytes:
     sign = np.array([[sx, sy, sz] for sx in (1, -1) for sy in (1, -1) for sz in (-1, 1)]) / 2
     edges = [(0, 2), (2, 6), (6, 4), (4, 0), (1, 3), (3, 7), (7, 5), (5, 1), (0, 1), (2, 3), (4, 5), (6, 7), (0, 3), (1, 2)]
     for b in sorted(boxes, key=lambda b: bool(b.get("synthetic"))):  # vật chèn vẽ sau cùng để nằm trên
-        c, s = math.cos(b["yaw"]), math.sin(b["yaw"])
-        P = (sign * [b["length"], b["width"], b["height"]]) @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + [b["x"], b["y"], b["z"]]
+        P = (sign * [b["length"], b["width"], b["height"]]) @ box_R(b).T + [b["x"], b["y"], b["z"]]
         Q = P @ R.T + t
         segs = []
         for i, j in edges:
@@ -110,7 +122,7 @@ def cvat(ds, out: Path, limit: int | None = None, images: dict | None = None, ba
                  "attributes": {"occluded": False, "origin": "synthetic" if b.get("synthetic") else "real",
                                 # CVAT chỉ gộp thành track khi có cả track_id lẫn keyframe
                                 **({"track_id": b["track"], "keyframe": True} if b.get("track") is not None else {})},
-                 "position": [round(b[a], 3) for a in "xyz"], "rotation": [0.0, 0.0, round(b["yaw"], 4)],
+                 "position": [round(b[a], 3) for a in "xyz"], "rotation": rotation(b),
                  "scale": [round(b[a], 3) for a in ("length", "width", "height")]} for k, b in enumerate(fr["boxes"])]})
     doc = {"info": {}, "categories": {"label": {"labels": [{"name": n, "parent": "", "attributes": ["origin"]} for n in labels],
                                                 "attributes": []}}, "items": items}
