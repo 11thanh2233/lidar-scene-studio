@@ -81,7 +81,7 @@ def _text(content) -> str:
     return "\n".join(b["text"] for b in content if b.get("type") == "text").strip()
 
 
-def ask(prompt: str, dataset: str, run_tool, call=post, note=None, cfg=None) -> dict:
+def ask(prompt: str, dataset: str, run_tool, call=post, note=None, cfg=None, think=None) -> dict:
     """Vòng lặp công cụ. run_tool(tên, đầu vào) -> dict (lỗi thì raise). note(chuỗi): báo tiến độ cho giao diện.
     Trả {"spec": bản mô tả hoặc None, "preview": kết quả thử lần cuối, "message": lời Claude, "turns": số lượt}."""
     cfg, note = cfg or settings(), note or (lambda s: None)   # cfg: model và mức suy nghĩ chọn ở Cài đặt > AI
@@ -94,6 +94,9 @@ def ask(prompt: str, dataset: str, run_tool, call=post, note=None, cfg=None) -> 
             return {"spec": None, "message": "Claude từ chối yêu cầu này" + (f" ({r['stop_details'].get('category')})" if r.get("stop_details") else "") + ".", "turns": turn}
         if r.get("stop_reason") == "max_tokens":
             return {"spec": None, "message": "Câu trả lời của Claude bị cắt vì quá dài. Thử viết yêu cầu gọn hơn.", "turns": turn}
+        for b in r["content"]:   # khối suy nghĩ và lời Claude: giao diện hiện như khung chat
+            if think and b.get("type") in ("thinking", "text"):
+                think(b.get("thinking") or b.get("text") or "")
         messages.append({"role": "assistant", "content": r["content"]})   # trả lại nguyên vẹn: khối suy nghĩ phải giữ đúng như nhận
         uses = [b for b in r["content"] if b.get("type") == "tool_use"]
         if not uses:

@@ -365,3 +365,55 @@ ul.needs li.warn .mark { border-color: var(--color-error); color: var(--color-er
 .tile:hover { border-color: var(--color-accent); }
 #pr-adv > form { display: grid; gap: var(--space-sm); }
 @media (max-width: 40rem) { #pr-steps .stepper { grid-template-columns: minmax(0, 1fr); } #pr-steps .stepper li:not(:last-child)::before { display: none; } }
+
+/* ---------- AI Prompter kiểu khung chat: một câu hỏi, khung soạn có chọn bộ dữ liệu và model, chip cảnh mẫu ---------- */
+#v-prompter > :is(.ask, #ds-empty, #pr-form, #pr-chips, #start, #pr-msg) { inline-size: min(100%, 48rem); justify-self: center; }
+.ask { font-size: var(--text-2xl); text-align: center; margin-block: var(--space-2xl) var(--space-xs); }
+.composer { display: grid; gap: var(--space-2xs); padding: var(--space-xs); border: var(--rule-hair) solid var(--color-field); border-radius: var(--radius-card); background: var(--color-paper-2);
+  transition: border-color var(--dur-micro) var(--ease-out); }
+.composer:hover { border-color: var(--color-ink-2); }
+.composer:focus-within { outline: 2px solid var(--color-focus); outline-offset: 0; border-color: var(--color-focus); }
+.composer textarea { field-sizing: content; inline-size: 100%; block-size: auto; min-block-size: 2lh; max-block-size: 12lh; padding: var(--space-xs); border: 0; background: transparent; resize: none; font-size: var(--text-md); }
+.composer textarea:focus-visible { outline: none; }   /* viền sáng nằm ở cả khung soạn */
+.composer-bar { display: flex; align-items: center; gap: var(--space-2xs); }
+.composer-bar .grow { margin-inline-start: auto; }
+select.pill { field-sizing: content; inline-size: auto; max-inline-size: 24ch; min-block-size: 2.25rem; border-color: transparent; background: transparent; color: var(--color-ink-2); text-overflow: ellipsis; }
+select.pill:hover { border-color: var(--color-rule-2); background: var(--color-paper-3); color: var(--color-ink); }
+#pr-go { inline-size: 2.25rem; min-block-size: 2.25rem; }
+#pr-chips { justify-content: center; }
+body[data-view="prompter"] .top .ds { display: none; }   /* AI Prompter chọn bộ dữ liệu ngay trong khung soạn */
+
+/* ---------- thanh bên: bộ dữ liệu đã tạo; chân thanh chỉ còn biểu tượng (tên ở aria-label, title) ---------- */
+.hist { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; display: grid; align-content: start; gap: var(--space-3xs); }
+.hist-h { font-size: var(--text-xs); font-weight: 500; letter-spacing: 0; color: var(--color-muted); padding: 0 var(--space-sm) var(--space-2xs); max-width: none; }
+.hist ol { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3xs); }
+.hist a { display: grid; padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-card); color: var(--color-ink-2); text-decoration: none; font-size: var(--text-sm); line-height: 1.35; }
+.hist a > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist a small { color: var(--color-muted); font-size: var(--text-xs); }
+.hist a:hover { background: var(--color-paper-2); color: var(--color-ink); }
+.hist a[aria-current] { background: var(--color-paper-3); color: var(--color-ink); box-shadow: inset 2px 0 0 var(--color-accent); }
+.hist #hist-empty { padding: 0 var(--space-sm); font-size: var(--text-xs); }
+.side-foot { margin-block-start: 0; grid-template-columns: repeat(6, 1fr); }
+.side-foot button { position: relative; justify-content: center; padding: 0; }
+.side-foot button > span, .side-foot kbd { display: none; }
+.side-foot .badge { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; }
+
+/* ---------- khung chat của AI Prompter: lượt người dùng bên phải, lượt AI có phần suy nghĩ thu gọn ---------- */
+#v-prompter > #pr-chat { inline-size: min(100%, 48rem); justify-self: center; }
+#v-prompter:has(#pr-chat:not([hidden])) > :is(.ask, #pr-chips) { display: none; }
+#v-prompter:has(#pr-chat:not([hidden])) > #pr-form { order: 99; position: sticky; inset-block-end: var(--space-md); z-index: var(--z-raised); }
+.chat { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-lg); padding-block-start: var(--space-lg); }
+.msg { display: grid; gap: var(--space-xs); min-inline-size: 0; }
+.msg p { margin: 0; max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.you { justify-self: end; max-inline-size: 85%; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-3); }
+.msg.ai .who { font-size: var(--text-xs); color: var(--color-muted); font-family: var(--font-mono); }
+.think { border-inline-start: 2px solid var(--color-rule-2); padding-inline-start: var(--space-sm); }
+.think > summary { font-weight: 400; color: var(--color-muted); list-style-position: outside; }
+.msg.ai[aria-busy=true] .think > summary span { animation: pulse 1.4s var(--ease-in-out) infinite; }
+.think-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+.think-list li { white-space: pre-wrap; overflow-wrap: anywhere; }
+.think-list li.step { color: var(--color-muted); font-size: var(--text-xs); }
+.say { display: grid; gap: var(--space-xs); }
+.say.err { color: var(--color-error); }
+@media (prefers-reduced-motion: reduce) { .msg.ai[aria-busy=true] .think > summary span { animation: none; } }
+#v-prompter:has(#pr-chat:not([hidden])) :is(#pr-about, #pr-proof) { display: none; }   /* câu trả lời trong khung chat đã nói */

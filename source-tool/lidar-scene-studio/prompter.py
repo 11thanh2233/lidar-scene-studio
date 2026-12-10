@@ -43,7 +43,8 @@ DEFAULT = {"provider": "offline", "model": "", "effort": "", "base": "", "deep":
 
 SYSTEM = """You turn a user's request (often Vietnamese) into a scene spec for LiDAR Scene Studio. The tool inserts labelled
 objects (cut from real scans, or ray-cast from 3D models) into existing LiDAR scenes of ONE fixed dataset, optionally adds
-rain or fog, and checks every inserted object. Reply with ONLY one JSON object: the spec. No prose, no code fence.
+rain or fog, and checks every inserted object. First write 2 to 5 short lines of reasoning in the user's language (which labels and counts, where,
+weather, how many scenes, anything the dataset cannot do), then the spec as ONE JSON object in a ```json code fence.
 
 Rules: keep the user's words in "prompt"; give a short "name" in the user's language; use only labels listed under
 "labels" below (dataset classes with donor counts, or 3D models). Motion and "length" > 1 need has_pose = true. If part of
@@ -323,9 +324,9 @@ def _problem(res: dict) -> str:
             f"{json.dumps(r.get('rejects', {}))}. Notes: {' '.join(r.get('notes', []))}. Loosen zone, range, count or the frame filter.")
 
 
-def generate(prompt: str, brief: dict, reference: str, example: dict, check, c: dict, key: str, scenarios=(), note=None) -> dict:
+def generate(prompt: str, brief: dict, reference: str, example: dict, check, c: dict, key: str, scenarios=(), note=None, think=None) -> dict:
     """Câu lệnh → bản mô tả đã thử. check(spec) -> kết quả spec_preview. Trả {spec, preview, ok, turns, provider, template, missing, problem}."""
-    note = note or (lambda s: None)
+    note, think = note or (lambda s: None), think or (lambda s: None)   # think(chữ): lời giải thích của model trước JSON
     if c["provider"] == "offline":
         note("Đọc câu lệnh (không dùng AI)")
         r = offline(prompt, brief, list(scenarios))
@@ -340,6 +341,7 @@ def generate(prompt: str, brief: dict, reference: str, example: dict, check, c: 
     for turn in range(1, REPAIRS + 2):
         note(f"Model đang viết bản mô tả (lần {turn})" if turn == 1 else f"Model đang sửa bản mô tả (lần {turn})")
         text = chat(c, key, system, messages)
+        think(re.split(r"```|\{", text or "", maxsplit=1)[0])
         try:
             spec = spec_from(text)
         except ValueError:
@@ -351,7 +353,7 @@ def generate(prompt: str, brief: dict, reference: str, example: dict, check, c: 
             if not res.get("errors") and (res["report"]["scenes"] or not spec.get("objects")):
                 return {"spec": spec, "preview": res, "ok": True, "turns": turn, "provider": c["provider"]}
             problem = _problem(res)
-        messages += [{"role": "assistant", "content": text or "(empty)"}, {"role": "user", "content": problem + " Reply with only the corrected JSON spec."}]
+        messages += [{"role": "assistant", "content": text or "(empty)"}, {"role": "user", "content": problem + " Say in one line what you change, then the corrected JSON spec in a ```json fence."}]
     return {"spec": spec, "preview": res, "ok": False, "turns": REPAIRS + 1, "provider": c["provider"], "problem": problem}
 
 

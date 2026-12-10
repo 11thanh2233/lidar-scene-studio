@@ -2,6 +2,21 @@
    EN: câu cố định. EN_RX: câu có số hay tên ghép sẵn, regex có ^…$; vế sau là chuỗi thay thế hoặc hàm.
    Thêm câu mới vào giao diện thì thêm bản dịch ở đây; câu thiếu thì vẫn hiện tiếng Việt. */
 const EN = {
+  "Hội thoại với AI": "Conversation with the AI", "Đang suy nghĩ…": "Thinking…", "Không cần suy nghĩ": "No thinking needed",
+  "Studio (không dùng AI)": "Studio (no AI)", "Bộ đặc sắc": "Featured set",
+  "Không có bộ đặc sắc nào khớp: dựng bản mô tả từ từ khoá.": "No featured set matches: building the spec from keywords.",
+  "Không thấy vật nào, chỉ áp thời tiết.": "No objects found, weather only.",
+  "Xem 2D, 3D và mã kiểm tra của từng vật bên dưới; ưng thì bấm Tạo bộ dữ liệu.": "See 2D, 3D and each object's check codes below; if it looks right, click Create dataset.",
+  // AI Prompter dạng khung soạn, thanh bên lịch sử
+  "Bạn muốn dựng cảnh gì?": "What scene do you want to build?", "Cảnh mẫu": "Sample scenes", "Model đọc câu lệnh": "Model that reads the prompt",
+  "Mô tả cảnh cần dựng, ví dụ: 20 cảnh trâu bò băng qua đường trong mưa to": "Describe the scene to build, e.g. 20 scenes of cattle crossing the road in heavy rain",
+  "{n} scene": "{n} scenes", "Bộ dữ liệu đã tạo": "Created datasets", "Chưa có bộ nào.": "None yet.", "Quản lý bộ dữ liệu…": "Manage datasets…", "Thêm bộ dữ liệu…": "Add dataset…",
+  "Không dùng AI": "No AI", "Model mặc định": "Default model", "Nhà cung cấp AI khác…": "Other AI provider…", "Mức mặc định": "Default effort",
+  "Thấp": "Low", "Vừa": "Medium", "Cao": "High", "Rất cao": "Very high", "Tối đa": "Max",
+  "Tạo lô theo tham số tự chỉnh (P1 hoặc B0, thời tiết, lớp vật)": "Make a batch with hand-set parameters (P1 or B0, weather, classes)",
+  "Chọn bộ nuScenes để dựng cảnh, hoặc thêm bộ mới ở cuối danh sách. Mọi màn dùng chung bộ đang chọn.": "Pick the nuScenes dataset to build on, or add a new one at the end of the list. Every screen shares the selected dataset.",
+  "Không dùng AI vẫn chạy được: Studio tự khớp từ khoá. Có khoá API hoặc Claude Code trên máy thì chọn model ở đây.": "Works without AI: Studio matches keywords itself. With an API key or Claude Code on this machine, pick a model here.",
+  "Mọi bộ đã tạo nằm ở đây, mới nhất trên cùng. Bấm một bộ để xem kết quả.": "Every dataset you made is listed here, newest first. Click one to see its results.",
   // khung, thanh bên, thanh trên
   "Nhóm Labelking": "Team Labelking", "Các bước làm việc": "Workflow steps",
   "Dữ liệu": "Data", "Dữ liệu (Ctrl+1)": "Data (Ctrl+1)", "Tạo lô": "Make batch", "Tạo lô (Ctrl+2)": "Make batch (Ctrl+2)",
@@ -468,6 +483,10 @@ const EN = {
 
 const tr = (s) => en(s) || s;   // dịch một vế đã tách ra trong hàm thay thế
 const EN_RX = [
+  [/^Đã suy nghĩ (\d+) giây$/, "Thought for $1 s"], [/^Vật nhận ra: (.+)\.$/, "Objects found: $1."],
+  [/^Câu lệnh gần với bộ đặc sắc "(.+)": lấy làm khung\.$/, 'Prompt is close to featured set "$1": using it as the base.'],
+  [/^Bộ (.+) không có lớp (.+): bỏ phần này\.$/, "Dataset $1 has no class $2: dropping that part."],
+  [/^(\S+) cảnh × (\d+) frame trên bộ (.+)\.$/, "$1 scenes × $2 frames on dataset $3."],
   // ghép "nhãn: " + thông báo lỗi (thông báo server đã là tiếng Anh nhờ X-Lang)
   [/^Không xuất được: ([\s\S]*)$/, "Could not export: $1"], [/^Không đẩy được: ([\s\S]*)$/, "Could not push: $1"],
   [/^Không tạo được lô: ([\s\S]*)$/, "Could not make the batch: $1"], [/^Không xoá được: ([\s\S]*)$/, "Could not delete: $1"],
@@ -568,4 +587,5 @@ const EN_RX = [
   [/^CVAT sẵn sàng \(\{m\}\)$/, "CVAT ready ({m})"],
   [/^Xong cả \{n\} bước\. Ẩn danh sách này khi không cần nữa\.$/, "All {n} steps done. Hide this list when you no longer need it."], [/^Xong \{n\}\/\{total\} bước$/, "{n}/{total} steps done"],
   [/^Tải mã nguồn CVAT (.+)$/, "Downloading CVAT $1 source"],
+  [/^(.+)…$/, (m, a) => (EN[a] ? EN[a] + "…" : m)],
 ];

@@ -367,7 +367,11 @@ def run_prompt(body: dict) -> dict:
     if PROMPT["busy"]:
         raise Oops("Đang xử lý một câu lệnh khác.", "Another prompt is still running.")
     PROMPT.update(busy=True, log=[], result=None, error=None, error_en=None, prompt=prompt, dataset=dataset, started=time.time())
-    note = PROMPT["log"].append
+    note = PROMPT["log"].append   # bước: chuỗi; suy nghĩ của model: {"think": chữ}, giao diện hiện như khung chat
+
+    def think(s):
+        if s and s.strip():
+            note({"think": s.strip()})
 
     def check(spec):   # cảnh nhiều frame thì thử 1 cảnh cho nhanh, cảnh tĩnh thử 3
         n = 1 if int(num((spec.get("frames") or {}) if isinstance(spec, dict) else {}, "length", 1, 1, 40)) > 1 else 3
@@ -379,7 +383,7 @@ def run_prompt(body: dict) -> dict:
             note("Đọc bộ dữ liệu")
             brief = ds_brief(dataset)
             if c["provider"] == "anthropic" and c.get("deep"):   # chế độ kỹ: Claude tự dùng công cụ nhiều lượt, chậm hơn
-                res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=note, cfg=c)
+                res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=note, cfg=c, think=think)
                 if res.get("spec") is not None:
                     res["spec"].setdefault("prompt", prompt)
                     note("Dựng cảnh thử")
@@ -388,7 +392,7 @@ def run_prompt(body: dict) -> dict:
             else:
                 ref = spec_reference()
                 res = prompter.generate(prompt, brief, ref["reference"], ref["scenarios"][0]["spec"] if ref["scenarios"] else {},
-                                        check, c, key, ref["scenarios"], note)
+                                        check, c, key, ref["scenarios"], note, think)
             res["seconds"] = round(time.time() - PROMPT["started"], 1)
             PROMPT["result"] = res
         except prompter.AIError as e:

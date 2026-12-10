@@ -2,7 +2,7 @@
    Cấu trúc theo OnboardingChecklist của 21st.dev (https://21st.dev/@aadixc0de/components/onboarding), viết lại bằng JS thuần và token Hallmark.
    checklist(host, { title, tasks: [{ title, hint, done: () => bool, action: [nhãn, hàm] }], key }) → { refresh(), show() } */
 window.checklist = (host, { title, tasks, key }) => {
-  const hidden = () => { try { return localStorage.getItem(key) === "hidden"; } catch { return false; } };
+  const hidden = () => { try { return localStorage.getItem(key) !== "shown"; } catch { return true; } };   // mặc định ẩn: chỉ hiện khi bấm "Hiện danh sách bắt đầu" ở Cài đặt
   function refresh() {
     host.hidden = hidden();
     if (host.hidden) return;
@@ -31,5 +31,5 @@ window.checklist = (host, { title, tasks, key }) => {
     });
     host.replaceChildren(head, bar, ol);
   }
-  return { refresh, show() { try { localStorage.removeItem(key); } catch { /* bỏ qua */ } refresh(); } };
+  return { refresh, show() { try { localStorage.setItem(key, "shown"); } catch { /* bỏ qua */ } refresh(); } };
 };
