@@ -259,17 +259,22 @@ class MeshReview:
                     pool,reject_counts = cached[1:]
                 else:
                     pool,reject_counts = [],{}
+                    # A pose's check depends only on the scene, the model and the pose; the seed only picks which
+                    # rows to try. Keep each result with the scene so a new seed re-checks only rows not seen yet.
+                    checked = scene.__dict__.setdefault("mesh_revalidated",{})
                     for name,asset in available.items():
                         live = prioritize_road_poses(
                             scene.g,rows,asset,order,600 if saved_count else 1800,ground_model=scene.model)
-                        indices = np.r_[np.arange(saved_count),live]
-                        source = {"physical_grid":{"valid_poses":[rows[i] for i in indices]}}
-                        valid,why = revalidate(scene,source,asset)
-                        for pose in valid:
-                            pool.append(dict(pose,index=int(indices[pose["index"]]),asset=name,
-                                             mesh_sha256=asset.sha256,yaw_delta=0.))
-                        for reason,count in why.items():
-                            reject_counts[reason] = reject_counts.get(reason,0)+count
+                        indices = [int(i) for i in np.r_[np.arange(saved_count),live]]
+                        for i in indices:
+                            if (name,i) not in checked:
+                                valid,why = revalidate(scene,{"physical_grid":{"valid_poses":[rows[i]]}},asset)
+                                checked[name,i] = (valid[0],None) if valid else (None,next(iter(why)))
+                            pose,reason = checked[name,i]
+                            if pose is None:
+                                reject_counts[reason] = reject_counts.get(reason,0)+1
+                            else:
+                                pool.append(dict(pose,index=i,asset=name,mesh_sha256=asset.sha256,yaw_delta=0.))
                     scene.mesh_pool_cache = (cache_key,pool,reject_counts)
                 rejects.update(reject_counts)
                 counts = Counter(p["asset"] for p in pool)
