@@ -1276,17 +1276,37 @@ def configure_batch_metadata(app):
     app.read_meta, app.write_meta, app.list_runs = read_meta, write_meta, list_runs
 
 
+def lan_host_ok(hostport, port):
+    """Host/Origin for LAN use: an IP literal (or localhost) on our port. Domain names are refused (DNS rebinding)."""
+    import ipaddress
+    host, _, p = (hostport or '').rpartition(':')
+    if p != str(port): return False
+    try: ipaddress.ip_address(host.strip('[]'))
+    except ValueError: return host == 'localhost'
+    return True
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--project',type=Path,required=True);p.add_argument('--bank-dir',type=Path,required=True);p.add_argument('--ai-python',type=Path,required=True);p.add_argument('--threads',type=int,default=4);p.add_argument('--port',type=int,default=8933);p.add_argument('--cvat',default='http://localhost:8080')
     p.add_argument('--cycles-blender',type=Path,help='Portable Blender executable for optional mesh review')
     p.add_argument('--runs-dir',type=Path,help='Writable directory for Studio batches and quick exports')
     p.add_argument('--assets',type=Path,help='Root of the GLB asset bank')
+    p.add_argument('--host',default='127.0.0.1',help='Bind address; anything but 127.0.0.1 needs --allow')
+    p.add_argument('--allow',action='append',default=[],help='Client IP allowed besides this machine (repeatable), e.g. the Mac that shows the UI')
     a=p.parse_args()
     if a.assets: os.environ['P1P2_ASSETS'] = str(a.assets.resolve())
+    require(a.host=='127.0.0.1' or a.allow,'--host other than 127.0.0.1 needs --allow <client IP>')
     require(1<=a.threads<=16 and 1024<=a.port<=65535,'Invalid threads/port');require(re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:[0-9]+)?',a.cvat),'CVAT must be local');require(a.ai_python.is_file(),'Missing AI Python: '+str(a.ai_python))
     require(Path(sys.executable).resolve()==a.ai_python.resolve(),'Run this launcher with the camera-ai Python (same as --ai-python).')
     project=a.project.resolve();sys.path.insert(0,str(project));import app
     require(Path(app.__file__).resolve()==project/'app.py','Incorrect P1 source');app.PORT=a.port;app.CVAT=a.cvat
+    if a.allow:   # serve the UI to listed LAN clients (render box): client IP allowlist + IP-literal Host/Origin
+        allowed={'127.0.0.1','::1',*a.allow}
+        def local(self):
+            origin=self.headers.get('Origin')
+            return (self.client_address[0] in allowed and lan_host_ok(self.headers.get('Host'),a.port)
+                    and (origin is None or lan_host_ok(origin.split('//')[-1],a.port)))
+        app.Handler.local=local
     runs_dir = a.runs_dir
     if runs_dir is None:
         try:
@@ -1305,7 +1325,7 @@ def main():
     configure_batch_metadata(app)
     bridge=Bridge(app,project,a.bank_dir.resolve(),a.ai_python.resolve(),a.threads,
                   a.cycles_blender.resolve() if a.cycles_blender else None)
-    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(app,bridge));server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
+    server=ThreadingHTTPServer((a.host,a.port),handler(app,bridge));server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.server_close();bridge.close()

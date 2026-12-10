@@ -109,8 +109,10 @@ class MeshReview:
         sig = self.bridge.signature(q)
         fid = sig["scene"]
         require(sig["mode"]=="p1" and sig["p2_policy"]=="mesh_review","Random P1 mesh review required")
-        require(sig["dataset"]=="nusc.json" and fid in self.app.get_ds(sig["dataset"])["frames"],
-                "Khung đang chọn chưa có vị trí truck được kiểm chứng.")
+        # Any dataset whose frame carries the six nuScenes cameras (nusc.json, nusc_plus.json, ...).
+        frame = self.app.get_ds(sig["dataset"])["frames"].get(fid) or {}
+        require(set(frame.get("cams") or ()) >= set(CAMERAS),
+                "Bộ dữ liệu này không có đủ sáu ảnh camera ở khung đang chọn, nên không ghép RGB được.")
         require(sig["labels"]==[self.config.label],"Chọn đúng lớp cho thử nghiệm mesh.")
         weather = sig["weather"]
         delete = q.get("p2_mesh_delete",["0"])[0]=="1"

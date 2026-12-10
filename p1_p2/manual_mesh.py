@@ -180,7 +180,8 @@ def play(service, q, *, random_mixed=False, weather_from=None):
                     for row in candidates.values():
                         log["why"].update(row.get("reasons",[]))
                     continue
-                if pick["unsupported_pose"] or any(k in pick for k in ("free","pose","size","track")):
+                # "track" only links one object across frames (AI Prompter motion); this frame's pose is still x, y, yaw
+                if pick["unsupported_pose"] or any(k in pick for k in ("free","pose","size")):
                     log["why"]["LEGACY_FREE_OR_NON_RIGID_POSE_UNSUPPORTED"] += 1
                     continue
                 if not p2.mesh_lighting_supported(scene.frame):

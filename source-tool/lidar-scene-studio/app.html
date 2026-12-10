@@ -70,6 +70,14 @@
     <p class="muted" id="pr-proof"></p>
     <div class="row"><label for="pr-scene">Xem cảnh</label><select id="pr-scene"></select></div>
     <div id="pr-cams" hidden><h4>Ảnh camera sau khi chèn</h4><p class="muted" id="pr-cams-msg" role="status"></p><div class="cams" id="pr-cams-grid"></div></div>
+    <div id="pr-cam-card" hidden><h4 id="t-pr-cam">Ảnh camera sau khi chèn</h4>
+      <div class="row" id="pr-cam-body" role="group" aria-labelledby="t-pr-cam" style="align-items: end;">
+        <div><label class="top-l" for="pr-cam">Camera</label><select id="pr-cam" style="inline-size: auto;"></select></div>
+        <div class="opt"><input type="checkbox" id="pr-cam-box" checked><label for="pr-cam-box">Cuboid 3D</label></div>
+        <div class="opt"><input type="checkbox" id="pr-cam-shape" checked><label for="pr-cam-shape">Asset 3D</label></div></div>
+      <p class="muted" id="pr-cam-msg" role="status"></p>
+      <img id="pr-cam-img" alt="" width="1600" height="900" style="inline-size: 100%; block-size: auto;">
+    </div>
     <form id="pr-view" aria-label="Kiểu xem">
       <div class="grid">
         <fieldset><legend>Kiểu xem</legend><div class="opts">
@@ -662,7 +670,7 @@ function camShow(P) {
   img.alt = `Ảnh camera ${$(P + "cam").selectedOptions[0].text.toLowerCase()} của khung hình gốc, vật chèn chiếu lên`;
   img.src = `/api/${camUrl[P]}&cam=${encodeURIComponent($(P + "cam").value)}&show=${show}`;
 }
-for (const P of ["p-", "rv-"]) {
+for (const P of ["p-", "rv-", "pr-"]) {
   $(P + "cam-body").addEventListener("change", () => camShow(P));
   $(P + "cam-img").addEventListener("load", () => { $(P + "cam-msg").textContent = "Minh hoạ: vật chèn chỉ có trong LiDAR, ảnh là ảnh gốc. Asset 3D: vật dựng từ mô hình 3D hiện thành khối tô bóng; vật lấy từ scene khác hiện bằng chính các điểm LiDAR của nó."; });
   $(P + "cam-img").addEventListener("error", () => { $(P + "cam-msg").textContent = "Không vẽ được ảnh camera."; });
@@ -1638,7 +1646,8 @@ function prEngine() {
     groups.push(el("optgroup", { label: t(ENGINE[p]) }, ...list.map((m) => opt(p, m.id, m.name))));
   const cur = a.provider + "|" + (a.model || "");
   sel.replaceChildren(...groups);
-  if (![...sel.options].some((o) => o.value === cur)) sel.append(opt(a.provider, a.model || "", a.model || t(ENGINE[a.provider] || a.provider)));
+  const nokey = KEYNAME[a.provider] && !(settings.ai_keys || {})[a.provider];   // gửi câu lệnh sẽ bị từ chối: nói trước ở ô chọn
+  if (![...sel.options].some((o) => o.value === cur)) sel.append(opt(a.provider, a.model || "", (a.model || t(ENGINE[a.provider] || a.provider)) + (nokey ? " · " + t("chưa có khoá API") : "")));
   sel.append(new Option(t("Nhà cung cấp AI khác…"), "__set"));
   sel.value = cur;
   const m = (aiLists[a.provider] || []).find((x) => x.id === a.model), effs = a.provider === "offline" ? [] : m ? m.efforts : EFFORTS[a.provider] || [];
@@ -1707,7 +1716,8 @@ async function prPlay() {
     prv.show(res);
     const syn = res.boxes.filter((b) => b.syn), ok = syn.filter((b) => !(b.codes || []).some((c) => c.startsWith("E"))).length;
     $("pr-check").textContent = t("Frame này: {n} vật chèn, {ok} vật qua đủ năm phép kiểm E1–E5 (chồng vật, ngoài đường, lơ lửng hoặc chìm, chỗ đã có vật, hết điểm). Bấm một vật để phóng tới nó.", { n: syn.length, ok });
-    prCams(res.p1p2_token, my);
+    prCams(res.p1p2_token, my);   // bản P1–P2: ảnh ghép RGB; Studio gốc: ảnh gốc có mô hình 3D chiếu lên như Thử nhanh
+    if (res.p1p2_token) $("pr-cam-card").hidden = true; else camImage("pr-", res.cams || [], "play/camera?" + q);
   } catch (err) { if (my === pr.ticket) $("pr-check").textContent = t("Lỗi: ") + err.message; }
   finally { if (my === pr.ticket) busy("pr-views", false); }
 }
