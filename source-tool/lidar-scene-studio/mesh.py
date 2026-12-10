@@ -18,7 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
-DIR = Path(__file__).resolve().parent / "meshes"
+DIR = Path(__file__).resolve().parent / "meshes"   # app.py đổi sang thư mục dữ liệu người dùng (file .obj người dùng nhập)
+BUNDLED = Path(__file__).resolve().parent / "meshes"   # mô hình GLB đã xuất sẵn, đóng kèm app (p1_p2/export_meshes.py)
 BUILTIN = {"cow": (2.3, 0.75, 1.45, False), "buffalo": (2.6, 0.95, 1.55, True),   # dài, rộng, cao (m), có sừng
            "dog": (0.9, 0.3, 0.6, False), "goat": (1.2, 0.4, 0.85, False), "deer": (1.8, 0.5, 1.4, False)}
 # ponytail: mọi con dùng chung một khung bốn chân, chỉ khác kích thước; cần dáng riêng (chân hươu dài) thì đặt file .obj
@@ -165,13 +166,14 @@ def clean_obj(text: str) -> str:
 
 
 def names() -> list[str]:
-    return sorted(set(BUILTIN) | set(SHAPES) | {p.stem for p in DIR.glob("*.obj")})
+    return sorted(set(BUILTIN) | set(SHAPES) | {p.stem for d in (DIR, BUNDLED) for p in d.glob("*.obj")})
 
 
 @lru_cache(maxsize=16)
 def get(name: str):
-    if (DIR / f"{name}.obj").is_file():  # file của người dùng thay được mô hình dựng sẵn cùng tên
-        return load_obj(DIR / f"{name}.obj")
+    for d in (DIR, BUNDLED):  # file của người dùng, rồi mô hình đóng kèm, thay được mô hình dựng sẵn cùng tên
+        if (d / f"{name}.obj").is_file():
+            return load_obj(d / f"{name}.obj")
     if name in BUILTIN:
         return quadruped(*BUILTIN[name])
     if name in SHAPES:
@@ -253,7 +255,10 @@ def demo():
     V, F = np.array([[5.0, -1, -1], [5, 1, -1], [5, 0, 1]]), np.array([[0, 1, 2]])
     t = cast(V, F, np.array([[1.0, 0, 0], [0, 1.0, 0]]))
     assert abs(t[0] - 5) < 1e-9 and np.isinf(t[1])
-    # mô hình dựng sẵn đúng kích thước, đứng trên mặt đất
+    # mô hình dựng sẵn đúng kích thước, đứng trên mặt đất (tắt file .obj để kiểm hình dựng sẵn)
+    global DIR, BUNDLED
+    folders, DIR, BUNDLED = (DIR, BUNDLED), Path("/nonexistent"), Path("/nonexistent")
+    get.cache_clear()
     V, F = get("cow")
     assert np.allclose(np.ptp(V, axis=0), BUILTIN["cow"][:3]) and abs(V[:, 2].min()) < 1e-9 and F.max() < len(V)
     # cảm biến 32 vòng giả lập: con bò ở 12 m nhận điểm nằm trong hộp của nó, gần lại thì nhiều điểm hơn
@@ -277,6 +282,13 @@ def demo():
         assert abs(V[:, 2].min()) < 1e-9 and np.allclose(V[:, :2].min(0), -V[:, :2].max(0)) and F.max() < len(V)
     box = donor("cargo_box", scene, 8.0, 0.0, 0.0, -1.8, rng)
     assert len(box["pts"]) and np.all(np.abs(box["pts"][:, 0] - 8) < 0.5)
+    # mô hình GLB xuất sẵn (meshes/*.obj): đứng trên mặt đất, giữa vật ở gốc, đủ nhẹ để chiếu tia, nhận được điểm
+    (DIR, BUNDLED), _ = folders, get.cache_clear()
+    for k in sorted({p.stem for d in folders for p in d.glob("*.obj")}):
+        V, F = get(k)
+        assert abs(V[:, 2].min()) < 1e-6 and np.allclose(V[:, :2].min(0), -V[:, :2].max(0), atol=1e-3) and F.max() < len(V) and len(F) <= 3000, k
+    if (BUNDLED / "buffalo.obj").is_file():
+        assert len(donor("buffalo", scene, 10.0, 0.0, 0.5, -1.8, rng)["pts"]) > 20
     # nhập .obj: chỉ giữ v và f; file bẩn bị từ chối
     cube = "mtllib x.mtl\no c\n" + "".join(f"v {x} {y} {z}\n" for x in (0, 1) for y in (0, 1) for z in (0, 1)) + "usemtl m\nf 1 2 4 3\nf 5/1 6/1 8/1\n"
     clean = clean_obj(cube)

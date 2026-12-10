@@ -15,7 +15,7 @@ VERSION = os.environ.get("STUDIO_VERSION", "0.0.0")
 a = Analysis(
     [str(ROOT / "desktop.py")],
     pathex=[str(ROOT)],
-    datas=[(str(ROOT / "app.html"), "."), (str(ROOT / "ui"), "ui"), (str(ROOT / "scenarios"), "scenarios")],
+    datas=[(str(ROOT / "app.html"), "."), (str(ROOT / "ui"), "ui"), (str(ROOT / "scenarios"), "scenarios"), (str(ROOT / "meshes"), "meshes")],
     # adapters và cvatio được import trong hàm (lúc nhập dữ liệu, lúc xuất CVAT): ghi rõ cho chắc
     hiddenimports=["adapters", "cvatio", "assistant", "prompter", "support", "scenespec", "tools", "maps", "mesh", "core", "insert",
                    "validate", "weather", "nd"],
