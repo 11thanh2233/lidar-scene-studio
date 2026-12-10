@@ -27,7 +27,7 @@ from phase2c_foreground_depth import clip_with_depth, load_evidence
 from phase2c_layouts import BLOCKED_TRUCKS, TRUCK, best_layouts, prioritize_road_poses
 from fuel_components import fuel_component_bounds, fuel_component_annotations
 from mesh_cvat_annotations import object_occlusion, write_cvat
-from mesh_weather import weather_rgb, weather_scan
+from mesh_weather import RENDER_VERSION, weather_rgb, weather_scan
 from sensor_proof import calibration, rain_field, controlled_field, physical_rain_returns, proof_rows
 from rain_audit import audit_camera, export_snapshot, rain_replay
 
@@ -394,7 +394,7 @@ class MeshReview:
             self.prune_snapshots()
             for row,pose in zip((r for r in view["boxes"] if r["syn"]),poses):
                 row.update(object_id=pose["object_id"],asset=pose["asset"])
-            view.update(p1p2_token=token,mesh_review=clean(info))
+            view.update(p1p2_token=token,p1p2_ver=RENDER_VERSION,mesh_review=clean(info))
             return view
 
     def play_with_scene_search(self,q):

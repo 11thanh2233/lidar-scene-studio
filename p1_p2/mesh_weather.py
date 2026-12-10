@@ -6,6 +6,11 @@ from scipy.ndimage import distance_transform_edt
 import p2_render as p2
 from sensor_proof import camera_particle_state
 RAIN_EXPOSURE_S = .008
+# Clients cache rendered camera images under this key: it changes whenever the code that draws them changes.
+RENDER_VERSION = __import__("hashlib").sha256(b"".join(
+    (__import__("pathlib").Path(__file__).with_name(f)).read_bytes() for f in
+    ("mesh_weather.py","p2_render.py","phase2b_validate.py","phase2c_review_backend.py","manual_mesh.py",
+     "animal_donors.py","phase2c_asset.py"))).hexdigest()[:12]
 
 
 def weather_scan(app, scene, poses, cloud, owners, counts, options, seed, provenance=None):

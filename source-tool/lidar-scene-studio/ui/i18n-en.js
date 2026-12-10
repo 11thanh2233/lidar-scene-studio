@@ -8,7 +8,7 @@ const EN = {
   "Không thấy vật nào, chỉ áp thời tiết.": "No objects found, weather only.",
   "Xem 2D, 3D và mã kiểm tra của từng vật bên dưới; ưng thì bấm Tạo bộ dữ liệu.": "See 2D, 3D and each object's check codes below; if it looks right, click Create dataset.",
   // AI Prompter dạng khung soạn, thanh bên lịch sử
-  "Ảnh camera sau khi chèn": "Camera images after insertion", "chưa có khoá API": "no API key", "Ảnh {c} sau khi chèn vật": "{c} image after insertion", "có vật chèn": "has inserted objects", "không có vật chèn": "no inserted objects", "P1–P2 ghép được {n}/{m} vật; vật còn lại không có mô hình 3D phù hợp hoặc không qua kiểm tra.": "P1–P2 composited {n}/{m} objects; the rest have no suitable 3D model or failed the checks.",
+  "Ảnh camera sau khi chèn": "Camera images after insertion", "chưa có khoá API": "no API key", "Ảnh {c} sau khi chèn vật": "{c} image after insertion", "có vật chèn": "has inserted objects", "Không tải được ảnh {c}.": "Could not load the {c} image.", "không có vật chèn": "no inserted objects", "P1–P2 ghép được {n}/{m} vật; vật còn lại không có mô hình 3D phù hợp hoặc không qua kiểm tra.": "P1–P2 composited {n}/{m} objects; the rest have no suitable 3D model or failed the checks.",
   "Đang ghép vật lên ảnh camera…": "Compositing objects onto camera images…",
   "Vật chèn không lọt vào camera nào ở frame này.": "No inserted object is visible from any camera in this frame.",
   "Bạn muốn dựng cảnh gì?": "What scene do you want to build?", "Cảnh mẫu": "Sample scenes", "Model đọc câu lệnh": "Model that reads the prompt",

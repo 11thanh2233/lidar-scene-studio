@@ -10,7 +10,7 @@ import zipfile
 import numpy as np
 
 from animal_donors import CONTACTS, SOURCES, animal_asset
-from mesh_weather import weather_scan
+from mesh_weather import RENDER_VERSION, weather_scan
 from p1p2 import CAMERAS, array_hash, clean, require
 from p2_classes import LANE_VEHICLES, STATIC
 from phase2a_diagnostic import Scene, lane_pose_hypotheses
@@ -272,7 +272,7 @@ def play(service, q, *, random_mixed=False, weather_from=None):
         service.prune_snapshots()
         for row,pose in zip((b for b in view["boxes"] if b["syn"]),poses):
             row.update(object_id=pose["object_id"],asset=pose["asset"])
-        return dict(view,p1p2_token=token)
+        return dict(view,p1p2_token=token,p1p2_ver=RENDER_VERSION)
 
 
 def evidence(service,token):

@@ -1131,6 +1131,9 @@ def handler(app,bridge):
                 if method=='GET' and mesh_token:
                     require(mesh is not None,'Mesh review snapshot expired.')
                 if method=='GET' and u.path=='/':return self.send(200,bridge.page.encode('utf-8'),'text/html; charset=utf-8')
+                if method=='GET' and u.path=='/api/p1p2/version':
+                    from mesh_weather import RENDER_VERSION
+                    return self.send(200,{'version':RENDER_VERSION})
                 if method=='GET' and u.path=='/api/p1p2/manual-catalog':
                     from manual_mesh import catalog
                     require(mesh is not None,'Fast Preview GLB registry unavailable')
