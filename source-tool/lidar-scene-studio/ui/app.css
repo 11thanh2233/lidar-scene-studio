@@ -417,3 +417,10 @@ body[data-view="prompter"] .top .ds { display: none; }   /* AI Prompter chọn b
 .say.err { color: var(--color-error); }
 @media (prefers-reduced-motion: reduce) { .msg.ai[aria-busy=true] .think > summary span { animation: none; } }
 #v-prompter:has(#pr-chat:not([hidden])) :is(#pr-about, #pr-proof) { display: none; }   /* câu trả lời trong khung chat đã nói */
+
+/* Ảnh camera đã ghép vật trong AI Prompter (bản P1–P2) */
+#pr-cams h4 { margin: var(--space-sm) 0 var(--space-xs); font-size: var(--text-md); font-weight: 600; }
+.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-xs); }
+.cams figure { margin: 0; }
+.cams img { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-card); background: var(--color-paper-3); }
+.cams figcaption { font: var(--text-xs, 12px)/1.6 var(--font-mono); color: var(--muted); }

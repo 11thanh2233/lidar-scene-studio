@@ -8,6 +8,9 @@ const EN = {
   "Không thấy vật nào, chỉ áp thời tiết.": "No objects found, weather only.",
   "Xem 2D, 3D và mã kiểm tra của từng vật bên dưới; ưng thì bấm Tạo bộ dữ liệu.": "See 2D, 3D and each object's check codes below; if it looks right, click Create dataset.",
   // AI Prompter dạng khung soạn, thanh bên lịch sử
+  "Ảnh camera sau khi chèn": "Camera images after insertion", "Ảnh {c} sau khi chèn vật": "{c} image after insertion",
+  "Đang ghép vật lên ảnh camera…": "Compositing objects onto camera images…",
+  "Vật chèn không lọt vào camera nào ở frame này.": "No inserted object is visible from any camera in this frame.",
   "Bạn muốn dựng cảnh gì?": "What scene do you want to build?", "Cảnh mẫu": "Sample scenes", "Model đọc câu lệnh": "Model that reads the prompt",
   "Mô tả cảnh cần dựng, ví dụ: 20 cảnh trâu bò băng qua đường trong mưa to": "Describe the scene to build, e.g. 20 scenes of cattle crossing the road in heavy rain",
   "{n} scene": "{n} scenes", "Bộ dữ liệu đã tạo": "Created datasets", "Chưa có bộ nào.": "None yet.", "Quản lý bộ dữ liệu…": "Manage datasets…", "Thêm bộ dữ liệu…": "Add dataset…",

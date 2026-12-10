@@ -9,7 +9,7 @@ import zipfile
 
 import numpy as np
 
-from animal_donors import SOURCES, animal_asset
+from animal_donors import CONTACTS, SOURCES, animal_asset
 from mesh_weather import weather_scan
 from p1p2 import CAMERAS, array_hash, clean, require
 from p2_classes import LANE_VEHICLES, STATIC
@@ -31,7 +31,7 @@ def catalog(service, dataset):
             name = SOURCES[label][0]
             try:
                 asset = animal_asset(label)
-                require(len(asset.contacts) == 4, "ANIMAL_HOOF_CONTACTS_UNVERIFIED")
+                require(len(asset.contacts) == CONTACTS[asset.policy["contact_method"]], "ANIMAL_HOOF_CONTACTS_UNVERIFIED")
                 require(not asset.rejected, ", ".join(asset.rejected))
                 assets[name] = dict(status="REVIEW_ONLY", sha256=asset.sha256, source_class=label,
                                     dimensions_m=asset.size, reasons=[])

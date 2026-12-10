@@ -69,6 +69,7 @@
     <p id="pr-about"></p>
     <p class="muted" id="pr-proof"></p>
     <div class="row"><label for="pr-scene">Xem cảnh</label><select id="pr-scene"></select></div>
+    <div id="pr-cams" hidden><h4>Ảnh camera sau khi chèn</h4><p class="muted" id="pr-cams-msg" role="status"></p><div class="cams" id="pr-cams-grid"></div></div>
     <form id="pr-view" aria-label="Kiểu xem">
       <div class="grid">
         <fieldset><legend>Kiểu xem</legend><div class="opts">
@@ -1706,8 +1707,23 @@ async function prPlay() {
     prv.show(res);
     const syn = res.boxes.filter((b) => b.syn), ok = syn.filter((b) => !(b.codes || []).some((c) => c.startsWith("E"))).length;
     $("pr-check").textContent = t("Frame này: {n} vật chèn, {ok} vật qua đủ năm phép kiểm E1–E5 (chồng vật, ngoài đường, lơ lửng hoặc chìm, chỗ đã có vật, hết điểm). Bấm một vật để phóng tới nó.", { n: syn.length, ok });
+    prCams(res.p1p2_token, my);
   } catch (err) { if (my === pr.ticket) $("pr-check").textContent = t("Lỗi: ") + err.message; }
   finally { if (my === pr.ticket) busy("pr-views", false); }
+}
+/* Ảnh camera đã ghép vật: chỉ bản P1–P2 (p1_p2/p1p2.py) trả p1p2_token; Studio gốc không có thì ẩn */
+async function prCams(token, my) {
+  $("pr-cams").hidden = !token; $("pr-cams-grid").replaceChildren();
+  if (!token) return;
+  $("pr-cams-msg").textContent = t("Đang ghép vật lên ảnh camera…");
+  try {
+    const r = await api("p1p2/render?token=" + encodeURIComponent(token)); if (my !== pr.ticket) return;
+    const cams = Object.entries(r.cameras || {}).filter(([, c]) => c.changed).map(([cam]) => cam);
+    $("pr-cams-msg").textContent = cams.length ? "" : t("Vật chèn không lọt vào camera nào ở frame này.");
+    $("pr-cams-grid").replaceChildren(...cams.map((cam) => el("figure", {},
+      el("img", { src: "/api/p1p2/rgb?" + new URLSearchParams({ token, camera: cam, kind: "overlay" }), alt: t("Ảnh {c} sau khi chèn vật", { c: cam }), width: 1600, height: 900, loading: "lazy" }),
+      el("figcaption", { textContent: cam }))));
+  } catch (err) { if (my === pr.ticket) $("pr-cams-msg").textContent = t("Lỗi: ") + err.message; }
 }
 async function prFromSpec(spec, notes = []) {
   const moved = needDataset(spec);
