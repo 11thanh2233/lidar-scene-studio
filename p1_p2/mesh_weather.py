@@ -146,6 +146,8 @@ def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground
         cells = np.where(distance<=5,cells[tuple(nearest)],far)
     else:
         cells = np.full_like(cells,far)
+    # Sparse LiDAR rows give a blocky nearest-filled grid; smooth it in log depth so fog/haze has no tile seams.
+    cells = np.exp(cv2.GaussianBlur(np.log(np.maximum(cells,1.)),(0,0),6.)).astype(np.float32)
     depth = cv2.resize(cells,(w,h),interpolation=cv2.INTER_LINEAR)
     if mesh_depth is not None:
         depth = np.where(np.isfinite(mesh_depth),mesh_depth,depth)
@@ -165,6 +167,12 @@ def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground
             rgb = road_spray(rgb,cam,depth,boxes,vehicles,options["spray"]*np.sqrt(strength))
         transmission = np.exp(-.0025*strength*np.clip(depth,0,120))[:,:,None]
         rgb = (rgb*transmission + np.array([174,184,194])*(1-transmission))*(1-.12*strength)
+        # Overcast grade: rain falls from cloud, so drop saturation and sunlit contrast with the rate.
+        # 25 mm/h is already heavy rain (> 7.6 mm/h), so the grade saturates there.
+        overcast = min(1.,np.sqrt(options["rate"]/25.))
+        grey = rgb.mean(axis=2,keepdims=True)
+        rgb = rgb*(1-.55*overcast) + grey*(.55*overcast)
+        rgb = (rgb-grey.mean())*(1-.35*overcast) + grey.mean()*(1-.15*overcast)
         streaks = np.zeros((h,w),np.uint8)
         rng = np.random.default_rng(seed)
         # Keep streaks visible when a full camera frame is reduced to a UI tile.
@@ -184,6 +192,10 @@ def weather_rgb(image, cam, original_cloud, mesh_depth, options, seed, *, ground
                 width = max(1,round(rng.uniform(1.1,2.6)*scale))
                 opacity = int(rng.integers(145,256))
                 cv2.line(streaks,(int(x),int(y)),(int(x)-length//4,int(y)+length),opacity,width,cv2.LINE_AA)
-        alpha = streaks[:,:,None].astype(np.float32)*(.13+.35*strength)/255.
+        # Display only: a 1 px streak of an 8 ms exposure vanishes in a UI tile, so widen and soften the
+        # rendered particle streaks. The proof keeps the unmodified per-particle buffers above.
+        shown = cv2.dilate(streaks,np.ones((1,max(2,round(2*w/1600))),np.uint8))
+        shown = cv2.GaussianBlur(shown,(0,0),.7*w/1600+.3)
+        alpha = shown[:,:,None].astype(np.float32)*(.35+.4*strength)/255.
         rgb = rgb*(1-alpha)+210*alpha
     return np.clip(np.rint(rgb),0,255).astype(np.uint8)
