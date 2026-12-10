@@ -8,7 +8,7 @@ const EN = {
   "Không thấy vật nào, chỉ áp thời tiết.": "No objects found, weather only.",
   "Xem 2D, 3D và mã kiểm tra của từng vật bên dưới; ưng thì bấm Tạo bộ dữ liệu.": "See 2D, 3D and each object's check codes below; if it looks right, click Create dataset.",
   // AI Prompter dạng khung soạn, thanh bên lịch sử
-  "Ảnh camera sau khi chèn": "Camera images after insertion", "chưa có khoá API": "no API key", "Ảnh {c} sau khi chèn vật": "{c} image after insertion",
+  "Ảnh camera sau khi chèn": "Camera images after insertion", "chưa có khoá API": "no API key", "Ảnh {c} sau khi chèn vật": "{c} image after insertion", "có vật chèn": "has inserted objects", "không có vật chèn": "no inserted objects", "P1–P2 ghép được {n}/{m} vật; vật còn lại không có mô hình 3D phù hợp hoặc không qua kiểm tra.": "P1–P2 composited {n}/{m} objects; the rest have no suitable 3D model or failed the checks.",
   "Đang ghép vật lên ảnh camera…": "Compositing objects onto camera images…",
   "Vật chèn không lọt vào camera nào ở frame này.": "No inserted object is visible from any camera in this frame.",
   "Bạn muốn dựng cảnh gì?": "What scene do you want to build?", "Cảnh mẫu": "Sample scenes", "Model đọc câu lệnh": "Model that reads the prompt",
@@ -119,7 +119,7 @@ const EN = {
   "Ẩn kết quả của máy (duyệt mù)": "Hide the checker's verdict (blind review)", "Tiến độ duyệt": "Review progress", "Scene cần duyệt": "Scene to review",
   "Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới": "Point cloud of the scene to review; per-object details are in the list below",
   "Kết luận (bắt buộc)": "Verdict (required)", "Hợp lệ": "Valid", "Không hợp lệ": "Invalid", "Không chắc": "Unsure", "Nếu không hợp lệ: vì sao?": "If invalid: why?",
-  "Ghi chú (không bắt buộc)": "Note (optional)", "Lưu và sang scene tiếp": "Save and go to next scene", "Scene trước": "Previous scene",
+  "Ghi chú (không bắt buộc)": "Note (optional)", "Lưu và sang scene tiếp": "Save and go to next scene", "Scene trước": "Previous scene", "Tới frame": "Go to frame",
   "Scene hợp lệ khi mọi vật đánh số: không chồng vật khác, nằm trên mặt đường, đáy chạm mặt đường, không xuyên qua vật cản, và có điểm trong hộp. Kết quả lưu ngay trên máy; thời gian mỗi scene được ghi lại.":
     "A scene is valid when every numbered object does not overlap another, sits on the road, touches the ground, does not pass through obstacles, and has points in its box. Verdicts are saved on this machine immediately; time per scene is recorded.",
   "Chồng / đè lên vật khác": "Overlaps another object", "Không nằm trên mặt đường": "Not on the road", "Lơ lửng hoặc chìm": "Floating or sunk",
