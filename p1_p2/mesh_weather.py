@@ -43,9 +43,12 @@ def wet_road(rgb, xy, z, is_road, tile, cells, depth, mesh_depth, wet):
     bridged = cv2.morphologyEx(supported.astype(np.uint8),cv2.MORPH_CLOSE,
                               np.ones((7,3),np.uint8)).astype(bool)
     supported |= bridged & ~np.isfinite(cells)
+    # Below the nearest road return the LiDAR sees no ground (blind zone around the ego car); the road continues
+    # there, so wet it too wherever no nearer surface was measured, instead of leaving dry rectangles at the bottom.
+    supported |= np.logical_or.accumulate(supported,axis=0) & ~np.isfinite(cells)
     h,w = rgb.shape[:2]
     weight = cv2.resize(supported.astype(np.float32),(w,h),interpolation=cv2.INTER_LINEAR)
-    weight = cv2.GaussianBlur(weight,(0,0),max(1.,w/380))
+    weight = cv2.GaussianBlur(weight,(0,0),max(1.,w/120))   # wide enough to hide the 8 px tile grid
     if mesh_depth is not None:
         weight[np.isfinite(mesh_depth)] = 0
     luminance = cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
