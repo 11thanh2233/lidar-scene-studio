@@ -77,7 +77,7 @@ def patch_page(page, mesh_review=False):
     if mesh_review:
         panel = panel.replace('  <p id="p1p2-camera-status"',
             '  <label id="p2-backend-field" hidden>Chất lượng RGB <select id="p2-backend">'
-            '<option value="fast">Xem nhanh</option><option value="cycles">Blender Cycles CPU</option>'
+            '<option value="fast">Xem nhanh</option><option value="cycles">Blender Cycles (GPU nếu có)</option>'
             '</select></label><p id="p2-backend-status" role="status" hidden></p>\n  <p id="p1p2-camera-status"')
     rep('<div class="card" id="p-export-card">',panel+'\n  <div class="card" id="p-export-card">')
     proof_hook = 'draw(c1, v.data.after, v.data.boxes, v.data.dropped, view(), pins, zones);'

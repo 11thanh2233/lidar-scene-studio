@@ -67,6 +67,21 @@ def mesh_object(name, vertices, faces):
     return obj
 
 
+def pick_device():
+    """GPU when Blender finds one (OptiX/CUDA on NVIDIA, HIP on AMD, Metal on Apple, oneAPI on Intel), else CPU."""
+    prefs=bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX","CUDA","HIP","METAL","ONEAPI"):
+        try: prefs.compute_device_type=kind
+        except TypeError: continue           # backend not built into this Blender
+        prefs.refresh_devices()
+        gpus=[d for d in prefs.devices if d.type==kind]
+        if gpus:
+            for d in prefs.devices: d.use = d.type==kind
+            return "GPU",f"{kind}: "+", ".join(d.name for d in gpus)
+    prefs.compute_device_type="NONE"
+    return "CPU","CPU"
+
+
 def main():
     root=Path(sys.argv[sys.argv.index("--")+1])
     job=json.loads((root/"calibration.json").read_text(encoding="utf-8"))
@@ -147,7 +162,8 @@ def main():
     lum=bpy.data.objects.new("Sky key",source);scene.collection.objects.link(lum)
     lum.location=center+up*7+Vector((-3,0,2))
     lum.rotation_euler=(center-lum.location).to_track_quat("-Z","Y").to_euler()
-    scene.render.engine="CYCLES";scene.cycles.device="CPU"
+    device,device_name=pick_device()
+    scene.render.engine="CYCLES";scene.cycles.device=device
     scene.cycles.samples=24;scene.cycles.use_denoising=True
     scene.render.threads_mode="FIXED";scene.render.threads=6
     scene.render.film_transparent=True
@@ -179,7 +195,7 @@ def main():
     lidar_hits=[bvh.ray_cast(origin,ray(x,y))[0] is not None for x,y in lidar_xy]
     np.savez(root/"silhouette.npz",x=xx.ravel(),y=yy.ravel(),hits=[p is not None for p in hits],
              z=[-p.z if p is not None else np.inf for p in hits],lidar_xy=lidar_xy,lidar_hits=lidar_hits)
-    metrics=dict(version=bpy.app.version_string,device="CPU",samples=24,threads=6,render_seconds=elapsed,
+    metrics=dict(version=bpy.app.version_string,device=device_name,samples=24,threads=6,render_seconds=elapsed,
                  max_cuboid_projection_error_px=error)
     (root/"cycles_metrics.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
 
