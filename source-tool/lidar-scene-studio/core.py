@@ -94,9 +94,14 @@ def in_box(pts: np.ndarray, b: dict, margin: float = 0.0) -> np.ndarray:
     if b.get("pitch") or b.get("roll"):
         loc = (pts[:, :3] - (b["x"], b["y"], b["z"])) @ box_R(b)
         return (np.abs(loc) <= np.array([b["length"], b["width"], b["height"]]) / 2 + margin).all(1)
-    loc = to_local(pts[:, :2], b)
-    return ((np.abs(loc[:, 0]) <= b["length"] / 2 + margin) & (np.abs(loc[:, 1]) <= b["width"] / 2 + margin)
-            & (np.abs(pts[:, 2] - b["z"]) <= b["height"] / 2 + margin))
+    # lọc thô theo hình vuông bao hộp trước rồi mới xoay: hộp nhỏ so với cả đám mây nên rẻ hơn ~10 lần
+    rad = math.hypot(b["length"] / 2 + margin, b["width"] / 2 + margin)
+    out = ((np.abs(pts[:, 0] - b["x"]) <= rad) & (np.abs(pts[:, 1] - b["y"]) <= rad)
+           & (np.abs(pts[:, 2] - b["z"]) <= b["height"] / 2 + margin))
+    idx = np.flatnonzero(out)
+    loc = to_local(pts[idx, :2], b)
+    out[idx] = (np.abs(loc[:, 0]) <= b["length"] / 2 + margin) & (np.abs(loc[:, 1]) <= b["width"] / 2 + margin)
+    return out
 
 
 def footprint_box(b: dict) -> dict:
@@ -368,16 +373,25 @@ def occlude(scene: np.ndarray, obj: np.ndarray, eps: float = 0.3):
     shape = (int(180 / EL_DEG), int(360 / AZ_DEG))
     rs, cs, ds_ = _pix(scene)
     ro, co, do = _pix(obj)
-    depth_s = np.full(shape, np.inf)
-    real = ds_ > 1.0  # tia rỗng sát gốc toạ độ không che được gì
-    np.minimum.at(depth_s, (rs[real], cs[real]), ds_[real])
-    depth_o = np.full(shape, np.inf)
-    np.minimum.at(depth_o, (ro, co), do)
-    keep_obj = do <= depth_s[ro, co] + eps
+    if not len(obj):
+        return np.ones(len(scene), bool), np.zeros(0, bool)
+    # Chỉ tính trên ô cửa sổ quanh vật (rộng thêm 4 pixel mỗi phía: closing 5×5 và lọc min 5×5 mỗi cái với tới 2 pixel).
+    # Ngoài cửa sổ không có bóng nên kết quả y như tính cả ảnh, mà ảnh cả cảnh lớn gấp cả trăm lần cửa sổ.
+    r0, r1 = max(int(ro.min()) - 4, 0), min(int(ro.max()) + 5, shape[0])
+    c0, c1 = max(int(co.min()) - 4, 0), min(int(co.max()) + 5, shape[1])
+    win = np.flatnonzero((rs >= r0) & (rs < r1) & (cs >= c0) & (cs < c1))
+    rw, cw, dw = rs[win] - r0, cs[win] - c0, ds_[win]
+    depth_s = np.full((r1 - r0, c1 - c0), np.inf)
+    real = dw > 1.0  # tia rỗng sát gốc toạ độ không che được gì
+    np.minimum.at(depth_s, (rw[real], cw[real]), dw[real])
+    depth_o = np.full((r1 - r0, c1 - c0), np.inf)
+    np.minimum.at(depth_o, (ro - r0, co - c0), do)
+    keep_obj = do <= depth_s[ro - r0, co - c0] + eps
     # ponytail: lấp bóng bằng closing 5×5 pixel, không xử lý chỗ nối ±180°. Có ring index thì nên dùng hàng = ring.
     sil = ndimage.binary_closing(np.isfinite(depth_o), np.ones((5, 5), bool))
     near = ndimage.minimum_filter(depth_o, size=5)
-    keep_scene = ~(sil[rs, cs] & (ds_ > near[rs, cs] + eps))
+    keep_scene = np.ones(len(scene), bool)
+    keep_scene[win] = ~(sil[rw, cw] & (dw > near[rw, cw] + eps))
     return keep_scene, keep_obj
 
 

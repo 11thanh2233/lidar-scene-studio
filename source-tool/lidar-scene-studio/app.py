@@ -20,9 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # để chạy đượ
 import argparse
 import base64
 import csv
+import hashlib
 import json
 import math
 import os
+import pickle
 import re
 import secrets
 import shutil
@@ -123,13 +125,134 @@ def ds_summary(name: str) -> dict:
     return cached(("sum", name), ds_path(name), make)
 
 
-def raw_bank(name: str) -> list[dict]:
-    """Kho vật đầy đủ, kể cả mẫu người dùng đã loại."""
+def bank_cache_file(name: str) -> Path:
+    """File kho vật đã dựng trên đĩa. Tên gồm dấu vân tay của bộ dữ liệu (thời điểm sửa, cỡ file) và của mã dựng kho
+    (insert.py, core.py), nên sửa bộ dữ liệu hay sửa thuật toán thì tự dựng lại, file cũ bị xoá."""
+    st = ds_path(name).stat()
+    code = b"".join((ROOT / f).read_bytes() for f in ("insert.py", "core.py") if (ROOT / f).is_file()) or support.VERSION.encode()
+    tag = hashlib.sha256(f"{st.st_mtime_ns}:{st.st_size}".encode() + code).hexdigest()[:16]
+    return DATA / "bankcache" / f"{name}.{tag}.pkl"
+
+
+def own_bank(name: str) -> list[dict]:
+    """Kho vật của riêng bộ dữ liệu này, kể cả mẫu người dùng đã loại. Dựng một lần rồi lưu xuống data/bankcache/: mở app lần sau đọc lại
+    trong chừng một giây thay vì dựng lại 12–20 giây."""
     def make():  # ponytail: bộ trên ~800 frame thì lấy thưa cho thử nhanh và đặt tay (đặt tay cần nhiều vật nguồn để khớp hướng); lô ngẫu nhiên luôn dùng kho đầy đủ
+        f = bank_cache_file(name)
+        if f.is_file():
+            try:
+                with f.open("rb") as fh:
+                    return pickle.load(fh)   # file do chính app ghi trong thư mục dữ liệu của người dùng
+            except Exception as e:  # file hỏng (tắt máy giữa lúc ghi): dựng lại
+                support.log_exception("server", "bank.cache", e)
         ds = get_ds(name)
         every = max(1, len(ds["frames"]) // 400)
-        return insert.build_bank(ds, fids=insert.bank_frames(ds, every) if every > 1 else None)
+        bank = insert.build_bank(ds, fids=insert.bank_frames(ds, every) if every > 1 else None)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        for old in f.parent.glob(f"{name}.*.pkl"):
+            old.unlink(missing_ok=True)
+        tmp = f.with_suffix(".tmp")
+        with tmp.open("wb") as fh:
+            pickle.dump(bank, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        tmp.replace(f)   # ghi xong mới đổi tên: không để lại file dở
+        return bank
     return cached(("bank", name), ds_path(name), make)
+
+
+# ---- kho mượn: một bộ dữ liệu lấy thêm mẫu vật từ kho của bộ khác cùng loại cảm biến
+def sources_path(name: str) -> Path:
+    return DATA / f"{name}.sources"   # như .exclude: đuôi không phải .json nên không bị nhận nhầm là bộ dữ liệu
+
+
+def bank_sources(name: str) -> list[str]:
+    """Các bộ dữ liệu mà bộ này mượn mẫu (chỉ những bộ còn trên máy)."""
+    p = sources_path(name)
+    try:
+        v = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else []
+    except ValueError:
+        v = []
+    have = set(dataset_names())
+    return [x for x in v if isinstance(x, str) and x in have and x != name]
+
+
+def sensor_sig(name: str) -> dict:
+    """Dấu hiệu nhận loại cảm biến từ frame đầu: số cột, thang cường độ, số điểm mỗi frame."""
+    def make():
+        ds = get_ds(name)
+        pts = read_pts(ds, next(iter(ds["frames"].values())))
+        return {"cols": int(pts.shape[1]), "unit": bool(pts.shape[1] > 3 and float(pts[:, 3].max()) <= 1.5), "points": int(len(pts))}
+    return cached(("sensor", name), ds_path(name), make)
+
+
+def sensor_gap(a: str, b: str) -> str | None:
+    """Vì sao mẫu của bộ b không dán thẳng được vào bộ a; None = cùng loại cảm biến.
+    ponytail: so 3 dấu hiệu của một frame. Hai máy khác nhau mà trùng cả 3 thì lọt; muốn chắc hơn: so số vòng tia."""
+    x, y = sensor_sig(a), sensor_sig(b)
+    if x["cols"] != y["cols"] or x["unit"] != y["unit"]:
+        return L("khác định dạng điểm hoặc thang cường độ", "different point format or intensity scale")
+    if not 0.7 <= x["points"] / max(y["points"], 1) <= 1.4:
+        return L("mật độ điểm khác nhau ({a} so với {b} điểm mỗi frame)", "different point density ({a} vs {b} points per frame)").format(a=x["points"], b=y["points"])
+    return None
+
+
+def raw_bank(name: str) -> list[dict]:
+    """Kho vật đầy đủ của một bộ, kể cả mẫu đã loại: kho riêng, cộng mẫu mượn từ các bộ nguồn (bank_sources).
+    Mẫu mượn chỉ lấy lớp mà bộ này có nhãn, bỏ mẫu đã bị loại ở bộ nguồn, và mang mã "bộ nguồn::mã gốc".
+    Vật đã có trong kho (cùng mã frame, cùng chỗ đứng: hai bộ chung dữ liệu gốc) thì không lấy lần nữa.
+    Tên cảnh (group) giữ nguyên: hai bộ cắt từ cùng một cảnh gốc thì mẫu của cảnh đó vẫn không bị dán ngược vào chính nó."""
+    own, src = own_bank(name), bank_sources(name)
+    if not src:
+        return own
+    def make():
+        have = {c for c, _ in ds_summary(name)["classes"]}
+        # cùng frame, cùng chỗ đứng = cùng một vật (các bộ cắt từ chung dữ liệu gốc dùng chung mã frame; số thứ tự hộp thì có thể lệch)
+        same = lambda d: (d["id"].split("#")[0], round(d["box"]["x"], 1), round(d["box"]["y"], 1))
+        out, seen = list(own), {same(d) for d in own}
+        for other in src:
+            ex = excluded(other)
+            new = [d for d in own_bank(other) if d["box"]["label"] in have and d["id"] not in ex and same(d) not in seen]
+            seen.update(same(d) for d in new)
+            out += [{**d, "id": f"{other}::{d['id']}"} for d in new]
+        return out
+    key = ("bank+", name, tuple((o, ds_path(o).stat().st_mtime, exclude_path(o).stat().st_mtime if exclude_path(o).is_file() else 0) for o in src))
+    for old in [k for k in _cache if k[:2] == ("bank+", name) and k != key]:
+        _cache.pop(old)
+    return cached(key, ds_path(name), make)
+
+
+def bank_sources_view(name: str) -> dict:
+    """Cho giao diện: bộ này đang mượn mẫu của bộ nào, và bộ nào mượn được."""
+    have, src = {c for c, _ in ds_summary(name)["classes"]}, bank_sources(name)
+    rows = []
+    for other in dataset_names():
+        if other == name:
+            continue
+        gap = sensor_gap(name, other)
+        labels = Counter({c: n for c, n in ds_summary(other)["classes"] if c in have})
+        rows.append({"name": other, "frames": ds_summary(other)["frames"], "on": other in src, "why": gap or (None if labels else L("không có lớp nào trùng", "no class in common")),
+                     "labels": labels.most_common(4)})
+    return {"dataset": name, "sources": src, "options": rows, "own": len(own_bank(name)), "total": len(raw_bank(name))}
+
+
+def bank_sources_set(body: dict) -> dict:
+    name, want = str(body.get("dataset", "")), body.get("sources")
+    ds_path(name)
+    if not isinstance(want, list) or not all(isinstance(x, str) for x in want):
+        raise Oops("Danh sách bộ nguồn không hợp lệ.", "The list of source datasets is not valid.")
+    want = list(dict.fromkeys(want))
+    for other in want:
+        ds_path(other)
+        gap = "trùng chính nó" if other == name else sensor_gap(name, other)
+        if gap:
+            raise Oops(f"Không mượn mẫu của {other} được: {gap}.", f"Cannot borrow samples from {other}: {gap}.")
+    if want:
+        sources_path(name).write_text(json.dumps(want), encoding="utf-8")
+    else:
+        sources_path(name).unlink(missing_ok=True)
+    for k in [k for k in _cache if k[:2] in (("brief", name), ("bank+", name))]:   # số mẫu cho AI đọc và kho gộp phải tính lại
+        _cache.pop(k)
+    _PLAY.clear()
+    return bank_sources_view(name)
 
 
 def exclude_path(name: str) -> Path:
@@ -143,9 +266,16 @@ def excluded(name: str) -> set[str]:
 
 
 def get_bank(name: str):
-    ex = excluded(name)
-    bank = [d for d in raw_bank(name) if d["id"] not in ex]
-    return bank, Counter(d["box"]["label"] for d in bank)
+    """(kho đã bỏ mẫu bị loại, số mẫu mỗi lớp). Nhớ lại tới khi kho hoặc danh sách loại đổi: trả cùng một danh sách thì
+    các bảng tra dựng theo kho (insert._columns, scenespec.donor_size) cũng dùng lại được, khỏi dựng lại ở mỗi lần Thử nhanh."""
+    raw, p = raw_bank(name), exclude_path(name)
+    stamp = p.stat().st_mtime if p.is_file() else 0
+    hit = _cache.get(("bank-", name))
+    if hit is None or hit[0] is not raw or hit[1] != stamp:
+        ex = excluded(name)
+        bank = [d for d in raw if d["id"] not in ex]
+        hit = _cache[("bank-", name)] = (raw, stamp, (bank, Counter(d["box"]["label"] for d in bank)))
+    return hit[2]
 
 
 def box_frame(d: dict, cap: int | None = None) -> np.ndarray:
@@ -186,7 +316,7 @@ def bank_item(name: str, sid: str) -> dict:
     if d is None:
         raise Oops("Không có mẫu này trong kho (bộ dữ liệu đã đổi?).", "This sample is not in the object bank (did the dataset change?).")
     b, p = d["box"], box_frame(d)
-    return {**bank_card(d, excluded(name), None), "frame": sid.split("#")[0], "vis": b.get("vis"),
+    return {**bank_card(d, excluded(name), None), "frame": None if "::" in sid else sid.split("#")[0], "from": sid.split("::")[0] if "::" in sid else None, "vis": b.get("vis"),
             "stats": {"z_top": round(float(p[:, 2].max()), 2), "z_bottom": round(float(p[:, 2].min()), 2),
                       "intensity": round(float(p[:, 3].mean()), 1) if len(p) else None, "ground_gap": round(float(b["z"] - b["height"] / 2 - d["gz"]), 2)}}
 
@@ -366,6 +496,10 @@ def run_prompt(body: dict) -> dict:
         raise Oops("Câu lệnh cần 3 đến 2000 ký tự.", "The prompt needs 3 to 2000 characters.")
     if PROMPT["busy"]:
         raise Oops("Đang xử lý một câu lệnh khác.", "Another prompt is still running.")
+    base = body.get("spec") if isinstance(body.get("spec"), dict) else None   # câu lệnh nối tiếp: sửa bản mô tả đang có, không viết lại từ đầu
+    ask = prompt if base is None or c["provider"] == "offline" else (
+        f"{prompt}\n\nThis request modifies an existing scene spec. Keep every field the request does not change. "
+        f"Current spec:\n{json.dumps(base, ensure_ascii=False)}")
     PROMPT.update(busy=True, log=[], result=None, error=None, error_en=None, prompt=prompt, dataset=dataset, started=time.time())
     note = PROMPT["log"].append   # bước: chuỗi; suy nghĩ của model: {"think": chữ}, giao diện hiện như khung chat
 
@@ -383,7 +517,7 @@ def run_prompt(body: dict) -> dict:
             note("Đọc bộ dữ liệu")
             brief = ds_brief(dataset)
             if c["provider"] == "anthropic" and c.get("deep"):   # chế độ kỹ: Claude tự dùng công cụ nhiều lượt, chậm hơn
-                res = assistant.ask(prompt, dataset, lambda n, i: prompt_tool(dataset, n, i), note=note, cfg=c, think=think)
+                res = assistant.ask(ask, dataset, lambda n, i: prompt_tool(dataset, n, i), note=note, cfg=c, think=think)
                 if res.get("spec") is not None:
                     res["spec"].setdefault("prompt", prompt)
                     note("Dựng cảnh thử")
@@ -391,8 +525,10 @@ def run_prompt(body: dict) -> dict:
                 res.update(ok=res.get("spec") is not None, provider="anthropic")
             else:
                 ref = spec_reference()
-                res = prompter.generate(prompt, brief, ref["reference"], ref["scenarios"][0]["spec"] if ref["scenarios"] else {},
+                res = prompter.generate(ask, brief, ref["reference"], ref["scenarios"][0]["spec"] if ref["scenarios"] else {},
                                         check, c, key, ref["scenarios"], note, think)
+            if isinstance(res.get("spec"), dict):   # giữ lời người dùng (kèm lời trước đó), không giữ đoạn ghép gửi cho model
+                res["spec"]["prompt"] = (f"{base.get('prompt', '')} → {prompt}" if base and base.get("prompt") else prompt)[:1000]
             res["seconds"] = round(time.time() - PROMPT["started"], 1)
             PROMPT["result"] = res
         except prompter.AIError as e:
@@ -441,6 +577,12 @@ def pack(pts: np.ndarray, g, syn: list[dict]) -> str:
         owner[in_box(p, b)] = i + 1
     out = np.column_stack([p[:, 0], p[:, 1], p[:, 2] - g.z(p[:, 0], p[:, 1]), owner]).astype("<f4")
     return base64.b64encode(out.tobytes()).decode()
+
+
+def pack_z(pts: np.ndarray) -> str:
+    """z thật (hệ cảm biến, mm, int16) của đúng các điểm pack() giữ, cùng thứ tự: để giao diện dựng lại tia quét từ cảm biến."""
+    keep = (np.abs(pts[:, :2]).max(1) < VIEW_M) & (np.linalg.norm(pts[:, :3], axis=1) > 1.0)
+    return base64.b64encode(np.clip(np.round(pts[keep, 2] * 1000), -32768, 32767).astype("<i2").tobytes()).decode()
 
 
 def geom(b: dict) -> dict:
@@ -629,6 +771,24 @@ def play_compute(name: str, fid: str, mode: str, wx: dict, k: int, seed: int, la
     return pts0, g, scene, boxes, dropped, why, log, params
 
 
+_PLAY: dict = {}   # kết quả Thử nhanh gần đây: trang scene và 6 ảnh camera hỏi cùng một scene, khỏi tính lại 7 lần
+
+
+def play_memo(*args, fresh=False):
+    """play_compute có nhớ (8 scene gần nhất, gọi trong khoá COMPUTE). Khoá gồm cả thời điểm sửa bộ dữ liệu và danh sách
+    mẫu đã loại, để sửa dữ liệu thì tính lại. Người gọi chỉ đọc kết quả, không sửa.
+    fresh=True (play): luôn gọi play_compute rồi mới lưu, vì p1_p2/p1p2.py thay app.play_compute để bắt kết quả P1 của
+    từng lần Thử nhanh; trả bản nhớ ở đây thì P1–P2 báo "Original P1 compute not captured". Ảnh camera thì đọc bản nhớ."""
+    ex = exclude_path(args[0])
+    key = json.dumps([args, ds_path(args[0]).stat().st_mtime_ns, ex.stat().st_mtime_ns if ex.is_file() else 0], default=str)
+    if fresh or key not in _PLAY:
+        _PLAY.pop(key, None)
+        _PLAY[key] = play_compute(*args)
+        while len(_PLAY) > 8:
+            _PLAY.pop(next(iter(_PLAY)))
+    return _PLAY[key]
+
+
 def play_args(q: dict) -> tuple:
     """Tham số của Thử nhanh từ query, đúng thứ tự đối số của play_compute."""
     name, fid, mode = q.get("dataset", [""])[0], q.get("scene", [""])[0], q.get("mode", ["p1"])[0]
@@ -665,11 +825,41 @@ def cam_jpeg(cams: dict, q: dict, boxes: list[dict], pts, occ) -> bytes:
     return tools.project_boxes(c["path"], c, boxes, show, pts, occ)
 
 
+CAM_CODE = ("tools.py", "insert.py", "core.py", "weather.py", "mesh.py")   # mã quyết định ảnh vẽ ra: sửa thì vẽ lại
+CAM_KEEP = 3000   # ponytail: số ảnh Thử nhanh giữ trên đĩa (~200 KB/ảnh, ≈ 600 MB); vượt thì xoá ảnh cũ nhất
+
+
+def cam_cached(folder: Path, parts: list, make) -> bytes:
+    """Ảnh camera đã vẽ, lưu ở folder/<khoá>.jpg: mở lại scene thì đọc file thay vì chiếu lại.
+    Khoá gồm mọi thứ quyết định ảnh (tham số, thời điểm sửa dữ liệu, mã vẽ), nên không bao giờ trả ảnh cũ."""
+    code = b"".join((ROOT / f).read_bytes() for f in CAM_CODE if (ROOT / f).is_file()) or support.VERSION.encode()
+    f = folder / (hashlib.sha256(json.dumps(parts, default=str).encode() + code).hexdigest()[:24] + ".jpg")
+    if f.is_file():
+        return f.read_bytes()
+    jpg = make()
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_bytes(jpg)
+    tmp.replace(f)   # ghi xong mới đổi tên: không để lại ảnh dở
+    return jpg
+
+
 def play_camera(q: dict) -> bytes:
-    """Ảnh camera của Thử nhanh: tính lại đúng scene đang xem (cùng seed thì cùng kết quả)."""
+    """Ảnh camera của Thử nhanh: tính lại đúng scene đang xem (cùng seed thì cùng kết quả). Lưu ở data/camcache/."""
     args = play_args(q)
-    pts0, g, scene, boxes = play_compute(*args)[:4]
-    return cam_jpeg(frame_cams(get_ds(args[0])["frames"][args[1]]), q, boxes, scene, pts0[g.h > OBST_H[0]])
+    ex = exclude_path(args[0])
+    parts = [args, q.get("cam"), q.get("show"), ds_path(args[0]).stat().st_mtime_ns, ex.stat().st_mtime_ns if ex.is_file() else 0]
+
+    def make():
+        pts0, g, scene, boxes = play_memo(*args)[:4]
+        return cam_jpeg(frame_cams(get_ds(args[0])["frames"][args[1]]), q, boxes, scene, pts0[g.h > OBST_H[0]])
+    folder = DATA / "camcache"
+    jpg = cam_cached(folder, parts, make)
+    files = list(folder.glob("*.jpg"))
+    if len(files) > CAM_KEEP:
+        for old in sorted(files, key=lambda p: p.stat().st_mtime)[:len(files) - CAM_KEEP + 300]:
+            old.unlink(missing_ok=True)
+    return jpg
 
 
 def play(q: dict) -> dict:
@@ -678,7 +868,7 @@ def play(q: dict) -> dict:
     t0 = time.perf_counter()
     ds = get_ds(args[0])
     fr = ds["frames"][args[1]]
-    pts0, g, scene, boxes, dropped, why, log, params = play_compute(*args)
+    pts0, g, scene, boxes, dropped, why, log, params = play_memo(*args, fresh=True)
     obst = pts0[g.h > OBST_H[0]]
     rows = []
     for i, b in enumerate(boxes):
@@ -688,8 +878,10 @@ def play(q: dict) -> dict:
             row["pick"], row["dr"], row["spin"] = b.get("pick"), b.get("dr"), b.get("spin")
             row["free"], row["pose"], row["mesh"] = b.get("free"), b.get("pose"), b.get("mesh")
             row["donor"] = None if b.get("mesh") else b.get("donor")   # mã mẫu nguồn trong kho, cho nút "Xem mẫu nguồn"
+            row["z"] = round(float(b["z"]), 3)   # tâm hộp theo hệ cảm biến, cho phép kiểm tia quét
         rows.append(row)
     return {"before": pack(pts0, g, []), "after": pack(scene, g, [b for b in boxes if b.get("synthetic")]),
+            "z": [pack_z(pts0), pack_z(scene)], "sensor_h": round(float(-g.z(0.0, 0.0)), 3),   # tia quét: z thật của điểm, cảm biến cao hơn mặt đất bao nhiêu
             "boxes": rows, "real_before": [geom3(b, g) for b in fr["boxes"]],
             "dropped": [{**geom3(b, g), "syn": bool(b.get("synthetic"))} for b in dropped], "picks": log,
             # lưới 1 m, ô [x + 60, y + 60]: 1 = xe đặt được, 2 = chỉ người đi bộ đặt được (để tô nền khi đặt tay)
@@ -885,9 +1077,14 @@ def review_cams(rid: str, sid: str) -> dict:
 
 
 def scene_camera(rid: str, q: dict) -> bytes:
+    """Ảnh camera của scene trong lô. Lưu ở runs/<lô>/camcache/: xoá lô là xoá luôn ảnh."""
     sid = q.get("sid", [""])[0]
-    _, _, fr, after, before, _, g = scene_base(rid, sid)
-    return cam_jpeg(review_cams(rid, sid), q, fr["boxes"], after, before[g.h > OBST_H[0]])
+    d = run_dir(rid)
+
+    def make():
+        _, _, fr, after, before, _, g = scene_base(rid, sid)
+        return cam_jpeg(review_cams(rid, sid), q, fr["boxes"], after, before[g.h > OBST_H[0]])
+    return cam_cached(d / "camcache", [sid, q.get("cam"), q.get("show"), (d / read_meta(rid)["review"]).stat().st_mtime_ns], make)
 
 
 def scene_view(rid: str, sid: str, blind: bool) -> dict:
@@ -1370,6 +1567,60 @@ def start_import(body: dict) -> dict:
     return IMPORT
 
 
+PROJECTS = HOME / "projects"   # tài liệu đang sửa của editor: {name, title, dataset, frames: {id: [vị trí]}, weather, seed, spec}
+PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
+
+
+def project_path(name: str) -> Path:
+    if not PROJECT_ID.match(str(name)):
+        raise Oops("Tên dự án chỉ gồm chữ thường không dấu, số và gạch nối.", "Project names may only use lowercase letters, digits and hyphens.")
+    return PROJECTS / f"{name}.json"
+
+
+def project_list() -> list[dict]:
+    out = []
+    for f in sorted(PROJECTS.glob("*.json"), key=lambda f: -f.stat().st_mtime):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        frames = d.get("frames") or {}
+        out.append({"name": f.stem, "title": d.get("title") or f.stem, "dataset": d.get("dataset", ""), "frames": len(frames),
+                    "objects": sum(len(v) for v in frames.values()), "updated": time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime))})
+    return out
+
+
+def project_get(name: str) -> dict:
+    f = project_path(name)
+    if not f.is_file():
+        raise Oops(f"Không có dự án “{name}”.", f"Project “{name}” not found.")
+    return {**json.loads(f.read_text(encoding="utf-8")), "name": name}
+
+
+def project_save(body: dict) -> dict:
+    """Ghi cả tài liệu. Vị trí đi qua picks_arg nên file trên đĩa luôn đúng dạng lô nhận; trường riêng của editor (id, author) giữ lại."""
+    f, name = project_path(body.get("name", "")), str(body.get("dataset", ""))
+    ds, frames = get_ds(name), body.get("frames") or {}
+    if not isinstance(frames, dict) or len(frames) > MAX_QUICK or set(frames) - set(ds["frames"]):
+        raise Oops("Danh sách frame của dự án không khớp bộ dữ liệu.", "The project's frame list does not match the dataset.")
+    keep = lambda p: {k: p[k] for k in ("id", "author", "pending", "edited", "asset") if k in p}
+    wx = body.get("weather") if isinstance(body.get("weather"), dict) else {}
+    doc = {"title": str(body.get("title") or body["name"])[:80], "dataset": name, "seed": int(num(body, "seed", 42, 0, 10 ** 6)),
+           "weather": weather_args({**wx, "weather": wx.get("model", "none")}), "spec": body.get("spec") if isinstance(body.get("spec"), dict) else None,
+           "source_run": str(body.get("source_run") or "")[:40],
+           "frames": {fid: [{**q, **keep(p)} for q, p in zip(picks_arg(name, v), v)] for fid, v in sorted(frames.items()) if v}}
+    PROJECTS.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(f)   # ghi xong mới đổi tên: không để lại file dở
+    return {"name": f.stem, "saved": time.strftime("%H:%M:%S")}
+
+
+def project_delete(name: str) -> dict:
+    project_path(name).unlink(missing_ok=True)
+    return {"deleted": name}
+
+
 def ui_file(rel: str) -> Path | None:
     """File tĩnh của giao diện trong ui/; chặn đường dẫn ra ngoài thư mục và đuôi lạ."""
     base = (ROOT / "ui").resolve()
@@ -1406,6 +1657,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and not parts:
                 return self.send(200, (ROOT / "app.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and parts == ["studio"]:   # editor mới; "/" vẫn là giao diện cũ tới khi chuyển hẳn
+                return self.send(200, (ROOT / "ui" / "studio" / "index.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and parts[:1] == ["ui"] and (f := ui_file("/".join(parts[1:]))):
                 return self.send(200, f.read_bytes(), UI_TYPES[f.suffix])
             if parts[:1] != ["api"]:
@@ -1419,6 +1672,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(413, {"error": "yêu cầu quá 8 MB"})
                 body = json.loads(self.rfile.read(size) or b"{}")
             a = parts[1:]
+            if a == ["projects"]:
+                return self.send(200, project_save(body) if method == "POST" else project_list())
+            if len(a) == 2 and a[0] == "projects" and method == "GET":
+                return self.send(200, project_get(a[1]))
+            if len(a) == 3 and a[0] == "projects" and a[2] == "delete" and method == "POST":
+                return self.send(200, project_delete(a[1]))
             if method == "GET" and a == ["datasets"]:
                 return self.send(200, [ds_summary(n) for n in dataset_names()])
             if method == "GET" and a == ["job"]:
@@ -1509,6 +1768,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, bank_item(q.get("dataset", [""])[0], q.get("id", [""])[0]))
             if method == "POST" and a == ["bank", "exclude"]:
                 return self.send(200, bank_exclude(body))
+            if method == "GET" and a == ["bank", "sources"]:
+                with COMPUTE:
+                    return self.send(200, bank_sources_view(q.get("dataset", [""])[0]))
+            if method == "POST" and a == ["bank", "sources"]:
+                with COMPUTE:
+                    return self.send(200, bank_sources_set(body))
             if method == "GET" and a == ["ai", "models"]:
                 return self.send(200, ai_models(q))
             if a == ["prompt"]:
@@ -1564,7 +1829,7 @@ class Handler(BaseHTTPRequestHandler):
         except ConnectionError:   # trang đóng hoặc tải lại giữa chừng: không ai nhận câu trả lời, không phải lỗi
             return None
         except (KeyError, ValueError, FileNotFoundError) as e:
-            support.log_error("server", f"{method} {u.path}", f"{type(e).__name__}: {e}", traceback.format_exc(), "user")
+            support.log_error("server", f"{method} {u.path}", f"{type(e).__name__}: {e}", traceback.format_exc(), "error")
             return self.send(400, {"error": str(e).strip("'")})
         except Exception as e:  # lỗi lạ: vẫn trả câu báo lỗi đọc được thay vì cắt kết nối
             traceback.print_exc()

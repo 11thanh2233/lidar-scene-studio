@@ -73,7 +73,7 @@
     <div id="pr-cam-card" hidden><h4 id="t-pr-cam">Ảnh camera sau khi chèn</h4>
       <div class="row" id="pr-cam-body" role="group" aria-labelledby="t-pr-cam" style="align-items: end;">
         <div class="opt"><input type="checkbox" id="pr-cam-box" checked><label for="pr-cam-box">Cuboid 3D</label></div>
-        <div class="opt"><input type="checkbox" id="pr-cam-shape" checked><label for="pr-cam-shape">Asset 3D</label></div></div>
+        <div class="opt" id="pr-cam-shape-wait" aria-busy="true" hidden><progress class="spin" aria-label="Đang tải Asset 3D"></progress><span>Asset 3D đang tải…</span></div><div class="opt" id="pr-cam-shape-opt" hidden><input type="checkbox" id="pr-cam-shape"><label for="pr-cam-shape">Asset 3D</label></div><span class="visually-hidden" role="status" id="pr-cam-shape-say"></span></div>
       <p class="muted" id="pr-cam-msg" role="status"></p>
       <div class="cams" id="pr-cam-grid"></div>
     </div>
@@ -163,7 +163,7 @@
       <h3 id="t-rv-cam">Ảnh camera</h3>
       <div class="row" id="rv-cam-body" role="group" aria-labelledby="t-rv-cam" style="align-items: end;">
         <div class="opt"><input type="checkbox" id="rv-cam-box" checked><label for="rv-cam-box">Cuboid 3D</label></div>
-        <div class="opt"><input type="checkbox" id="rv-cam-shape" checked><label for="rv-cam-shape">Asset 3D</label></div></div>
+        <div class="opt" id="rv-cam-shape-wait" aria-busy="true" hidden><progress class="spin" aria-label="Đang tải Asset 3D"></progress><span>Asset 3D đang tải…</span></div><div class="opt" id="rv-cam-shape-opt" hidden><input type="checkbox" id="rv-cam-shape"><label for="rv-cam-shape">Asset 3D</label></div><span class="visually-hidden" role="status" id="rv-cam-shape-say"></span></div>
       <p class="muted" id="rv-cam-msg" role="status"></p>
       <div class="cams" id="rv-cam-grid"></div>
     </div>
@@ -186,110 +186,118 @@
 <section class="view" id="v-thu-nhanh" aria-labelledby="t-thu-nhanh" hidden>
   <div class="view-head"><h2 id="t-thu-nhanh">Thử nhanh trên một scene</h2>
   <p class="muted">Đổi tham số và xem ngay kết quả, rồi xuất thẳng sang CVAT ở khung "Xuất sang CVAT" bên dưới. Chỉ chế độ "Đặt tay" lưu được thành lô (lô mới có bước chấm và duyệt).</p></div>
-  <form class="card" id="f-play"><div class="grid">
-    <div><label class="top-l" for="p-scene">Scene đích</label><select id="p-scene" name="scene"></select>
-      <div class="row" style="margin-block-start: .4rem;"><button type="button" id="p-prev" title="Frame trước ([)">Frame trước</button><button type="button" id="p-next" title="Frame sau (])">Frame sau</button></div></div>
-    <fieldset><legend>Cách chèn vật</legend><div class="opts">
-      <div class="opt"><input type="radio" name="mode" id="p-p1" value="p1" checked><label for="p-p1">P1 ngẫu nhiên</label></div>
-      <div class="opt"><input type="radio" name="mode" id="p-b0" value="b0"><label for="p-b0">B0 (chỉ để so sánh)</label></div>
-      <div class="opt"><input type="radio" name="mode" id="p-manual" value="manual"><label for="p-manual">Đặt tay</label></div>
-      <div class="opt"><input type="radio" name="mode" id="p-none" value="none"><label for="p-none">Không chèn</label></div></div></fieldset>
-    <div id="p-f-label"><label class="top-l" for="p-label">Lớp vật chèn</label><select id="p-label" name="labels"></select></div>
-    <div id="p-f-k"><label class="top-l" for="p-k">Số vật chèn</label><input type="number" id="p-k" name="k" min="1" max="6" value="3" inputmode="numeric"></div>
-    <div><label class="top-l" for="p-weather">Thời tiết</label>
-      <select id="p-weather" name="weather"><option value="none">Trời quang</option><option value="fog">Sương</option><option value="rain">Mưa (đã hiệu chỉnh)</option><option value="naive">Bỏ điểm đều</option><option value="sensor">Lỗi cảm biến (thử chịu lỗi)</option></select></div>
-    <div id="p-f-v" hidden><label class="top-l" for="p-v">Tầm nhìn trong sương: <output id="p-o-v"></output></label><input type="range" id="p-v" name="v" min="30" max="300" step="10" value="50"></div>
-    <div id="p-f-rate" hidden><label class="top-l" for="p-rate">Cường độ mưa: <output id="p-o-rate"></output></label><input type="range" id="p-rate" name="rate" min="5" max="150" step="5" value="25"></div>
-      <div id="p-f-spray" hidden><label class="top-l" for="p-spray">Bụi nước sau xe đang chạy: <output id="p-o-spray"></output></label><input type="range" id="p-spray" name="spray" min="0" max="1" step="0.1" value="0"></div>
-      <div id="p-f-wet" hidden><label class="top-l" for="p-wet">Độ ướt mặt đường: <output id="p-o-wet"></output></label><input type="range" id="p-wet" name="wet" min="0" max="1" step="0.1" value="1"></div>
-    <div id="p-f-p" hidden><label class="top-l" for="p-p">Tỉ lệ điểm bị bỏ: <output id="p-o-p"></output></label><input type="range" id="p-p" name="p" min="0.1" max="0.8" step="0.1" value="0.3"></div>
-    <div id="p-f-rings" hidden><label class="top-l" for="p-rings">Vòng quét chết: <output id="p-o-rings"></output></label><input type="range" id="p-rings" name="rings" min="0" max="16" step="1" value="2"></div>
-    <div id="p-f-sector" hidden><label class="top-l" for="p-sector">Góc bị che kín (bùn, lá trên kính): <output id="p-o-sector"></output></label><input type="range" id="p-sector" name="sector" min="0" max="180" step="10" value="30"></div>
-    <div id="p-f-ghosts" hidden><label class="top-l" for="p-ghosts">Điểm ma do nhiễu chéo: <output id="p-o-ghosts"></output></label><input type="range" id="p-ghosts" name="ghosts" min="0" max="5000" step="100" value="300"></div>
-    <div><label class="top-l" for="p-seed">Hạt giống ngẫu nhiên</label><input type="number" id="p-seed" name="seed" min="0" max="999999" value="42" inputmode="numeric"></div>
-    <div class="row"><button type="button" id="p-reroll" title="Thử vị trí khác (R)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Thử vị trí khác</button><button type="button" id="p-bank" title="Kho mẫu vật (B)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-cube"/></svg>Kho mẫu vật</button></div>
-    <div><label class="top-l" for="p-obj">Nhập mô hình 3D (.obj; đơn vị mét, trục x là hướng đầu, trục z hướng lên)</label><input type="file" id="p-obj" accept=".obj">
-      <p class="muted" id="p-obj-msg" role="status" style="margin: .3rem 0 0;"></p></div></div></form>
-  <p id="p-status" role="status" class="muted"></p>
-  <form class="card" id="f-view" aria-labelledby="t-view">
-    <div class="grid">
-      <fieldset><legend id="t-view">Kiểu xem</legend><div class="opts">
-        <div class="opt"><input type="radio" name="view" id="p-v2" value="2d" checked><label for="p-v2">2D từ trên xuống</label></div>
-        <div class="opt"><input type="radio" name="view" id="p-v3" value="3d"><label for="p-v3">3D</label></div></div></fieldset>
-      <div class="cam3" hidden><label class="top-l" for="p-az">Xoay góc nhìn: <output id="p-o-az"></output></label><input type="range" id="p-az" name="az" min="-180" max="180" step="1" value="0"></div>
-      <div class="cam3" hidden><label class="top-l" for="p-pitch">Độ cao góc nhìn: <output id="p-o-pitch"></output></label><input type="range" id="p-pitch" name="pitch" min="10" max="89" step="1" value="40"></div>
-      <div class="cam3" hidden><label class="top-l" for="p-dist">Khoảng cách camera: <output id="p-o-dist"></output></label><input type="range" id="p-dist" name="dist" min="8" max="150" step="1" value="70"></div>
-      <div class="cam3 opt" hidden><input type="checkbox" id="p-solid" name="solid" checked><label for="p-solid">Dựng khối low poly</label></div>
-      <div class="row"><button type="button" id="p-zin">Phóng to</button><button type="button" id="p-zout">Thu nhỏ</button><button type="button" id="p-cam-reset">Về góc nhìn mặc định</button></div>
+  <div class="studio">
+  <aside class="rail" aria-label="Tham số chèn vật và kiểu xem">
+    <form class="card" id="f-play"><div class="grid">
+      <div><label class="top-l" for="p-scene">Scene đích</label><select id="p-scene" name="scene"></select>
+        <div class="row" style="margin-block-start: .4rem;"><button type="button" id="p-prev" title="Frame trước ([)">Frame trước</button><button type="button" id="p-next" title="Frame sau (])">Frame sau</button></div></div>
+      <fieldset><legend>Cách chèn vật</legend><div class="opts">
+        <div class="opt"><input type="radio" name="mode" id="p-p1" value="p1" checked><label for="p-p1">P1 ngẫu nhiên</label></div>
+        <div class="opt"><input type="radio" name="mode" id="p-b0" value="b0"><label for="p-b0">B0 (chỉ để so sánh)</label></div>
+        <div class="opt"><input type="radio" name="mode" id="p-manual" value="manual"><label for="p-manual">Đặt tay</label></div>
+        <div class="opt"><input type="radio" name="mode" id="p-none" value="none"><label for="p-none">Không chèn</label></div></div></fieldset>
+      <div id="p-f-label"><label class="top-l" for="p-label">Lớp vật chèn</label><select id="p-label" name="labels"></select></div>
+      <div id="p-f-k"><label class="top-l" for="p-k">Số vật chèn</label><input type="number" id="p-k" name="k" min="1" max="6" value="3" inputmode="numeric"></div>
+      <div><label class="top-l" for="p-weather">Thời tiết</label>
+        <select id="p-weather" name="weather"><option value="none">Trời quang</option><option value="fog">Sương</option><option value="rain">Mưa (đã hiệu chỉnh)</option><option value="naive">Bỏ điểm đều</option><option value="sensor">Lỗi cảm biến (thử chịu lỗi)</option></select></div>
+      <div id="p-f-v" hidden><label class="top-l" for="p-v">Tầm nhìn trong sương: <output id="p-o-v"></output></label><input type="range" id="p-v" name="v" min="30" max="300" step="10" value="50"></div>
+      <div id="p-f-rate" hidden><label class="top-l" for="p-rate">Cường độ mưa: <output id="p-o-rate"></output></label><input type="range" id="p-rate" name="rate" min="5" max="150" step="5" value="25"></div>
+        <div id="p-f-spray" hidden><label class="top-l" for="p-spray">Bụi nước sau xe đang chạy: <output id="p-o-spray"></output></label><input type="range" id="p-spray" name="spray" min="0" max="1" step="0.1" value="0"></div>
+        <div id="p-f-wet" hidden><label class="top-l" for="p-wet">Độ ướt mặt đường: <output id="p-o-wet"></output></label><input type="range" id="p-wet" name="wet" min="0" max="1" step="0.1" value="1"></div>
+      <div id="p-f-p" hidden><label class="top-l" for="p-p">Tỉ lệ điểm bị bỏ: <output id="p-o-p"></output></label><input type="range" id="p-p" name="p" min="0.1" max="0.8" step="0.1" value="0.3"></div>
+      <div id="p-f-rings" hidden><label class="top-l" for="p-rings">Vòng quét chết: <output id="p-o-rings"></output></label><input type="range" id="p-rings" name="rings" min="0" max="16" step="1" value="2"></div>
+      <div id="p-f-sector" hidden><label class="top-l" for="p-sector">Góc bị che kín (bùn, lá trên kính): <output id="p-o-sector"></output></label><input type="range" id="p-sector" name="sector" min="0" max="180" step="10" value="30"></div>
+      <div id="p-f-ghosts" hidden><label class="top-l" for="p-ghosts">Điểm ma do nhiễu chéo: <output id="p-o-ghosts"></output></label><input type="range" id="p-ghosts" name="ghosts" min="0" max="5000" step="100" value="300"></div>
+      <div><label class="top-l" for="p-seed">Hạt giống ngẫu nhiên</label><input type="number" id="p-seed" name="seed" min="0" max="999999" value="42" inputmode="numeric"></div>
+      <div class="row"><button type="button" id="p-reroll" title="Thử vị trí khác (R)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Thử vị trí khác</button><button type="button" id="p-bank" title="Kho mẫu vật (B)"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-cube"/></svg>Kho mẫu vật</button></div>
+      <div><label class="top-l" for="p-obj">Nhập mô hình 3D (.obj; đơn vị mét, trục x là hướng đầu, trục z hướng lên)</label><input type="file" id="p-obj" accept=".obj">
+        <p class="muted" id="p-obj-msg" role="status" style="margin: .3rem 0 0;"></p></div></div></form>
+    <form class="card" id="f-view" aria-labelledby="t-view">
+      <div class="grid">
+        <fieldset><legend id="t-view">Kiểu xem</legend><div class="opts">
+          <div class="opt"><input type="radio" name="view" id="p-v2" value="2d" checked><label for="p-v2">2D từ trên xuống</label></div>
+          <div class="opt"><input type="radio" name="view" id="p-v3" value="3d"><label for="p-v3">3D</label></div></div></fieldset>
+        <div class="cam3" hidden><label class="top-l" for="p-az">Xoay góc nhìn: <output id="p-o-az"></output></label><input type="range" id="p-az" name="az" min="-180" max="180" step="1" value="0"></div>
+        <div class="cam3" hidden><label class="top-l" for="p-pitch">Độ cao góc nhìn: <output id="p-o-pitch"></output></label><input type="range" id="p-pitch" name="pitch" min="10" max="89" step="1" value="40"></div>
+        <div class="cam3" hidden><label class="top-l" for="p-dist">Khoảng cách camera: <output id="p-o-dist"></output></label><input type="range" id="p-dist" name="dist" min="8" max="150" step="1" value="70"></div>
+        <div class="cam3 opt" hidden><input type="checkbox" id="p-solid" name="solid" checked><label for="p-solid">Dựng khối low poly</label></div>
+        <div class="row"><button type="button" id="p-zin">Phóng to</button><button type="button" id="p-zout">Thu nhỏ</button><button type="button" id="p-cam-reset">Về góc nhìn mặc định</button></div>
+      </div>
+      <details class="help"><summary>Cách thao tác trên hình</summary>
+        <p class="muted">Phóng to, thu nhỏ: hai nút trên; hoặc giữ Ctrl (⌘ trên Mac) rồi lăn chuột; hoặc chụm hai ngón trên bàn di chuột. Hình phóng về phía con trỏ.</p>
+        <p class="muted cam3" hidden>Kéo chuột trên hình để xoay góc nhìn, hoặc dùng ba thanh trượt. Ở chế độ Đặt tay: bấm để đặt vật, giữ Shift rồi kéo để đặt kèm hướng. Độ cao vẽ so với mặt đất tại chỗ, nên mặt đường hiện ra phẳng. Khối low poly: mỗi vật có nhãn dựng từ chính các điểm LiDAR trong hộp của nó (gom thành ô vuông nhỏ), kèm hình mờ theo lớp làm khung; xám là vật có nhãn thật, xanh chanh là vật chèn đạt, đỏ là vật chèn có lỗi. Mặt đường, vỉa hè tô nền; vạch chia làn nét đứt, dải phân cách nét liền, vạch qua đường mảng sáng (lấy từ bản đồ); gờ thấp không có nhãn (con lươn, bó vỉa, rào thấp) là khối thấp màu nhạt. Nhà và cây không dựng, cột đỏ có dấu ✗ là vị trí không đặt được.</p>
+      </details>
+    </form>
+    <div class="card" id="p-picks-card" hidden>
+      <h3 id="t-picks">Vị trí đặt tay của scene này</h3>
+      <p class="muted">Chọn lớp ở ô "Lớp vật chèn", rồi bấm vào một trong hai bản đồ để đặt vật tại đó; giữ chuột và kéo theo hướng đầu vật để chọn luôn hướng (ở kiểu xem 3D: giữ Shift rồi kéo). Hoặc nhập toạ độ x, y theo hệ cảm biến bên dưới. Hướng tính trên bản đồ: 0° = sang phải, 90° = lên trên; không chọn thì hướng theo vật nguồn. Trên màn cảm ứng: chạm để đặt, rồi dùng nút "Xoay". Xe ở tâm (hình tam giác), các vòng tròn cách nhau 10 m. Nền xanh chanh nhạt: vùng lái được, đặt được mọi lớp. Nền xám: chỉ đặt được người đi bộ. Vật vẫn phải qua mọi phép kiểm của P1; vị trí không đạt sẽ ghi rõ lý do.</p>
+      <form class="row" id="f-pick" aria-labelledby="t-picks" style="align-items: end;">
+        <div style="inline-size: 8rem;"><label class="top-l" for="pk-x">x (m)</label><input type="number" id="pk-x" name="x" min="-60" max="60" step="0.1" required></div>
+        <div style="inline-size: 8rem;"><label class="top-l" for="pk-y">y (m)</label><input type="number" id="pk-y" name="y" min="-60" max="60" step="0.1" required></div>
+        <div style="inline-size: 13rem;"><label class="top-l" for="pk-yaw">Hướng (°), bỏ trống = tự do</label><input type="number" id="pk-yaw" name="yaw" min="0" max="359" step="1" inputmode="numeric"></div>
+        <button type="submit">Thêm vị trí</button>
+      </form>
+      <form class="row" id="f-zone" aria-labelledby="t-zone" style="align-items: end;">
+        <h3 id="t-zone" style="inline-size: 100%;">Đặt theo vùng</h3>
+        <p class="muted" style="inline-size: 100%;">Máy tự tìm chỗ hợp lệ cho lớp đang chọn ở ô "Lớp vật chèn" trong vùng bạn chọn (cùng bộ đặt vật của bản mô tả cảnh), rồi thêm thành các vị trí đặt tay bên dưới để bạn xoay hoặc bỏ từng vị trí.</p>
+        <div style="inline-size: 6rem;"><label class="top-l" for="z-count">Số lượng</label><input type="number" id="z-count" min="1" max="12" value="3" inputmode="numeric" required></div>
+        <div><label class="top-l" for="z-zone">Vùng</label><select id="z-zone" style="inline-size: auto;"><option value="crossing">Cắt ngang phía trước xe</option><option value="ego_lane">Làn của xe mình</option>
+          <option value="oncoming_lane">Làn ngược chiều</option><option value="roadside">Lề đường</option><option value="road">Bất kỳ chỗ nào trên đường</option></select></div>
+        <div><label class="top-l" for="z-heading">Hướng</label><select id="z-heading" style="inline-size: auto;"><option value="auto">Tự chọn theo lớp</option><option value="along">Dọc làn</option>
+          <option value="against">Ngược chiều làn</option><option value="across">Cắt ngang đường</option><option value="random">Ngẫu nhiên</option></select></div>
+        <div style="inline-size: 6rem;"><label class="top-l" for="z-near">Từ (m)</label><input type="number" id="z-near" min="0" max="59" value="6" inputmode="numeric" required></div>
+        <div style="inline-size: 6rem;"><label class="top-l" for="z-far">Đến (m)</label><input type="number" id="z-far" min="1" max="60" value="30" inputmode="numeric" required></div>
+        <div class="opt"><input type="checkbox" id="z-group"><label for="z-group">Đi thành nhóm (cách nhau 1,5 tới 3 m)</label></div>
+        <button type="submit">Đặt theo vùng</button>
+        <p class="muted" id="z-msg" role="status" style="inline-size: 100%; margin: 0;"></p>
+      </form>
+      <fieldset><legend>Áp cho các vị trí và quỹ đạo thêm sau đây</legend><div class="opts" style="align-items: end;">
+        <div class="opt"><input type="checkbox" id="pk-free"><label for="pk-free">Cảnh tai nạn: bỏ luật vị trí (được chồng lên vật khác, ra ngoài đường, ngược chiều, đè vật cản)</label></div>
+        <div><label class="top-l" for="pk-pose">Tư thế của vật</label><select id="pk-pose" style="inline-size: auto;"><option value="">Đứng bình thường</option><option value="side">Nằm nghiêng (lật 90°)</option><option value="roof">Lật ngửa (lật 180°)</option></select></div>
+      </div></fieldset>
+      <form class="row" id="f-traj" aria-labelledby="t-traj" style="align-items: end;">
+        <h3 id="t-traj" style="inline-size: 100%;">Quỹ đạo qua nhiều frame</h3>
+        <p class="muted" style="inline-size: 100%;">Vật đi thẳng đều từ điểm đầu tới điểm cuối (toạ độ của frame đang xem) qua các frame liên tiếp; chuyển động của xe đã được bù. Mỗi frame nhận một vị trí, cả quỹ đạo dùng chung một kích thước hộp và thành một track khi đẩy sang CVAT.</p>
+        <div style="inline-size: 7rem;"><label class="top-l" for="tr-x0">Từ x (m)</label><input type="number" id="tr-x0" min="-60" max="60" step="0.1" required></div>
+        <div style="inline-size: 7rem;"><label class="top-l" for="tr-y0">Từ y (m)</label><input type="number" id="tr-y0" min="-60" max="60" step="0.1" required></div>
+        <div style="inline-size: 7rem;"><label class="top-l" for="tr-x1">Đến x (m)</label><input type="number" id="tr-x1" min="-60" max="60" step="0.1" required></div>
+        <div style="inline-size: 7rem;"><label class="top-l" for="tr-y1">Đến y (m)</label><input type="number" id="tr-y1" min="-60" max="60" step="0.1" required></div>
+        <div style="inline-size: 7rem;"><label class="top-l" for="tr-n">Số frame</label><input type="number" id="tr-n" min="2" max="40" value="6" inputmode="numeric" required></div>
+        <button type="submit">Tạo quỹ đạo</button>
+        <div class="opt" style="inline-size: 100%;"><input type="checkbox" id="tr-drag"><label for="tr-drag">Kéo trên bản đồ để vẽ quỹ đạo (thay cho chọn hướng; ở kiểu xem 3D: giữ Shift rồi kéo)</label></div>
+      </form>
+      <ol class="picks" id="p-picks"></ol>
+      <div class="row"><button type="button" id="p-clear">Bỏ hết vị trí của scene này</button>
+        <button type="button" class="primary" id="p-save">Lưu các scene đặt tay thành lô</button><p class="muted" id="p-save-msg" role="status"></p></div>
     </div>
-    <p class="muted">Phóng to, thu nhỏ: hai nút trên; hoặc giữ Ctrl (⌘ trên Mac) rồi lăn chuột; hoặc chụm hai ngón trên bàn di chuột. Hình phóng về phía con trỏ.</p>
-    <p class="muted cam3" hidden>Kéo chuột trên hình để xoay góc nhìn, hoặc dùng ba thanh trượt. Ở chế độ Đặt tay: bấm để đặt vật, giữ Shift rồi kéo để đặt kèm hướng. Độ cao vẽ so với mặt đất tại chỗ, nên mặt đường hiện ra phẳng. Khối low poly: mỗi vật có nhãn dựng từ chính các điểm LiDAR trong hộp của nó (gom thành ô vuông nhỏ), kèm hình mờ theo lớp làm khung; xám là vật có nhãn thật, xanh chanh là vật chèn đạt, đỏ là vật chèn có lỗi. Mặt đường, vỉa hè tô nền; vạch chia làn nét đứt, dải phân cách nét liền, vạch qua đường mảng sáng (lấy từ bản đồ); gờ thấp không có nhãn (con lươn, bó vỉa, rào thấp) là khối thấp màu nhạt. Nhà và cây không dựng, cột đỏ có dấu ✗ là vị trí không đặt được.</p>
-  </form>
-  <div class="views" id="p-views">
-    <figure><figcaption>Scene gốc</figcaption><canvas id="p-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
-    <figure style="position: relative;"><figcaption id="p-cap">Sau khi chèn</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+  </aside>
+  <div class="stage">
+    <p id="p-status" role="status" class="muted"></p>
+    <div class="views" id="p-views">
+      <figure><figcaption>Scene gốc</figcaption><canvas id="p-c0" role="img" aria-label="Point cloud scene gốc nhìn từ trên xuống"></canvas></figure>
+      <figure style="position: relative;"><figcaption id="p-cap">Sau khi chèn</figcaption><progress class="spin" aria-label="Đang tải"></progress><canvas id="p-c1" role="img" aria-label="Point cloud sau khi chèn vật và áp thời tiết; chi tiết từng vật nằm trong danh sách bên dưới"></canvas></figure>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Vật đã chèn</h3><ol class="objs" id="p-list"></ol></div>
+      <div class="card"><h3>Số liệu của lần chạy này</h3><p id="p-stats" class="muted"></p></div>
+    </div>
+    <div class="card" id="p-cam-card" hidden>
+      <h3 id="t-p-cam">Ảnh camera</h3>
+      <div class="row" id="p-cam-body" role="group" aria-labelledby="t-p-cam" style="align-items: end;">
+        <div class="opt"><input type="checkbox" id="p-cam-box" checked><label for="p-cam-box">Cuboid 3D</label></div>
+        <div class="opt" id="p-cam-shape-wait" aria-busy="true" hidden><progress class="spin" aria-label="Đang tải Asset 3D"></progress><span>Asset 3D đang tải…</span></div><div class="opt" id="p-cam-shape-opt" hidden><input type="checkbox" id="p-cam-shape"><label for="p-cam-shape">Asset 3D</label></div><span class="visually-hidden" role="status" id="p-cam-shape-say"></span></div>
+      <p class="muted" id="p-cam-msg" role="status"></p>
+      <div class="cams" id="p-cam-grid"></div>
+    </div>
+    <div class="card" id="p-export-card">
+      <h3 id="t-p-export">Xuất sang CVAT</h3>
+      <p class="muted" id="p-x-scope"></p>
+      <div class="row" role="group" aria-labelledby="t-p-export"><button type="button" class="primary" id="p-x-push"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-upload"/></svg>Đẩy sang CVAT trên máy</button>
+        <button type="button" id="p-x-zip"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-download"/></svg>Xuất file CVAT 3D</button></div>
+      <p class="muted" id="p-x-msg" role="status"></p>
+      <div class="row" id="p-x-links"></div>
+    </div>
   </div>
-  <div class="card" id="p-cam-card" hidden>
-    <h3 id="t-p-cam">Ảnh camera</h3>
-    <div class="row" id="p-cam-body" role="group" aria-labelledby="t-p-cam" style="align-items: end;">
-      <div class="opt"><input type="checkbox" id="p-cam-box" checked><label for="p-cam-box">Cuboid 3D</label></div>
-      <div class="opt"><input type="checkbox" id="p-cam-shape" checked><label for="p-cam-shape">Asset 3D</label></div></div>
-    <p class="muted" id="p-cam-msg" role="status"></p>
-    <div class="cams" id="p-cam-grid"></div>
-  </div>
-  <div class="card" id="p-export-card">
-    <h3 id="t-p-export">Xuất sang CVAT</h3>
-    <p class="muted" id="p-x-scope"></p>
-    <div class="row" role="group" aria-labelledby="t-p-export"><button type="button" class="primary" id="p-x-push"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-upload"/></svg>Đẩy sang CVAT trên máy</button>
-      <button type="button" id="p-x-zip"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-download"/></svg>Xuất file CVAT 3D</button></div>
-    <p class="muted" id="p-x-msg" role="status"></p>
-    <div class="row" id="p-x-links"></div>
-  </div>
-  <div class="card" id="p-picks-card" hidden>
-    <h3 id="t-picks">Vị trí đặt tay của scene này</h3>
-    <p class="muted">Chọn lớp ở ô "Lớp vật chèn", rồi bấm vào một trong hai bản đồ để đặt vật tại đó; giữ chuột và kéo theo hướng đầu vật để chọn luôn hướng (ở kiểu xem 3D: giữ Shift rồi kéo). Hoặc nhập toạ độ x, y theo hệ cảm biến bên dưới. Hướng tính trên bản đồ: 0° = sang phải, 90° = lên trên; không chọn thì hướng theo vật nguồn. Trên màn cảm ứng: chạm để đặt, rồi dùng nút "Xoay". Xe ở tâm (hình tam giác), các vòng tròn cách nhau 10 m. Nền xanh chanh nhạt: vùng lái được, đặt được mọi lớp. Nền xám: chỉ đặt được người đi bộ. Vật vẫn phải qua mọi phép kiểm của P1; vị trí không đạt sẽ ghi rõ lý do.</p>
-    <form class="row" id="f-pick" aria-labelledby="t-picks" style="align-items: end;">
-      <div style="inline-size: 8rem;"><label class="top-l" for="pk-x">x (m)</label><input type="number" id="pk-x" name="x" min="-60" max="60" step="0.1" required></div>
-      <div style="inline-size: 8rem;"><label class="top-l" for="pk-y">y (m)</label><input type="number" id="pk-y" name="y" min="-60" max="60" step="0.1" required></div>
-      <div style="inline-size: 13rem;"><label class="top-l" for="pk-yaw">Hướng (°), bỏ trống = tự do</label><input type="number" id="pk-yaw" name="yaw" min="0" max="359" step="1" inputmode="numeric"></div>
-      <button type="submit">Thêm vị trí</button>
-    </form>
-    <form class="row" id="f-zone" aria-labelledby="t-zone" style="align-items: end;">
-      <h3 id="t-zone" style="inline-size: 100%;">Đặt theo vùng</h3>
-      <p class="muted" style="inline-size: 100%;">Máy tự tìm chỗ hợp lệ cho lớp đang chọn ở ô "Lớp vật chèn" trong vùng bạn chọn (cùng bộ đặt vật của bản mô tả cảnh), rồi thêm thành các vị trí đặt tay bên dưới để bạn xoay hoặc bỏ từng vị trí.</p>
-      <div style="inline-size: 6rem;"><label class="top-l" for="z-count">Số lượng</label><input type="number" id="z-count" min="1" max="12" value="3" inputmode="numeric" required></div>
-      <div><label class="top-l" for="z-zone">Vùng</label><select id="z-zone" style="inline-size: auto;"><option value="crossing">Cắt ngang phía trước xe</option><option value="ego_lane">Làn của xe mình</option>
-        <option value="oncoming_lane">Làn ngược chiều</option><option value="roadside">Lề đường</option><option value="road">Bất kỳ chỗ nào trên đường</option></select></div>
-      <div><label class="top-l" for="z-heading">Hướng</label><select id="z-heading" style="inline-size: auto;"><option value="auto">Tự chọn theo lớp</option><option value="along">Dọc làn</option>
-        <option value="against">Ngược chiều làn</option><option value="across">Cắt ngang đường</option><option value="random">Ngẫu nhiên</option></select></div>
-      <div style="inline-size: 6rem;"><label class="top-l" for="z-near">Từ (m)</label><input type="number" id="z-near" min="0" max="59" value="6" inputmode="numeric" required></div>
-      <div style="inline-size: 6rem;"><label class="top-l" for="z-far">Đến (m)</label><input type="number" id="z-far" min="1" max="60" value="30" inputmode="numeric" required></div>
-      <div class="opt"><input type="checkbox" id="z-group"><label for="z-group">Đi thành nhóm (cách nhau 1,5 tới 3 m)</label></div>
-      <button type="submit">Đặt theo vùng</button>
-      <p class="muted" id="z-msg" role="status" style="inline-size: 100%; margin: 0;"></p>
-    </form>
-    <fieldset><legend>Áp cho các vị trí và quỹ đạo thêm sau đây</legend><div class="opts" style="align-items: end;">
-      <div class="opt"><input type="checkbox" id="pk-free"><label for="pk-free">Cảnh tai nạn: bỏ luật vị trí (được chồng lên vật khác, ra ngoài đường, ngược chiều, đè vật cản)</label></div>
-      <div><label class="top-l" for="pk-pose">Tư thế của vật</label><select id="pk-pose" style="inline-size: auto;"><option value="">Đứng bình thường</option><option value="side">Nằm nghiêng (lật 90°)</option><option value="roof">Lật ngửa (lật 180°)</option></select></div>
-    </div></fieldset>
-    <form class="row" id="f-traj" aria-labelledby="t-traj" style="align-items: end;">
-      <h3 id="t-traj" style="inline-size: 100%;">Quỹ đạo qua nhiều frame</h3>
-      <p class="muted" style="inline-size: 100%;">Vật đi thẳng đều từ điểm đầu tới điểm cuối (toạ độ của frame đang xem) qua các frame liên tiếp; chuyển động của xe đã được bù. Mỗi frame nhận một vị trí, cả quỹ đạo dùng chung một kích thước hộp và thành một track khi đẩy sang CVAT.</p>
-      <div style="inline-size: 7rem;"><label class="top-l" for="tr-x0">Từ x (m)</label><input type="number" id="tr-x0" min="-60" max="60" step="0.1" required></div>
-      <div style="inline-size: 7rem;"><label class="top-l" for="tr-y0">Từ y (m)</label><input type="number" id="tr-y0" min="-60" max="60" step="0.1" required></div>
-      <div style="inline-size: 7rem;"><label class="top-l" for="tr-x1">Đến x (m)</label><input type="number" id="tr-x1" min="-60" max="60" step="0.1" required></div>
-      <div style="inline-size: 7rem;"><label class="top-l" for="tr-y1">Đến y (m)</label><input type="number" id="tr-y1" min="-60" max="60" step="0.1" required></div>
-      <div style="inline-size: 7rem;"><label class="top-l" for="tr-n">Số frame</label><input type="number" id="tr-n" min="2" max="40" value="6" inputmode="numeric" required></div>
-      <button type="submit">Tạo quỹ đạo</button>
-      <div class="opt" style="inline-size: 100%;"><input type="checkbox" id="tr-drag"><label for="tr-drag">Kéo trên bản đồ để vẽ quỹ đạo (thay cho chọn hướng; ở kiểu xem 3D: giữ Shift rồi kéo)</label></div>
-    </form>
-    <ol class="picks" id="p-picks"></ol>
-    <div class="row"><button type="button" id="p-clear">Bỏ hết vị trí của scene này</button>
-      <button type="button" class="primary" id="p-save">Lưu các scene đặt tay thành lô</button><p class="muted" id="p-save-msg" role="status"></p></div>
-  </div>
-  <div class="cols">
-    <div class="card"><h3>Vật đã chèn</h3><ol class="objs" id="p-list"></ol></div>
-    <div class="card"><h3>Số liệu của lần chạy này</h3><p id="p-stats" class="muted"></p></div>
   </div>
   <details class="card" id="pr-adv"><summary>Tạo lô theo tham số tự chỉnh (P1 hoặc B0, thời tiết, lớp vật)</summary>
     <form id="f-run">
@@ -656,17 +664,27 @@ const busy = (id, on) => $(id).setAttribute("aria-busy", on);   // hiện vòng 
 /* Ảnh camera có vật chiếu lên (P = "p-" Thử nhanh, "rv-" Duyệt). url: đường API chưa có cam và show; cams: camera thấy nhiều vật chèn nhất đứng đầu. */
 const CAMS = { CAM_FRONT: "Trước", CAM_FRONT_LEFT: "Trước trái", CAM_FRONT_RIGHT: "Trước phải", CAM_BACK: "Sau", CAM_BACK_LEFT: "Sau trái", CAM_BACK_RIGHT: "Sau phải" };
 const camUrl = {}, camOrder = {};
+const camTicket = {};
+const camSrc = (P, c, show) => `/api/${camUrl[P]}&cam=${encodeURIComponent(c)}&show=${show}`;
+/* Hiện ảnh có cuboid trước. Ảnh có Asset 3D tải ngầm ở mức ưu tiên thấp (cùng URL nên trình duyệt và data/camcache giữ
+   sẵn); tải xong mới hiện ô "Asset 3D" (chưa tích), tích là đổi ảnh ngay. Đổi scene giữa chừng thì bỏ kết quả cũ. */
 function camImage(P, cams, url) {
   camUrl[P] = url; camOrder[P] = cams;
+  const my = camTicket[P] = (camTicket[P] || 0) + 1;
   $(P + "cam-card").hidden = false; $(P + "cam-body").hidden = $(P + "cam-grid").hidden = !cams.length;
-  if (cams.length) camShow(P);
-  else { $(P + "cam-grid").replaceChildren(); $(P + "cam-msg").textContent = "Scene này không có ảnh camera trên máy (hiện chỉ bộ nuScenes mini có ảnh)."; }
+  $(P + "cam-shape").checked = false; $(P + "cam-shape-opt").hidden = true; $(P + "cam-shape-wait").hidden = !cams.length; $(P + "cam-shape-say").textContent = "";
+  if (!cams.length) { $(P + "cam-grid").replaceChildren(); $(P + "cam-msg").textContent = "Scene này không có ảnh camera trên máy (hiện chỉ bộ nuScenes mini có ảnh)."; return; }
+  camShow(P);
+  Promise.all(cams.map((c) => { const im = new Image(); im.fetchPriority = "low"; im.src = camSrc(P, c, "box,shape"); return im.decode(); }))
+    .then(() => { if (my !== camTicket[P]) return; $(P + "cam-shape-opt").hidden = false; $(P + "cam-shape-say").textContent = t("Asset 3D đã tải xong."); },
+          () => { if (my !== camTicket[P]) return; $(P + "cam-shape-say").textContent = t("Không tải được ảnh Asset 3D."); })
+    .finally(() => { if (my === camTicket[P]) $(P + "cam-shape-wait").hidden = true; });
 }
 function camShow(P) {   // mọi camera cùng lúc, camera thấy nhiều vật chèn nhất đứng đầu
   const show = [["box", "cam-box"], ["shape", "cam-shape"]].filter(([, id]) => $(P + id).checked).map(([k]) => k).join(",");
   $(P + "cam-msg").textContent = "Đang vẽ ảnh camera…";
   $(P + "cam-grid").replaceChildren(...camOrder[P].map((c) => el("figure", {},
-    el("img", { src: `/api/${camUrl[P]}&cam=${encodeURIComponent(c)}&show=${show}`, alt: `Ảnh camera ${(CAMS[c] || c).toLowerCase()} của khung hình gốc, vật chèn chiếu lên`, width: 1600, height: 900, loading: "lazy" }),
+    el("img", { src: camSrc(P, c, show), alt: `Ảnh camera ${(CAMS[c] || c).toLowerCase()} của khung hình gốc, vật chèn chiếu lên`, width: 1600, height: 900, loading: "lazy" }),
     el("figcaption", { textContent: CAMS[c] || c }))));
 }
 for (const P of ["p-", "rv-", "pr-"]) {   // load/error không nổi bọt: nghe ở pha capture

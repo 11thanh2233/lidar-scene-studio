@@ -322,7 +322,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 5. Có bản đồ thì bỏ thêm góc làm xe quay ngược chiều làn.
 6. Thử tối đa 20 góc cho mỗi vật. Nhãn thật bị bóng che xoá hết điểm thì bỏ và ghi lại.
 
-Đặt tay (`place_at`) thay bước 1: lấy vật nguồn cùng lớp có khoảng cách tới cảm biến gần điểm chọn nhất (lệch tối đa 10%, ít nhất 1 m), xoay tới đúng tia đi qua điểm chọn rồi dịch dọc tia cho tâm hộp trùng điểm đó. Bước 2–5 giữ nguyên; thử tối đa 20 vật nguồn. Không chọn hướng thì hướng do vật nguồn quyết định. Có chọn hướng thì chỉ lấy vật nguồn mà cảm biến nhìn từ gần đúng góc đó (lệch tối đa 15°), rồi xoay vật quanh tâm hộp phần lệch còn lại cho đúng hướng yêu cầu.
+Đặt tay (`place_at`) thay bước 1: lấy vật nguồn cùng lớp có khoảng cách tới cảm biến gần điểm chọn nhất (lệch tối đa 10%, ít nhất 1 m), xoay tới đúng tia đi qua điểm chọn rồi dịch dọc tia cho tâm hộp trùng điểm đó. Bước 2–5 giữ nguyên; thử tối đa 20 vật nguồn. Không chọn hướng thì hướng do vật nguồn quyết định. Có chọn hướng thì chỉ lấy vật nguồn mà cảm biến nhìn từ gần đúng góc đó (lệch tối đa 15°), rồi xoay vật quanh tâm hộp phần lệch còn lại cho đúng hướng yêu cầu. Nếu các ngưỡng trên không đặt được thì thử thêm một vòng nới (hằng số `LOOSE_*` trong `insert.py`): vật nguồn gần hơn bao nhiêu cũng nhận (bỏ bớt điểm theo bình phương khoảng cách) hoặc xa hơn tối đa 25%, lệch góc nhìn tối đa 45° (vật có đáy nhỏ hơn 1,2 m thì hướng nào cũng nhận), chênh mặt đất gấp đôi, khe hở tới hộp khác còn 0,1 m, và chỉ cần còn 5 điểm sau che khuất. Vật đặt nhờ vòng nới mang cờ `loose` trong hộp. Các mã chặn của checker (chồng hộp, ngoài đường, chỗ có vật cản) không nới.
 
 ### Mã của checker
 

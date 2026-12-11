@@ -38,6 +38,12 @@ KEEP_FRAC = 0.25 # CA-aug: loại nếu che khuất làm mất > 75% số điể
 TRIES = 20       # số góc thử cho mỗi vật (đặt tay: số vật nguồn thử cho mỗi điểm)
 MAX_SPIN = math.radians(15)  # đặt tay có chọn hướng: xoay vật quanh tâm hộp tối đa 15° (mặt nhìn thấy lệch ít)
 MAX_DR = 0.1     # đặt tay: dịch dọc tia tối đa 10% khoảng cách (ít nhất 1 m), mật độ điểm lệch không quá ~20%
+# Vòng nới của đặt tay: chỉ chạy khi các ngưỡng chặt ở trên không đặt được, nên lượt đặt nào trước đây thành công thì vẫn
+# cho đúng kết quả cũ. Không nới các mã chặn của checker (validate.py: E1 chồng hộp, E2 ngoài đường, E4 chỗ có vật cản).
+LOOSE_DR = 0.25                  # vật nguồn xa hơn điểm đặt tối đa 25% (ít nhất 2 m): vật thưa hơn thật tới ~36%; gần hơn thì bao nhiêu cũng nhận
+LOOSE_SPIN = math.radians(45)    # xoay quanh tâm hộp tối đa 45°
+LOOSE_ROUND = 1.2                # vật có cạnh đáy dài nhất < 1,2 m (thùng rác, cọc, thú nhỏ): hướng nào cũng nhận, như người đi bộ
+LOOSE_GAP = 0.1                  # khe hở BEV tới hộp khác (m); checker chỉ cấm chồng
 
 
 def bank_frames(ds: dict, every: int, per_label: int = 100) -> list[str]:
@@ -93,12 +99,13 @@ def place_b0(d, scene, boxes, g, rng, why):
     return scene[~in_box(scene, d["box"])], d["pts"], dict(d["box"]), {"dth": 0.0, "dz": 0.0}
 
 
-def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, contra=False):
+def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, contra=False, loose=False):
     """Hạ vật (đã xoay) theo mặt đất scene đích rồi qua các phép kiểm của P1. Trượt phép nào thì trả None.
 
     free=True (cảnh tai nạn): bỏ luật về vị trí (trên đường, không chồng vật khác, đúng chiều làn, chỗ trống, chênh mặt
     đất). Vẫn giữ phần vật lý của cảm biến: bám mặt đất, che khuất hai chiều, và không đè lên xe mang cảm biến.
     contra=True (xe đi ngược chiều có chủ ý): chỉ bỏ luật chiều làn, mọi luật khác giữ nguyên.
+    loose=True (vòng nới của đặt tay): khe hở tới hộp khác còn LOOSE_GAP, và bị che bao nhiêu cũng nhận miễn còn MIN_PTS điểm.
     """
     dz = g.z(b["x"], b["y"]) - d["gz"]  # giữ nguyên khoảng hở đáy–mặt đất của vật nguồn
     if abs(dz) > max_dz and not free:
@@ -109,7 +116,7 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, co
     if not free and not g.on_road(b):
         why["off_road"] += 1
         return None
-    if any(bev_overlap(b, o, GAP) for o in ([EGO] if free else boxes + [EGO])):
+    if any(bev_overlap(b, o, LOOSE_GAP if loose else GAP) for o in ([EGO] if free else boxes + [EGO])):
         why["overlap"] += 1
         return None
     if not free and not contra and wrong_way(g, b):
@@ -120,11 +127,11 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, co
         return None
     rest = scene[~in_box(scene, b)]
     keep_s, keep_o = occlude(rest, p)
-    if keep_o.sum() < (MIN_PTS if free else max(MIN_PTS, KEEP_FRAC * len(p))):
+    if keep_o.sum() < (MIN_PTS if free or loose else max(MIN_PTS, KEEP_FRAC * len(p))):
         why["occluded"] += 1
         return None
     seen = round(float(keep_o.mean()), 3)   # phần điểm của vật còn thấy sau khi bị vật khác che
-    return rest[keep_s], p[keep_o], b, {**info, "dz": round(float(dz), 3), "seen": seen, **({"free": True} if free else {}), **({"contra": True} if contra else {})}
+    return rest[keep_s], p[keep_o], b, {**info, "dz": round(float(dz), 3), "seen": seen, **({"free": True} if free else {}), **({"contra": True} if contra else {}), **({"loose": True} if loose else {})}
 
 
 def tip(p, b, pose):
@@ -185,7 +192,7 @@ def aspect(b: dict) -> float:
     return wrap(b["yaw"] - math.atan2(b["y"], b["x"]))
 
 
-def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=None, size=None, thin=None, max_dz=MAX_DZ, contra=False):
+def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=None, size=None, thin=None, max_dz=MAX_DZ, contra=False, loose=False):
     """Đặt tay: xoay vật tới tia đi qua (x, y), rồi dịch dọc tia cho tâm hộp trùng đúng điểm chọn.
 
     Có yaw thì xoay thêm quanh tâm hộp cho đúng hướng đó; bên gọi phải chọn vật nguồn có aspect lệch ≤ MAX_SPIN.
@@ -208,7 +215,7 @@ def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=Non
         b["z"] += (size[2] - b["height"]) / 2
         b["length"], b["width"], b["height"] = size
     tip(p, b, pose)
-    return fit(d, p, b, scene, boxes, g, obst, why, {"dth": round(dth, 4), "dr": round(dr, 2), "spin": round(spin, 3)}, free, max_dz, contra)
+    return fit(d, p, b, scene, boxes, g, obst, why, {"dth": round(dth, 4), "dr": round(dr, 2), "spin": round(spin, 3)}, free, max_dz, contra, loose)
 
 
 def place_mesh(pk, scene, boxes, g, obst, why, rng):
@@ -224,6 +231,33 @@ def place_mesh(pk, scene, boxes, g, obst, why, rng):
     return res and (d, res)
 
 
+_SCENES: dict = {}   # (id bảng frame, tên cảnh) -> (bảng frame, số frame, các frame thật của cảnh theo thời gian)
+
+
+def scene_frames(ds, f0) -> list:
+    """Các frame thật cùng cảnh với f0, xếp theo thời gian. Nhớ lại theo bộ dữ liệu: xếp lại cả bộ ở mỗi lần gọi
+    từng chiếm một phần mười thời gian dựng thử cảnh nhiều frame."""
+    frames = ds["frames"]
+    scene = lambda f: f.get("seq", f.get("group"))  # seq: tên chuỗi frame khi group để trống (bản web)
+    key = (id(frames), scene(f0))
+    hit = _SCENES.get(key)
+    if hit is None or hit[0] is not frames or hit[1] != len(frames):   # giữ chính bảng frame trong ô nhớ nên id không bị dùng lại
+        if len(_SCENES) >= 512:
+            _SCENES.clear()
+        seq = sorted((k for k, f in frames.items() if scene(f) == scene(f0) and f.get("source", "real") == "real"),
+                     key=lambda k: (frames[k].get("ts", 0), frames[k]["bin"]))
+        hit = _SCENES[key] = (frames, len(frames), seq)
+    return hit[2]
+
+
+def in_frame(ds, fid: str, k: str, p) -> dict:
+    """Điểm p (hệ cảm biến của frame fid), đứng yên trong hệ toàn cục, nhìn từ frame k: {x, y}.
+    Cùng con số với trajectory(ds, fid, p, p, n)[k], nhưng chỉ tính một frame."""
+    f0, fk = ds["frames"][fid]["pose"], ds["frames"][k]["pose"]
+    q = np.array(fk["R"]).T @ (np.array(f0["R"]) @ [p[0], p[1], 0.0] + np.array(f0["t"]) - np.array(fk["t"]))
+    return {"x": round(float(q[0]), 2), "y": round(float(q[1]), 2)}
+
+
 def trajectory(ds, fid: str, a, b, n: int) -> dict:
     """Vật đi thẳng đều từ a tới b (mét, hệ cảm biến của frame fid) qua n frame liên tiếp của cùng scene.
 
@@ -233,9 +267,7 @@ def trajectory(ds, fid: str, a, b, n: int) -> dict:
     f0 = ds["frames"][fid]
     if "pose" not in f0:
         raise ValueError("Bộ dữ liệu này không có pose của xe nên chưa nội suy được quỹ đạo qua nhiều frame.")
-    scene = lambda f: f.get("seq", f.get("group"))  # seq: tên chuỗi frame khi group để trống (bản web)
-    seq = sorted((k for k, f in ds["frames"].items() if scene(f) == scene(f0) and f.get("source", "real") == "real"),
-                 key=lambda k: (ds["frames"][k].get("ts", 0), ds["frames"][k]["bin"]))
+    seq = scene_frames(ds, f0)
     seq = seq[seq.index(fid):][:n]
     R0, t0 = np.array(f0["pose"]["R"]), np.array(f0["pose"]["t"])
     A, B = R0 @ [a[0], a[1], 0.0] + t0, R0 @ [b[0], b[1], 0.0] + t0
@@ -248,6 +280,22 @@ def trajectory(ds, fid: str, a, b, n: int) -> dict:
         p, d = R.T @ (A + frac * (B - A) - tr), R.T @ (B - A)
         out[k] = {"x": round(float(p[0]), 2), "y": round(float(p[1]), 2), "yaw": round(math.atan2(d[1], d[0]), 3)}
     return out
+
+
+_COLS: dict = {}   # id kho -> (kho, lớp, khoảng cách, góc nhìn) của từng mẫu
+
+
+def _columns(bank):
+    """Lớp, khoảng cách tới cảm biến và góc nhìn (aspect) của mọi mẫu trong kho, xếp thành mảng. Chọn vật nguồn cho một
+    điểm đặt là so cả kho (hơn chục nghìn mẫu); so bằng mảng nhanh hơn vòng lặp Python cả chục lần, con số y như cũ."""
+    hit = _COLS.get(id(bank))
+    if hit is None or hit[0] is not bank or len(hit[1]) != len(bank):   # giữ chính kho trong ô nhớ nên id không bị dùng lại
+        if len(_COLS) >= 8:
+            _COLS.clear()
+        hit = _COLS[id(bank)] = (bank, np.array([str(d["box"]["label"]) for d in bank], dtype=object),
+                                 np.array([math.hypot(d["box"]["x"], d["box"]["y"]) for d in bank], float),
+                                 np.array([aspect(d["box"]) for d in bank], float))
+    return hit[1:]
 
 
 def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labels=None, picks=None, log=None):
@@ -264,7 +312,9 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
     g = ground(ds, fr, scene, fr["boxes"])
     boxes = [dict(b) for b in fr["boxes"]]
     rng = np.random.default_rng([seed, zlib.crc32(fid.encode())])  # b0 và p1 nhận cùng dãy vật nguồn
-    cand = [d for d in bank if d["group"] != fr.get("group") or d["group"] is None and not d["id"].startswith(fid)]
+    sel = [j for j, d in enumerate(bank) if d["group"] != fr.get("group") or d["group"] is None and not d["id"].startswith(fid)]
+    cand = [bank[j] for j in sel]
+    lab, rad, asp = (a[sel] for a in _columns(bank))   # lớp, khoảng cách, góc nhìn của từng vật nguồn, cùng thứ tự với cand
     for i, pk in enumerate(picks or []):
         w, r, tol = Counter(), math.hypot(pk["x"], pk["y"]), max(1.0, MAX_DR * math.hypot(pk["x"], pk["y"]))
         az, yaw, free, size = math.atan2(pk["y"], pk["x"]), pk.get("yaw"), bool(pk.get("free")), pk.get("size")
@@ -289,9 +339,10 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
         level = lambda t: abs(gz_t - cand[t[2]]["gz"]) <= dz_max
         # vật nguồn cùng lớp, gần về khoảng cách (mật độ điểm còn đúng) và, nếu chọn hướng, gần về góc nhìn
         # (cảm biến phải thấy đúng mặt đó của vật): (lệch khoảng cách, lệch góc nhìn, chỉ số)
-        near = [(abs(math.hypot(d["box"]["x"], d["box"]["y"]) - r),
-                 0.0 if yaw is None else abs(signed(aspect(d["box"]) + az - yaw)), j)
-                for j, d in enumerate(cand) if not pk.get("label") or d["box"]["label"] == pk["label"]]
+        js = np.flatnonzero(lab == pk["label"]) if pk.get("label") else np.arange(len(cand))
+        near = list(zip(np.abs(rad[js] - r).tolist(),
+                        [0.0] * len(js) if yaw is None else np.abs((asp[js] + az - yaw + math.pi) % (2 * math.pi) - math.pi).tolist(),   # như signed()
+                        js.tolist()))
         in_r = [t for t in near if t[0] <= tol]
         if pk.get("donor"):  # người dùng chọn đúng một mẫu trong kho: bỏ điều kiện khoảng cách và góc nhìn, luật đặt vẫn giữ
             ok = [j for j, d in enumerate(cand) if d["id"] == pk["donor"]]
@@ -321,6 +372,20 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
         obst = obstacles(scene, g)
         hit = next(((j, res) for j in ok
                     if (res := place_at(cand[j], scene, boxes, g, obst, pk["x"], pk["y"], w, yaw, free, pk.get("pose"), size, thin, dz_max, bool(pk.get("contra"))))), None)
+        if not hit and not pk.get("donor"):   # vòng nới: xem LOOSE_* ở đầu file
+            dz2, seen, ok2 = 2 * dz_max, set(ok), []
+            round_ = lambda q: max(q["length"], q["width"]) < LOOSE_ROUND
+            pool = sorted((t for t in near if t[2] not in seen and rad[t[2]] - r <= max(2.0, LOOSE_DR * r)
+                           and abs(gz_t - cand[t[2]]["gz"]) <= dz2
+                           and t[1] <= (math.pi if free or round_(cand[t[2]]["box"]) else LOOSE_SPIN)), key=score)
+            for dr, da, j in pool:
+                key = cand[j]["group"] or cand[j]["id"]
+                if per[key] < 3 and len(ok2) < TRIES:
+                    per[key] += 1
+                    ok2.append(j)
+            hit = next(((j, res) for j in ok2
+                        if (res := place_at(cand[j], scene, boxes, g, obst, pk["x"], pk["y"], w, yaw, free, pk.get("pose"), size, rng, dz2, bool(pk.get("contra")), True))), None)
+            ok = ok + ok2
         if not ok:
             w["donor_unfit" if pk.get("donor") else "dz" if in_r and not any(map(level, in_r)) else "no_yaw" if in_r else "no_donor"] += 1
         if hit:

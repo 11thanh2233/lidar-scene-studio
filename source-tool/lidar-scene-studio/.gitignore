@@ -26,3 +26,6 @@ webview/
 matplotlib/
 app.log
 desktop/wizard/
+# cài đặt người dùng khi chạy từ mã nguồn: có khoá API, không đưa lên repo
+settings.json
+projects/

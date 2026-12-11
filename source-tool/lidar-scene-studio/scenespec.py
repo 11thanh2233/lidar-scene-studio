@@ -25,6 +25,7 @@ from contextlib import contextmanager
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 import core
 import insert
@@ -45,6 +46,8 @@ MAX_FRAMES = 500  # số frame tối đa của một lô đặt tay
 TRIES = 8         # số ô thử cho mỗi vật
 LANE_HALF = 1.75  # nửa bề rộng một làn (m)
 MAX_FAILS = 20    # bỏ cuộc sau chừng này × (1 + số cảnh đã đạt) cảnh liên tiếp không đặt được: bản mô tả có lẽ đòi điều dữ liệu không có
+LANE_TURN = 0.12  # vật bám làn bẻ lái nhiều nhất chừng này mỗi mét (rad/m, tức bán kính cua khoảng 8 m)
+PACE = 0.1        # thành viên thứ hai trở đi của một mục objects đi nhanh/chậm hơn tốc độ ghi trong bản mô tả tối đa chừng này
 EGO_GAP = 5.0     # đoạn nhiều frame: vật phải cách xe mang cảm biến ít nhất chừng này ở mọi frame (m)
 
 REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool finds coordinates and enforces physics.
@@ -82,11 +85,28 @@ ZONE: ego_lane (the lane ahead of the ego vehicle), oncoming_lane, road (any dri
 the road edge; vehicles stay on the road, pedestrians may stand on the sidewalk), crossing (on the road, ahead, within
 8 m of the ego axis), anywhere (no position rules: accident scenes).
 "objects" may be empty: the run only applies weather to the selected frames.
+Yield: every filter shrinks the pool of usable scenes, and a scene is dropped unless every object reaches its min
+count (in every frame of a multi-frame scene). To get the number of scenes asked for:
+- leave frames.where empty unless the request names a kind of place; on a small dataset a desc filter can leave only
+  a handful of candidate scenes;
+- keep moving scenes short: length 4-6 frames (about 2-3 s) is enough to show the motion;
+- a moving object needs a believable speed for its class (m/s): pedestrian 1-1.6 (running up to 3), child 1-2,
+  animal 0.8-1.5, bicycle 3-5, motorcycle 6-10, car 6-12, bus or truck 5-9, construction vehicle 2-4;
+- put moving objects at range [6, 30]: farther out the LiDAR barely sees the ground, the object has few points and
+  the motion is hard to see;
+- "along" follows the lane through bends, and the second and later members of one objects entry move up to 10 %
+  faster or slower than "speed", so a group does not slide as one block; for traffic in both directions use zone
+  "road": each object takes the direction of the lane it stands in;
+- set count min to the smallest number that still matches the request ("a group of children" -> [2, 4], not [3, 4]);
+- widen range rather than narrow it.
+Measured on nuScenes mini: children crossing with a desc filter, length 10, count [3, 4] gave 2 of 10 scenes; no
+filter, length 6, count [2, 4] gave 8 of 10.
 desc_* and location match case-insensitive substrings of the frame's scene description and location.
 Every object still passes the insertion checks (ground, drivable area, overlap, lane direction, occlusion). Rejected
 objects come back with a reason: dz, off_road, overlap, wrong_way, occupied, occluded, no_donor, no_yaw, no_cell
 (no free cell in that zone and range), no_cover (no hidden_by occluder in range), too_visible
-(nothing hides enough of it there), path_off_road (a moving object would leave the road), ego_path (the ego vehicle would drive through the object), or a checker code E1..E5. Change the spec and preview again."""
+(nothing hides enough of it there), path_off_road (a moving object would leave the road), no_ground (the LiDAR sees too little road
+under a moving object somewhere on its path: usually too far from the ego vehicle or behind something), ego_path (the ego vehicle would drive through the object), or a checker code E1..E5. Change the spec and preview again."""
 
 
 # ---------------------------------------------------------------- kiểm bản mô tả
@@ -369,24 +389,49 @@ class Ctx:
     def __init__(self, spec, ds, bank):
         self.spec, self.ds, self.bank = spec, ds, bank
         self.freq, self.seed, self.fwd = Counter(d["box"]["label"] for d in bank), int(spec.get("seed", 42)), forward_yaw(ds)
-        self._g: dict = {}
 
     def look(self, fr):
-        """(mặt đất, điểm vật cản) của frame gốc, đúng thứ checker dùng. Nhớ 64 frame gần nhất."""
-        if id(fr) not in self._g:
-            if len(self._g) >= 64:
-                self._g.pop(next(iter(self._g)))
+        """(mặt đất, điểm vật cản) của frame gốc, đúng thứ checker dùng. Nhớ SEEN frame gần nhất, chung cho mọi lần biên
+        dịch: AI dựng thử, sửa, dựng thử lại trên cùng các cảnh, và tạo bộ dữ liệu ngay sau dựng thử, khỏi dựng lại mặt đất."""
+        hit = _LOOK.get(id(fr))
+        if hit is None or hit[0] is not fr or hit[1] is not fr["boxes"]:   # giữ chính frame trong ô nhớ nên id không bị dùng lại
+            while len(_LOOK) >= SEEN:
+                _LOOK.pop(next(iter(_LOOK)), None)
             pts = read_pts(self.ds, fr)
             g = core.ground(self.ds, fr, pts, fr["boxes"])
-            self._g[id(fr)] = (g, pts[g.h > OBST_H[0]])
-        return self._g[id(fr)]
+            hit = _LOOK[id(fr)] = (fr, fr["boxes"], (g, pts[g.h > OBST_H[0]]))
+        return hit[2]
 
     def g(self, fid):
         return self.look(self.ds["frames"][fid])[0]
 
+    def road_returns(self, fid, ped=False):
+        """(điểm n×3, cây tìm lân cận) của các điểm LiDAR rơi đúng mặt đường (ped: cả vỉa hè) của frame gốc: cao không quá
+        0,3 m so với mặt đất, không thuộc hộp nào, và nếu có lidarseg thì mang nhãn mặt đường. Nhớ 64 frame gần nhất."""
+        fr = self.ds["frames"][fid]
+        hit = _ROAD.get((id(fr), ped))
+        if hit is None or hit[0] is not fr or hit[1] is not fr["boxes"]:
+            while len(_ROAD) >= 2 * SEEN:
+                _ROAD.pop(next(iter(_ROAD)), None)
+            g, p = self.g(fid), read_pts(self.ds, fr)[:, :3].astype(float)
+            use = (np.abs(g.h) <= 0.30) & (np.hypot(p[:, 0], p[:, 1]) > 1.0)
+            seg = core.read_seg(self.ds, fr)
+            if seg is not None and len(seg) == len(p):
+                use &= np.isin(seg, (24, 26) if ped else (24,))   # 24 mặt đường xe chạy, 26 vỉa hè
+            ids = np.flatnonzero(use)
+            for b in fr["boxes"]:
+                use[ids[core.in_box(p[ids], b, 0.10)]] = False
+            hit = _ROAD[(id(fr), ped)] = (fr, fr["boxes"], (p[use], cKDTree(p[use][:, :2]) if use.any() else None))
+        return hit[2]
+
     def road_m2(self, fid) -> float:
         g = self.g(fid)
         return float(g.road.sum() * g.c ** 2)
+
+
+SEEN = 96   # số frame gốc giữ mặt đất trong bộ nhớ (mỗi frame cỡ 1 MB)
+_LOOK: dict = {}   # id frame -> (frame, hộp của nó, (mặt đất, điểm vật cản))
+_ROAD: dict = {}   # (id frame, ped) -> (frame, hộp của nó, (điểm mặt đường, cây tìm lân cận))
 
 
 @contextmanager
@@ -419,7 +464,7 @@ def audit(ctx, fid, picks) -> list[tuple[bool, dict, float]]:
     return out
 
 
-def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., reach=0.0, ego=None):
+def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., reach=0.0, ego=None, seq=None):
     """Tìm một chỗ đặt được cho vật o trong vùng của nó. Trả vị trí đặt tay, hoặc None (lý do cộng vào why).
 
     near = (các điểm đã đặt, nhỏ, lớn): chỉ lấy ô cách điểm gần nhất trong khoảng đó (thành viên của một nhóm).
@@ -428,6 +473,7 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
     nếu không vật sẽ bị loại ở các frame sau vì ra khỏi đường.
     ego: vị trí xe mang cảm biến ở từng frame của đoạn, trong hệ của frame đầu. Vật phải cách xe ít nhất EGO_GAP ở mọi
     frame, nếu không xe sẽ chạy xuyên qua chỗ vật đứng.
+    seq: các frame của đoạn (khi vật di chuyển), để kiểm mặt đường dưới vật ở từng frame.
     """
     g, wh = ctx.g(fid), o.get("where", {})
     zone = wh.get("zone", "road")
@@ -446,7 +492,7 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             why["no_cover"] += 1
             return None
         vis = hb.get("visible", (0.25, 0.7))
-    for x, y in xy[rng.permutation(len(xy))[:TRIES * (5 if hb else 1)]]:   # ô trong bóng: phần lớn bị loại ngay ở phép kiểm đường đi (rẻ), nên thử nhiều hơn
+    for x, y in xy[rng.permutation(len(xy))[:TRIES * (5 if hb else 3 if reach else 1)]]:   # ô trong bóng: phần lớn bị loại ngay ở phép kiểm đường đi (rẻ), nên thử nhiều hơn
         x, y = round(float(x + rng.uniform(-0.4, 0.4)), 2), round(float(y + rng.uniform(-0.4, 0.4)), 2)
         t = {"x": x, "y": y, "label": o["label"],
              "yaw": heading(o.get("heading", default_heading(o)), g, x, y, ctx.fwd, zone) if yaw is ... else yaw}
@@ -459,12 +505,16 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
         k = turn_of(o) / reach if reach else 0.0
         if reach:
             t["yaw"] = float(rng.uniform(0, 2 * math.pi)) if t["yaw"] is None else t["yaw"]
-            steps, _ = arc(x, y, t["yaw"], np.arange(0.0, reach + 1.0, 1.0), k)
+            steps, _ = route(g, x, y, t["yaw"], np.arange(0.0, reach + 1.0, 1.0), k, follows(o))
             if "free" not in t and not g._lookup(g.walk if str(o["label"]).lower().startswith("ped") else g.road, steps).all():
                 why["path_off_road"] += 1
                 continue
+            if seq and "free" not in t:   # ở từng frame của đoạn, LiDAR của chính frame đó phải thấy đủ mặt đường dưới vật
+                if not all(seated(ctx, k, box_of(ctx, q)) for k, q in track(ctx, seq, t, o, 0).items() if max(abs(q["x"]), abs(q["y"])) <= VIEW_M):
+                    why["no_ground"] += 1
+                    continue
         if ego is not None:
-            at = arc(x, y, t["yaw"], np.linspace(0.0, 1.0, len(ego)) * reach, k)[0] if reach else np.array([x, y])
+            at = route(g, x, y, t["yaw"], np.linspace(0.0, 1.0, len(ego)) * reach, k, follows(o))[0] if reach else np.array([x, y])
             if np.hypot(*(at - ego).T).min() < EGO_GAP:
                 why["ego_path"] += 1
                 continue
@@ -477,7 +527,7 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
     return None
 
 
-def place_all(ctx, fid, o, existing, rng, why, drive="right", reach=0.0, ego=None) -> list[dict]:
+def place_all(ctx, fid, o, existing, rng, why, drive="right", reach=0.0, ego=None, seq=None) -> list[dict]:
     """Đặt các vật của một mục objects vào frame: count vật rời, hoặc một nhóm. Chưa tới số tối thiểu thì trả []."""
     lo, hi = (int(v) for v in _span(o.get("count", 1), 1, MAX_PICKS))
     n = min(int(rng.integers(lo, hi + 1)), MAX_PICKS - len(existing))
@@ -490,19 +540,19 @@ def place_all(ctx, fid, o, existing, rng, why, drive="right", reach=0.0, ego=Non
         for k in range(n):
             if len(out) + n - k < lo:   # không còn đủ lượt để đạt số tối thiểu
                 break
-            t = place(ctx, fid, o, existing + out, rng, why, drive, reach=reach, ego=ego)
+            t = place(ctx, fid, o, existing + out, rng, why, drive, reach=reach, ego=ego, seq=seq)
             if t:
                 out.append(t)
         return out if len(out) >= lo else []
     for _ in range(5):   # thử tối đa 5 con đầu đàn
-        a = place(ctx, fid, o, existing, rng, why, drive, reach=reach, ego=ego)
+        a = place(ctx, fid, o, existing, rng, why, drive, reach=reach, ego=ego, seq=seq)
         if a is None:
             continue
         out = [a]
         for _ in range(n - 1):
             lean = None if a["yaw"] is None else wrap(a["yaw"] + float(rng.uniform(-0.26, 0.26)))   # lệch tối đa 15°
             t = place(ctx, fid, dict(o, where=dict(o.get("where", {}), range=(0.0, VIEW_M))), existing + out, rng, why, drive,
-                      near=(np.array([[p["x"], p["y"]] for p in out]), sp[0], sp[1]), yaw=lean, reach=reach, ego=ego)
+                      near=(np.array([[p["x"], p["y"]] for p in out]), sp[0], sp[1]), yaw=lean, reach=reach, ego=ego, seq=seq)
             if t:
                 out.append(t)
         if len(out) >= lo:
@@ -510,12 +560,83 @@ def place_all(ctx, fid, o, existing, rng, why, drive="right", reach=0.0, ego=Non
     return []
 
 
+def seated(ctx, fid, b) -> bool:
+    """Mặt đường dưới hộp b có đủ điểm LiDAR thật để đặt vật cho chắc không. Cùng phép kiểm mặt đất của P1–P2
+    (p1_p2/p2_ground.py, GroundContact.surface và plan), để lộ trình chọn ở đây không bị P1–P2 từ chối về sau:
+    ít nhất 12 điểm mặt đường quanh hộp, khớp một mặt phẳng (65% điểm lệch không quá 12 cm, độ dốc không quá 10%),
+    mọi điểm mẫu của đáy hộp cách một điểm thật không quá 2,5 m, và mặt phẳng đó không lệch lưới mặt đất quá 25 cm.
+    Bản này chặt hơn P1–P2 một chút: không mượn điểm mặt đường của các frame kề."""
+    pts, tree = ctx.road_returns(fid, str(b["label"]).lower().startswith("ped"))
+    if tree is None:
+        return False
+    c = np.array([b["x"], b["y"]], float)
+    p = pts[tree.query_ball_point(c, math.hypot(b["length"], b["width"]) / 2 + 2.5)]
+    if len(p) < 12:
+        return False
+    X, keep = np.c_[p[:, :2] - c, np.ones(len(p))], np.ones(len(p), bool)
+    for _ in range(3):   # khớp mặt phẳng, bỏ điểm lệch, khớp lại
+        if keep.sum() < 12:
+            return False
+        coef = np.linalg.lstsq(X[keep], p[keep, 2], rcond=None)[0]
+        keep = np.abs(p[:, 2] - X @ coef) <= 0.12
+    if keep.sum() < 12 or keep.mean() < 0.65:
+        return False
+    coef = np.linalg.lstsq(X[keep], p[keep, 2], rcond=None)[0]
+    if np.percentile(np.abs(p[keep, 2] - X[keep] @ coef), 80) > 0.08 or np.hypot(coef[0], coef[1]) > 0.10:
+        return False
+    cy, sy = math.cos(b["yaw"]), math.sin(b["yaw"])
+    local = np.array([(i * b["length"] / 2, j * b["width"] / 2) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    samples = c + local @ np.array([[cy, sy], [-sy, cy]])
+    if cKDTree(p[keep, :2]).query(samples)[0].max() > 2.5:
+        return False
+    return bool(np.abs(np.c_[samples - c, np.ones(9)] @ coef - np.asarray(ctx.g(fid).z(samples[:, 0], samples[:, 1]))).max() <= 0.25)
+
+
+def box_of(ctx, pick) -> dict:
+    """Hộp để kiểm mặt đất cho một vị trí đặt: cỡ ghi trong vị trí, không có thì cỡ vật nguồn cùng lớp, không có nữa thì 4,5 × 2 m."""
+    size = pick.get("size") or donor_size(ctx.bank, pick["label"], math.hypot(pick["x"], pick["y"])) or [4.5, 2.0, 1.6]
+    return {"x": pick["x"], "y": pick["y"], "yaw": pick.get("yaw") or 0.0, "label": pick["label"], "length": size[0], "width": size[1]}
+
+
+def route(g, x, y, yaw, u, k=0.0, follow=False):
+    """Như arc, nhưng follow=True thì bám hướng làn của bản đồ: mỗi mét vật bẻ lái về hướng làn tại chỗ nó đang đứng
+    (nhiều nhất LANE_TURN), nên qua khúc cua nó đi theo đường cong của làn thay vì đâm thẳng ra khỏi làn.
+    Vật đi ngược chiều vẫn bám hình dạng làn. Không có bản đồ, hoặc chỗ đó không thuộc làn nào, thì giữ hướng đang đi."""
+    u = np.asarray(u, float)
+    if not follow or g.lane is None or not len(u) or u.max() <= 0:
+        return arc(x, y, yaw, u, k)
+    s = np.arange(0.0, float(u.max()) + 1.0, 1.0)
+    P, TH, th = np.empty((len(s), 2)), np.empty(len(s)), float(yaw)
+    for i in range(len(s)):
+        P[i], TH[i] = (x, y), th
+        ly = g.lane(x, y)
+        if ly is not None:
+            d = (ly - th + math.pi) % (2 * math.pi) - math.pi   # lệch có dấu, trong [-π; π) (core.wrap trả [0; 2π) nên không dùng được ở đây)
+            d -= math.copysign(math.pi, d) if abs(d) > math.pi / 2 else 0.0   # đang đi ngược chiều làn: bám theo chiều ngược lại
+            if abs(d) < 1.0:   # lệch quá 57° là làn cắt ngang (ngã tư): không rẽ theo
+                th += max(-LANE_TURN, min(LANE_TURN, d))
+        x, y = x + math.cos(th), y + math.sin(th)
+    return np.column_stack([np.interp(u, s, P[:, 0]), np.interp(u, s, P[:, 1])]), np.interp(u, s, TH)
+
+
+def follows(o) -> bool:
+    return o.get("motion", {}).get("type") == "along"
+
+
+_SIZES: dict = {}   # (id kho, lớp) -> (kho, các hộp của lớp, khoảng cách của từng hộp)
+
+
 def donor_size(bank, label: str, r: float):
     """Kích thước hộp của vật nguồn cùng lớp gần nhất về khoảng cách: một vật đi qua nhiều frame phải giữ một cỡ hộp."""
-    same = [d["box"] for d in bank if d["box"]["label"] == label]
-    if not same:
+    hit = _SIZES.get((id(bank), label))
+    if hit is None or hit[0] is not bank:   # giữ chính kho trong ô nhớ nên id không bị dùng lại; kho gộp có hơn chục nghìn mẫu, lọc lại mỗi lần gọi là phí
+        if len(_SIZES) >= 256:
+            _SIZES.clear()
+        same = [d["box"] for d in bank if d["box"]["label"] == label]
+        hit = _SIZES[(id(bank), label)] = (bank, same, np.array([math.hypot(q["x"], q["y"]) for q in same]))
+    if not hit[1]:
         return None
-    q = min(same, key=lambda q: abs(math.hypot(q["x"], q["y"]) - r))
+    q = hit[1][int(np.abs(hit[2] - r).argmin())]
     return [round(q[k], 3) for k in ("length", "width", "height")]
 
 
@@ -528,8 +649,9 @@ def travel(ds, seq, o) -> float:
     return float(mo["speed"]) * (ts[-1] - ts[0] if all(v is not None for v in ts) else 0.5 * (len(seq) - 1))
 
 
-def track(ctx, seq, pick, o, tid) -> dict:
-    """Vị trí của một vật ở từng frame của đoạn seq: đứng yên trong hệ toàn cục, hoặc đi thẳng đều theo hướng đầu.
+def track(ctx, seq, pick, o, tid, pace=1.0) -> dict:
+    """Vị trí của một vật ở từng frame của đoạn seq: đứng yên trong hệ toàn cục, đi thẳng đều theo hướng đầu (cross),
+    bám làn (along) hoặc rẽ theo cung tròn (turn). pace: hệ số tốc độ riêng của vật này so với bản mô tả.
 
     Dùng insert.trajectory nên chuyển động của xe mang cảm biến đã được bù. Trả {id frame: vị trí đặt tay}.
     """
@@ -548,18 +670,17 @@ def track(ctx, seq, pick, o, tid) -> dict:
             pos = {k: dict(p, yaw=round(math.atan2(tip[k]["y"] - p["y"], tip[k]["x"] - p["x"]), 3)) for k, p in pos.items()}
         else:
             pos = {k: dict(p, yaw=None) for k, p in pos.items()}
-    elif not turn_of(o):
-        dist = travel(ds, seq, o)   # place() đã chọn hướng cho vật di chuyển nên yaw luôn có
+    elif not turn_of(o) and not follows(o):
+        dist = travel(ds, seq, o) * pace   # place() đã chọn hướng cho vật di chuyển nên yaw luôn có
         pos = insert.trajectory(ds, seq[0], a, (a[0] + dist * math.cos(yaw), a[1] + dist * math.sin(yaw)), n)
-    else:   # rẽ: điểm và hướng trên cung tròn ở thời điểm của từng frame (hệ frame đầu), rồi đổi về hệ của frame đó
-        dist, ts = travel(ds, seq, o), [ds["frames"][k].get("ts") for k in seq]
+    else:   # bám làn hoặc rẽ: điểm và hướng trên đường đi ở thời điểm của từng frame (hệ frame đầu), rồi đổi về hệ của frame đó
+        dist, ts = travel(ds, seq, o) * pace, [ds["frames"][k].get("ts") for k in seq]
         ts = ts if all(v is not None for v in ts) else list(range(n))
         u = np.array([(t - ts[0]) / (ts[-1] - ts[0]) for t in ts]) * dist
-        P, TH = arc(a[0], a[1], yaw, u, turn_of(o) / dist if dist else 0.0)
+        P, TH = route(ctx.g(seq[0]), a[0], a[1], yaw, u, turn_of(o) / dist if dist else 0.0, follows(o))
         pos = {}
         for k, p, th in zip(seq, P, TH):
-            q = insert.trajectory(ds, seq[0], p, p, n)[k]
-            tip = insert.trajectory(ds, seq[0], p + [math.cos(th), math.sin(th)], p + [math.cos(th), math.sin(th)], n)[k]
+            q, tip = insert.in_frame(ds, seq[0], k, p), insert.in_frame(ds, seq[0], k, p + [math.cos(th), math.sin(th)])
             pos[k] = dict(q, yaw=round(math.atan2(tip["y"] - q["y"], tip["x"] - q["x"]), 3))
     return {k: {**base, **p} for k, p in pos.items()}
 
@@ -579,19 +700,25 @@ def place_scene(ctx, seq, rng, why):
         ego = np.array([(R0.T @ (np.array(ds["frames"][k]["pose"]["t"]) - t0))[:2] for k in seq])
     first = []   # (chỉ số mục objects, vị trí ở frame đầu)
     for oi, o in enumerate(objects):
-        got = place_all(ctx, f0, o, [p for _, p in first], rng, why, drive, travel(ds, seq, o), ego)
+        got = place_all(ctx, f0, o, [p for _, p in first], rng, why, drive, travel(ds, seq, o) * (1 + PACE), ego, seq)   # kiểm cả quãng của thành viên đi nhanh nhất
         if not got:
             return None, f"không đặt đủ '{o['label']}' ở vùng {o.get('where', {}).get('zone', 'road')}"
         first += [(oi, p) for p in got]
     if len(seq) == 1:
         return {f0: [p for _, p in first]}, None
     base = zlib.crc32(f0.encode()) % 10 ** 6 * 100
-    tracks = [(oi, track(ctx, seq, p, objects[oi], base + i)) for i, (oi, p) in enumerate(first)]
+    # con đầu của mỗi mục đi đúng tốc độ ghi trong bản mô tả; các con sau lệch tối đa PACE, để cả nhóm không trôi như một khối cứng
+    lead = {oi: i for i, (oi, _) in reversed(list(enumerate(first)))}
+    pace = [1.0 if lead[oi] == i else float(np.random.default_rng(base + i).uniform(1 - PACE, 1 + PACE)) for i, (oi, _) in enumerate(first)]
+    tracks = [(oi, track(ctx, seq, p, objects[oi], base + i, pace[i])) for i, (oi, p) in enumerate(first)]
     seen = lambda p: max(abs(p["x"]), abs(p["y"])) <= VIEW_M
     hits, bad = [0] * len(tracks), [Counter() for _ in tracks]
     for fid in seq:
         idx = [i for i, (_, tr) in enumerate(tracks) if fid in tr and seen(tr[fid])]
         for i, (ok, w, _) in zip(idx, audit(ctx, fid, [tracks[i][1][fid] for i in idx])):
+            p = tracks[i][1][fid]
+            if ok and "free" not in p and travel(ds, seq, objects[tracks[i][0]]) and not seated(ctx, fid, box_of(ctx, p)):
+                ok, w = False, {"no_ground": 1}   # vật di chuyển: ở frame này LiDAR không thấy đủ mặt đường dưới nó
             hits[i] += ok
             bad[i].update({} if ok else w)
     keep = [i for i in range(len(tracks)) if 2 * hits[i] >= len(seq) and set(bad[i]) <= {"occluded"}]
@@ -769,6 +896,26 @@ def demo():
     yaws = np.unwrap([v[0]["yaw"] for _, v in sorted(res["manual"].items())])
     assert np.allclose(np.diff(yaws), math.pi / 3, atol=0.02) and all(v[0]["contra"] for v in res["manual"].values())
     assert np.allclose(np.hypot(*np.diff(W, axis=0).T), 2 * 3 / math.pi * math.sin(math.pi / 6), atol=0.03)
+
+    # 1.8 bám làn: làn uốn theo đường tròn bán kính 20 m quanh gốc. Vật bám làn giữ bán kính đó và xoay đầu 1 rad sau 20 m;
+    # vật đi thẳng thì văng ra ngoài; đi ngược chiều làn vẫn bám theo hình dạng làn
+    class Bend:
+        lane = staticmethod(lambda x, y: math.atan2(y, x) + math.pi / 2)
+    P, TH = route(Bend, 20.0, 0.0, math.pi / 2, np.arange(0.0, 21.0, 5.0), follow=True)
+    assert np.abs(np.hypot(*P.T) - 20).max() < 0.6 and abs(TH[-1] - (math.pi / 2 + 1.0)) < 0.1, (P, TH)
+    assert np.hypot(*route(Bend, 20.0, 0.0, math.pi / 2, [20.0])[0][0]) > 28
+    assert abs(np.hypot(*route(Bend, 20.0, 0.0, -math.pi / 2, [20.0], follow=True)[0][0]) - 20) < 0.6
+
+    # 1.9 mặt đường dưới vật: lưới điểm phẳng 0,5 m trong ô ±10 m. Giữa ô thì đạt; cách mép ô 8 m thì không còn điểm đỡ;
+    # mặt dốc 20% thì bị loại (ngưỡng 10%)
+    class Flat:
+        def __init__(self, slope=0.0):
+            xy = np.stack(np.meshgrid(np.arange(-10, 10.1, 0.5), np.arange(-10, 10.1, 0.5)), -1).reshape(-1, 2)
+            self.pts, self.slope = np.c_[xy, slope * xy[:, 0]], slope
+        road_returns = lambda self, fid, ped=False: (self.pts, cKDTree(self.pts[:, :2]))
+        g = lambda self, fid: type("G", (), {"z": staticmethod(lambda x, y: self.slope * np.asarray(x))})
+    car = {"x": 0.0, "y": 0.0, "yaw": 0.3, "label": "car", "length": 4.5, "width": 2.0}
+    assert seated(Flat(), "f", car) and not seated(Flat(), "f", dict(car, x=18.0)) and not seated(Flat(0.2), "f", car)
 
     # 4.1 khuất sau vật đỗ: một xe đỗ ở (4; 12); con bò phải đứng trong bóng của nó và chỉ lộ 25–70% số điểm
     car = {"x": 4.0, "y": 12.0, "z": -1.0, "length": 4.5, "width": 1.9, "height": 1.6, "yaw": math.pi / 2, "label": "car", "moving": False}

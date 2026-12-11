@@ -45,15 +45,25 @@ def load(root: str, location: str) -> dict:
             "lane": lanes}
 
 
-def _inside(polys, G):
+@lru_cache(maxsize=16)
+def _index(root: str, location: str, layer: str):
+    """Một lớp đa giác của bản đồ kèm hộp bao xếp thành mảng và đường viền dựng sẵn: mỗi lần tra chỉ lọc hộp bao bằng
+    một phép numpy rồi xét vài đa giác trúng, thay vì vòng lặp Python qua cả nghìn đa giác."""
+    polys = load(root, location)[layer]
+    lo = np.array([p[2] for p in polys], float).reshape(-1, 2)
+    hi = np.array([p[3] for p in polys], float).reshape(-1, 2)
+    return polys, lo, hi, [(Poly(p[0]), [Poly(h) for h in p[1]]) for p in polys]
+
+
+def _inside(root, location, layer, G):
+    polys, pmin, pmax, paths = _index(root, location, layer)
     out = np.zeros(len(G), bool)
     lo, hi = G.min(0), G.max(0)
-    for ext, holes, pmin, pmax, *_ in polys:
-        if (pmax < lo).any() or (pmin > hi).any():
-            continue
-        m = Poly(ext).contains_points(G)
+    for i in np.flatnonzero((pmax >= lo).all(1) & (pmin <= hi).all(1)):
+        ext, holes = paths[i]
+        m = ext.contains_points(G)
         for h in holes:
-            m &= ~Poly(h).contains_points(G)
+            m &= ~h.contains_points(G)
         out |= m
     return out
 
@@ -94,9 +104,8 @@ def masks(root: str, location: str, pose: dict, r: float = 60.0, c: float = 1.0)
     ax = (np.arange(n) + 0.5) * c - r
     X, Y = np.meshgrid(ax, ax, indexing="ij")
     G = to_global(pose, np.column_stack([X.ravel(), Y.ravel()]))
-    layers = load(root, location)
-    road = _inside(layers["road"], G).reshape(n, n)
-    walk = road | _inside(layers["walk"], G).reshape(n, n)
+    road = _inside(root, location, "road", G).reshape(n, n)
+    walk = road | _inside(root, location, "walk", G).reshape(n, n)
     CACHE.mkdir(parents=True, exist_ok=True)
     np.save(cache, np.stack([road, walk]))
     return road, walk
@@ -107,17 +116,19 @@ def contains(root: str, location: str, pose: dict, xy: np.ndarray, ped: bool) ->
 
     Lưới 1 m của masks() quá thô cho xe đỗ sát lề: góc xe cách mép đường < 0,5 m bị rơi sang ô ngoài đường.
     """
-    layers, G = load(root, location), to_global(pose, xy)
-    return _inside(layers["road"], G) | (_inside(layers["walk"], G) if ped else False)
+    G = to_global(pose, xy)
+    return _inside(root, location, "road", G) | (_inside(root, location, "walk", G) if ped else False)
 
 
 def lane_yaw(root: str, location: str, pose: dict, x: float, y: float):
     """Hướng làn (rad, trong hệ cảm biến) tại điểm (x, y), hoặc None nếu điểm không nằm trong làn nào."""
     g = to_global(pose, np.array([[x, y]]))
     R = np.array(pose["R"])
-    for ext, holes, pmin, pmax, yaw in load(root, location)["lane"]:
-        if (g[0] < pmin).any() or (g[0] > pmax).any() or not Poly(ext).contains_points(g)[0]:
+    polys, pmin, pmax, paths = _index(root, location, "lane")
+    for i in np.flatnonzero((g[0] >= pmin).all(1) & (g[0] <= pmax).all(1)):   # theo thứ tự danh sách: làn đầu tiên chứa điểm
+        if not paths[i][0].contains_points(g)[0]:
             continue
+        yaw = polys[i][4]
         d = R.T @ np.array([math.cos(yaw), math.sin(yaw), 0.0])  # toàn cục -> cảm biến
         return math.atan2(d[1], d[0])
     return None

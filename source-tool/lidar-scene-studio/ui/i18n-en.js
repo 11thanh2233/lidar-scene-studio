@@ -35,7 +35,7 @@ const EN = {
 
   // Dữ liệu
   "Chọn bộ dữ liệu để làm việc. Mọi màn khác dùng bộ đang chọn ở thanh trên cùng.": "Pick a dataset to work with. Every other screen uses the dataset selected in the top bar.",
-  "Chưa có bộ dữ liệu nào": "No datasets yet",
+  "Chưa có bộ dữ liệu nào": "No datasets yet", "Asset 3D đang tải…": "Loading 3D assets…", "Đang tải Asset 3D": "Loading 3D assets", "Asset 3D đã tải xong.": "3D assets loaded.", "Không tải được ảnh Asset 3D.": "Could not load the 3D asset images.",
   "Studio cần một bộ nuScenes (bản mini là đủ để thử). Bấm \"Thêm bộ dữ liệu\" rồi chọn thư mục nuScenes; máy tự đọc nhãn, bản đồ đường và nhãn từng điểm nếu có. Dữ liệu gốc không bị chép hay sửa.":
     "Studio needs a nuScenes dataset (mini is enough to try). Click \"Add dataset\" and pick the nuScenes folder; labels, road maps and per-point labels are read automatically if present. The original data is never copied or changed.",
   "Chọn": "Select", "Tên": "Name", "Khung hình": "Frames", "Nhãn": "Labels", "Bản đồ đường": "Road map", "Nhãn từng điểm": "Per-point labels",
@@ -147,6 +147,7 @@ const EN = {
   "Thử nhanh trên một scene": "Quick try on one scene",
   "Đổi tham số và xem ngay kết quả, rồi xuất thẳng sang CVAT ở khung \"Xuất sang CVAT\" bên dưới. Chỉ chế độ \"Đặt tay\" lưu được thành lô (lô mới có bước chấm và duyệt).":
     "Change parameters and see the result right away, then export straight to CVAT in the \"Export to CVAT\" box below. Only \"Hand placement\" mode can be saved as a batch (batches get scoring and review).",
+  "Cách thao tác trên hình": "How to use the view", "Tham số chèn vật và kiểu xem": "Insertion settings and view",
   "Scene đích": "Target scene", "Frame trước": "Previous frame", "Frame trước ([)": "Previous frame ([)", "Kiểu xem": "View", "2D từ trên xuống": "2D top-down",
   "Dựng khối low poly": "Low-poly blocks", "P1 ngẫu nhiên": "P1 random", "Đặt tay": "Hand placement", "Không chèn": "No insertion", "Số vật chèn": "Objects to insert",
   "Lớp vật chèn": "Class to insert", "Thử vị trí khác": "Try another placement", "Thử vị trí khác (R)": "Try another placement (R)",

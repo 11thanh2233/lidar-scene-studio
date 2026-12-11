@@ -2,6 +2,7 @@
 
   python adapters.py vf   --data ../../../day13/Data-VF --labels a.json b.json --out data/vf.json
   python adapters.py nusc --root /path/nuscenes --version v1.0-mini --out data/nusc.json
+  python adapters.py kitti --root ../../../K5-L2L3-Lab-Day17-.../data/class_pack/kitti --out data/carla_kitti.json
 """
 from __future__ import annotations
 
@@ -32,6 +33,42 @@ def vf(data: Path, label_files: list[Path]) -> dict:
         frames[fid] = {"bin": str(files[idx].resolve()), "dim": 4, "group": f"seq{seq:02d}", "source": "real",
                        "boxes": [dict(b, yaw=wrap(b["yaw"])) for b in boxes]}
     return {"name": "vf", "frames": frames}
+
+
+KITTI_CLASS = {"person": "pedestrian", "pedestrian": "pedestrian", "cyclist": "bicycle", "van": "car"}
+
+
+def kitti(root: Path) -> dict:
+    """Gói KITTI dạng Day17 (CARLA -> KITTI): lidar/*.bin 4 float, meta/*.json có P2, R0_rect, Tr_velo_to_cam, objects.
+
+    Hộp trong meta ở hệ camera (đáy hộp, hướng đầu xe là vector); đổi về hệ LiDAR, z = tâm hộp như nusc().
+    """
+    frames = {}
+    for mf in sorted((root / "meta").glob("*.json")):
+        m = json.loads(mf.read_text())
+        fid, Tr, R0 = m["frame_id"], np.array(m["Tr_velo_to_cam"]), np.array(m["R0_rect"])
+        if not (root / "lidar" / f"{fid}.bin").exists():  # gói có meta thừa, không có point cloud
+            continue
+        R, t = Tr[:, :3], Tr[:, 3]  # p_cam = R p_velo + t
+        boxes = []
+        for o in m["objects"]:
+            if o["class"].lower() in ("ignore", "dontcare"):
+                continue
+            h, w, l = o["dimensions_hwl"]
+            p = R.T @ (np.array(o["bottom_center_camera"]) - t)
+            head = R.T @ np.array(o["heading_camera"])
+            boxes.append({"x": float(p[0]), "y": float(p[1]), "z": float(p[2] + h / 2), "length": l, "width": w, "height": h,
+                          "yaw": wrap(math.atan2(head[1], head[0])), "label": KITTI_CLASS.get(o["class"].lower(), o["class"].lower())})
+        # ponytail: source "real" = quét gốc chưa chèn (insert.py chỉ lấy frame "real"); nguồn CARLA ghi ở tên bộ dữ liệu.
+        # group = từng frame: insert_one bỏ vật nguồn cùng group với scene đích, gói chỉ có một chuỗi thì chung group
+        # sẽ không còn vật nguồn nào (toàn no_donor). Gói không có pose nên vốn chỉ dựng cảnh 1 frame.
+        fr = {"bin": str((root / "lidar" / f"{fid}.bin").resolve()), "dim": 4, "group": fid, "source": "real", "boxes": boxes}
+        img = root / "rgb" / f"{fid}.png"
+        if img.exists():
+            fr["cams"] = {"CAM_FRONT": {"path": str(img.resolve()), "K": np.array(m["P2"])[:, :3].tolist(),
+                                        "R": (R0 @ R).tolist(), "t": (R0 @ t).tolist()}}
+        frames[fid] = fr
+    return {"name": f"kitti-{root.parent.name}", "frames": frames}
 
 
 # nuScenes: 23 lớp gốc -> 10 lớp detection
@@ -162,9 +199,12 @@ if __name__ == "__main__":
     b.add_argument("--map-root", type=Path, help="thư mục giải nén nuScenes map expansion (có expansion/*.json)")
     b.add_argument("--blob-root", type=Path, help="thư mục chứa samples/ nếu tách khỏi bảng metadata (gói trainval)")
     b.add_argument("--extra", action="store_true", help="thêm lớp hiếm: trẻ em, mảnh vỡ, động vật, xe ưu tiên, xe đẩy")
+    k = sub.add_parser("kitti")
+    k.add_argument("--root", type=Path, required=True, help="thư mục có lidar/, meta/ (và rgb/ nếu có)")
+    k.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    ds = vf(args.data, args.labels) if args.cmd == "vf" else nusc(args.root, args.version, args.seg_root, args.map_root,
-                                                                 args.blob_root, args.extra)
+    ds = (vf(args.data, args.labels) if args.cmd == "vf" else kitti(args.root) if args.cmd == "kitti"
+          else nusc(args.root, args.version, args.seg_root, args.map_root, args.blob_root, args.extra))
     save_ds(ds, args.out)
     n = sum(len(f["boxes"]) for f in ds["frames"].values())
     print(f"{args.out}: {len(ds['frames'])} frame, {n} hộp")

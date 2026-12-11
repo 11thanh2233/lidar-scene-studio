@@ -145,6 +145,10 @@ progress.spin { display: none; position: absolute; inset: 0; margin: auto; z-ind
 progress.spin::-webkit-progress-bar, progress.spin::-webkit-progress-value { display: none; background: none; }
 progress.spin::-moz-progress-bar { display: none; background: none; }
 [aria-busy=true] > progress.spin, [aria-busy=true] progress.spin { display: block; }
+.opt[hidden] { display: none; }   /* .opt đặt display: flex, thắng [hidden] mặc định của trình duyệt */
+/* vòng xoay nhỏ trong dòng tuỳ chọn (Asset 3D đang tải): nằm cạnh chữ, không phủ giữa khung */
+.opt > progress.spin { position: static; inline-size: 1.05rem; block-size: 1.05rem; flex: none; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .opt > progress.spin { animation-duration: 6s; } }
 #bk-list, #f-bk-view { position: relative; }
 @keyframes spin { to { rotate: 1turn; } }
 @keyframes spin-in { from { opacity: 0; } }
@@ -424,3 +428,23 @@ body[data-view="prompter"] .top .ds { display: none; }   /* AI Prompter chọn b
 .cams figure { margin: 0; }
 .cams img { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-card); background: var(--color-paper-3); }
 .cams figcaption { font: var(--text-xs, 12px)/1.6 var(--font-mono); color: var(--muted); }
+
+/* Thử nhanh kiểu bàn làm việc (giống bản web): cột trái cố định chứa mọi tham số, vùng chính là hình và kết quả.
+   Cột trái tự cuộn riêng nên đổi tham số mà hình vẫn trong tầm mắt. Hẹp hơn 44rem thì về một cột. */
+#v-thu-nhanh { container: thu / inline-size; }
+.studio { display: grid; gap: var(--space-md); align-items: start; }
+.studio > * { min-inline-size: 0; }
+.stage { display: grid; gap: var(--space-md); }
+.rail { display: grid; gap: var(--space-md); }
+.rail .card { padding: var(--space-sm) var(--space-md); grid-template-columns: minmax(0, 1fr); }
+.rail select, .rail input[type=file] { max-inline-size: 100%; }
+.rail .picks li > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.rail .grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+.stage > #p-status:empty { display: none; }
+details.help > summary { cursor: pointer; font-size: var(--text-sm); color: var(--color-ink-2); }
+details.help[open] > summary { margin-block-end: var(--space-xs); }
+@container thu (inline-size >= 44rem) {
+  .studio { grid-template-columns: clamp(17rem, 30%, 21rem) minmax(0, 1fr); }
+  .rail { position: sticky; inset-block-start: calc(3.5rem + var(--space-sm)); max-block-size: calc(100dvh - 3.5rem - 4.5rem);
+          overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-inline-end: var(--space-2xs); }
+}

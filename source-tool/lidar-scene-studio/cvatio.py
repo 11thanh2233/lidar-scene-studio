@@ -94,7 +94,8 @@ def project_boxes(path, cam: dict, boxes: list[dict], show=("box",), pts=None, o
             if 0 <= q[0] / q[2] < W and 0 <= q[1] / q[2] < H else False
         tris, dots = [], []   # (độ sâu, đa giác hoặc tâm, màu); vẽ xa trước gần sau (thuật toán hoạ sĩ)
         for b in syn:
-            if b.get("mesh"):
+            # P1–P2 (p1_p2/) đánh dấu vật GLB bằng mesh=True, không có tên lưới ở đây: vẽ điểm LiDAR của vật như vật cắt từ scan.
+            if isinstance(b.get("mesh"), str):
                 V, F = mesh_world(b)
                 Q = V @ R.T + t
                 for f in F:
