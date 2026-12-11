@@ -105,7 +105,7 @@ def tool_fog(pts, v, rng, ground, backscatter=True):
     alpha = 3.0 / v
     beta = weather.FOG_BETA_V / v if backscatter and weather.FOG_BACKSCATTER else 0.0
     return weather.attenuate(pts, alpha, rng, ground, beta=beta, jitter=weather.FOG_JITTER,
-                             floor=1 + weather.FOG_NOISE * 100 / v, drop=min(weather.FOG_DROP * 100 / v, 0.95))
+                             floor=1 + weather.FOG_NOISE * 100 / v)
 
 
 def naive(pts, p, rng):

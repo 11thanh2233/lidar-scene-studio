@@ -13,7 +13,7 @@ import numpy as np  # noqa: E402
 D = Path(__file__).resolve().parent.parent / "data"
 OUT = Path(__file__).resolve().parent.parent / "img"
 STYLE = {"real": ("Sương thật", "k", "-"), "none": ("Trời quang (không mô phỏng)", "0.6", "--"),
-         "tool": ("Tool", "C3", "-"), "tool_att": ("Tool, bỏ backscatter", "C1", ":"),
+         "tool": ("Mô hình gốc (Hahner)", "C3", "-"), "tool_att": ("Mô hình gốc, bỏ backscatter", "C1", ":"),
          "naive": ("Bỏ điểm ngẫu nhiên", "C0", "-."), "stf": ("Mô hình STF", "C2", "--")}
 
 
