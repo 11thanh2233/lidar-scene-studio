@@ -43,7 +43,7 @@ và mọi vật đã chèn vẫn còn thấy trên ít nhất một camera. Kho 
 Mỗi bố cục thử tối đa `max(24, 12·k)` lần khớp đầy đủ, thử 3 bố cục và giữ bố cục nhiều vật nhất.
 Màn Thử nhanh ghi số donor của lớp và các lý do loại vị trí nhiều nhất.
 
-Đo trên nuScenes mini (`diag_shortfall.py`; 21 khung ban ngày, yêu cầu 6 car, seed 42). Script này coi các phép kiểm ảnh
+Đo trên nuScenes mini (`diag_shortfall.py`; 21 khung ban ngày, yêu cầu 6 car, seed 42; chạy lại 11/12/2026). Script này coi các phép kiểm ảnh
 (khớp hình học ảnh nguồn/đích, bánh xe trong ảnh, mặt đường đích, kiểm RGB cuối) là luôn đạt, nên đây là mức trần
 và **cao hơn thực tế nhiều**:
 
@@ -51,8 +51,8 @@ và **cao hơn thực tế nhiều**:
 |---|---|---|---|
 | P1 gốc của Studio | 6,0 | 21/21 | 0 |
 | P1–P2, kho = mọi car của mini (~1.000–1.200 donor) | 6,0 | 21/21 | 0 |
-| P1–P2, kho = 5 donor ngẫu nhiên (sau lọc còn 1–5) | 2,2 | 4/21 | 7 |
-| P1–P2, kho = `source_bank/` tạo bằng `generate_source_bank.py` (136 mask car, sau lọc còn 92–130) | 6,0 | 21/21 | 0 |
+| P1–P2, kho = 5 donor ngẫu nhiên (sau lọc còn 1–5) | 1,5 | 2/21 | 7 |
+| P1–P2, kho = `source_bank/` tạo bằng `generate_source_bank.py` (136 mask car, sau lọc còn 92–131) | 6,0 | 21/21 | 0 |
 
 Chín khung đêm của mini: 0 ở mọi cách P1–P2 (chỉ ghép cảnh ban ngày).
 
