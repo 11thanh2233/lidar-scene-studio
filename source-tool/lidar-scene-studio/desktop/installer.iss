@@ -75,6 +75,19 @@ en.BeveledLabel=LiDAR Scene Studio {#AppVersion}
 vi.DataNote=Dữ liệu của bạn (bộ dữ liệu, lô đã tạo, nhật ký) nằm ở %1 và được giữ lại khi gỡ hoặc cài bản mới.
 en.DataNote=Your data (datasets, batches, logs) lives in %1 and is kept when you uninstall or install a new version.
 
+vi.CompTitle=Thành phần bổ sung cho P1–P2
+en.CompTitle=Add-ons for P1–P2
+vi.CompDesc=Chọn phần nặng muốn tải thêm sau khi cài
+en.CompDesc=Choose the large parts to download after setup
+vi.CompSub=Bộ cài không kèm các phần dưới đây để file cài nhẹ. Mục được tích sẽ được app hỏi tải ngay lần mở đầu (cần mạng; asset 3D và kho ảnh mẫu cần token GitHub của nhóm). Mục máy đã có thì bộ cài bỏ tích sẵn. Có thể tải sau ở Cài đặt > Chung > Thành phần bổ sung.
+en.CompSub=Setup leaves out the parts below to stay small. Ticked items are offered for download the first time the app opens (needs internet; the 3D assets and photo source bank need the team's GitHub token). Items already on this computer are unticked. You can also download them later in Settings > General > Add-ons.
+vi.CompBlender=Blender 5.3.1: dựng vật 3D và ảnh camera (khoảng 406 MB, từ blender.org)
+en.CompBlender=Blender 5.3.1: renders 3D objects and camera images (about 406 MB, from blender.org)
+vi.CompAssets=Asset 3D: 73 mô hình GLB (khoảng 1,8 GB)
+en.CompAssets=3D assets: 73 GLB models (about 1.8 GB)
+vi.CompBank=Kho ảnh mẫu để ghép xe từ ảnh thật (khoảng 14 MB)
+en.CompBank=Photo source bank for real-photo compositing (about 14 MB)
+
 vi.ByeTitle=Rất tiếc khi thấy bạn rời đi
 en.ByeTitle=Sorry to see you go
 vi.ByeBody=Gỡ cài đặt sẽ xoá ứng dụng khỏi máy. Dữ liệu của bạn (bộ dữ liệu, lô đã tạo, nhật ký) vẫn nằm ở %1; cài lại là dùng tiếp được.%n%nNếu app có gì chưa ổn, nhóm rất muốn được nghe: mở Nhật ký lỗi trong app để gửi góp ý trước khi gỡ.
@@ -99,6 +112,8 @@ Source: "wizard\large-dark.bmp"; DestDir: "{app}\uninstall"; DestName: "bye-dark
 ; app.install_lang() đọc dòng lang=vi|en; màn chào lần đầu chọn sẵn ngôn ngữ này
 Filename: "{app}\studio.ini"; Section: "studio"; Key: "lang"; String: "vi"; Languages: vi
 Filename: "{app}\studio.ini"; Section: "studio"; Key: "lang"; String: "en"; Languages: en
+; app.install_components() đọc danh sách thành phần bổ sung đã tích (trang CompPage) để hỏi tải lần mở đầu
+Filename: "{app}\studio.ini"; Section: "studio"; Key: "components"; String: "{code:CompList}"
 
 [InstallDelete]
 ; cài đè bản mới: xoá thư viện cũ để không lẫn phiên bản numpy, scipy
@@ -115,6 +130,33 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+var
+  CompPage: TInputOptionWizardPage;
+
+// Trang "Thành phần bổ sung": Blender, asset 3D, kho ảnh mẫu không nằm trong bộ cài; mục đã tích thì app hỏi tải lần mở đầu.
+// Tích sẵn mục máy chưa có (cùng chỗ components.py tìm).
+procedure InitializeWizard();
+var
+  Data: String;
+begin
+  Data := ExpandConstant('{localappdata}\{#AppName}');
+  CompPage := CreateInputOptionPage(wpSelectTasks, CustomMessage('CompTitle'), CustomMessage('CompDesc'), CustomMessage('CompSub'), False, False);
+  CompPage.Add(CustomMessage('CompBlender'));
+  CompPage.Add(CustomMessage('CompAssets'));
+  CompPage.Add(CustomMessage('CompBank'));
+  CompPage.Values[0] := not (DirExists(ExpandConstant('{commonpf64}\Blender Foundation')) or DirExists(Data + '\blender'));
+  CompPage.Values[1] := not DirExists(Data + '\assets\truck');
+  CompPage.Values[2] := not FileExists(Data + '\p1p2_source\generation.json');
+end;
+
+function CompList(Param: String): String;
+begin
+  Result := '';
+  if CompPage.Values[0] then Result := Result + 'blender,';
+  if CompPage.Values[1] then Result := Result + 'assets,';
+  if CompPage.Values[2] then Result := Result + 'bank,';
+end;
+
 // Trang "Sẵn sàng cài": thêm một dòng nói dữ liệu người dùng được giữ lại
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin

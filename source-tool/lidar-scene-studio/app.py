@@ -59,7 +59,7 @@ HOME = Path(os.environ.get("STUDIO_HOME") or ROOT)  # dữ liệu người dùng
 DATA, RUNS = HOME / "data", HOME / "runs"
 mesh.DIR, maps.CACHE = HOME / "meshes", DATA / "mapcache"   # chạy từ mã nguồn thì trùng chỗ cũ
 SETTINGS = HOME / "settings.json"
-P1P2 = None   # desktop.py điền khi đóng gói kèm P1–P2: {"on", "blender", "assets", "assets_ok"}
+P1P2 = None   # desktop.py điền khi đóng gói kèm P1–P2: {"on", "mesh", "photo", "error"}
 support.HOME = HOME
 UI_TYPES = {".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 VIEW_M = 60.0
@@ -1470,6 +1470,13 @@ def install_lang() -> str:
     return m.group(1) if m else ""
 
 
+def install_components() -> list[str]:
+    """Thành phần bổ sung người dùng tích trong bộ cài (studio.ini: components=blender,assets,bank); app hỏi tải một lần."""
+    ini = Path(sys.executable).parent / "studio.ini"
+    m = re.search(r"^components=([\w,]*)\s*$", ini.read_text(encoding="utf-8", errors="ignore"), re.M) if getattr(sys, "frozen", False) and ini.is_file() else None
+    return [c for c in m.group(1).split(",") if c in ("blender", "assets", "bank")] if m else []
+
+
 def settings_view() -> dict:
     """Cài đặt cho giao diện: không bao giờ trả khoá API hay token, chỉ nói đã có hay chưa."""
     s = read_settings()
@@ -1480,7 +1487,7 @@ def settings_view() -> dict:
             "ai_keys": {p: bool(ai_key(p)) for p, v in prompter.PROVIDERS.items() if v.get("key")},
             "ai_saved": {p: bool(s.get(v["key"])) for p, v in prompter.PROVIDERS.items() if v.get("key")},
             "clis": {p: bool(prompter.cli_path(p)) for p in ("claude-cli", "codex-cli")},
-            "p1p2": P1P2, "blender": s.get("blender", ""), "assets": s.get("assets", "")}
+            "p1p2": P1P2, "blender": s.get("blender", ""), "assets": s.get("assets", ""), "install_components": install_components()}
 
 
 def save_settings(body: dict) -> dict:
@@ -1753,6 +1760,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, support.start_cvat())
             if a == ["cvat", "install"]:
                 return self.send(200, support.install_cvat() if method == "POST" else support.INSTALL)
+            if a[:1] == ["components"] and P1P2 is not None:   # thành phần bổ sung của P1–P2 (components.py), chỉ bản cài
+                import components
+                if method == "POST" and len(a) == 2:
+                    components.install(a[1], read_settings().get("gh_token", ""), HOME)
+                return self.send(200, components.scan(read_settings(), HOME))
             if method == "GET" and a == ["frames"]:
                 ds = get_ds(q.get("dataset", [""])[0])
                 seen, out = Counter(), []

@@ -9,7 +9,6 @@ macOS ~/Library/Application Support, Linux ~/.local/share) gồm data/, runs/, s
 """
 import json
 import os
-import shutil
 import sys
 import threading
 import urllib.request
@@ -17,6 +16,13 @@ import webbrowser
 from pathlib import Path
 
 FROZEN = getattr(sys, "frozen", False)
+if sys.argv[1:2] == ["--p2-render"]:   # P1–P2 gọi lại chính file .exe để dựng ảnh ghép từ ảnh thật ở tiến trình riêng
+    import runpy
+    sys.argv = ["p2_render.py", *sys.argv[2:]]
+    if sys.stdout is None:   # bản không console: stdout đã chuyển vào worker.log hoặc không có
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    runpy.run_module("p2_render", run_name="__main__")
+    sys.exit()
 
 
 def user_data() -> Path:
@@ -113,43 +119,37 @@ class Api:
         if url.startswith("https://"):
             webbrowser.open(url)
 
+    def restart(self):
+        """Mở lại app sau khi tải thành phần bổ sung: P1–P2 chỉ dựng lúc khởi động."""
+        import subprocess
+        subprocess.Popen([sys.executable] + ([] if FROZEN else [str(Path(__file__).resolve())]), cwd=str(Path.cwd()))
+        self.quit()
+
     def quit(self):
         """Đóng app để bộ cài bản mới ghi đè được file."""
         for w in list(webview.windows):
             w.destroy()
 
 
-def blender_exe(setting: str) -> Path | None:
-    """Blender cho P1–P2: file hay thư mục trong Cài đặt; để trống thì tìm chỗ cài mặc định."""
-    if setting:
-        tries = [Path(setting)]
-    else:
-        which = shutil.which("blender")
-        tries = ([Path(which)] if which else []) + sorted(
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")).glob("Blender Foundation/Blender*"), reverse=True) + [Path("/Applications/Blender.app")]
-    for p in tries:
-        for f in (p, p / "blender.exe", p / "blender", p / "Contents/MacOS/Blender"):
-            if f.is_file():
-                return f
-    return None
-
-
 def p1p2_handler():
-    """P1–P2 (ảnh camera, vật 3D từ GLB) khi máy có Blender và thư mục asset 3D; thiếu một trong hai thì chạy Studio như cũ."""
-    s = app.read_settings()
-    blender = blender_exe(s.get("blender", ""))
-    assets = Path(s.get("assets") or os.environ.get("P1P2_ASSETS") or HOME / "assets")
-    app.P1P2 = {"on": False, "blender": str(blender or ""), "assets": str(assets), "assets_ok": (assets / "truck").is_dir()}
+    """P1–P2 khi máy có thành phần bổ sung (components.py): Blender + asset 3D thì dựng vật từ GLB; kho ảnh mẫu thì ghép
+    ảnh từ ảnh thật. Không có gì thì chạy Studio như cũ."""
+    import components
+    c = components.scan(app.read_settings(), HOME)
+    mesh = c["blender"]["ok"] and c["assets"]["ok"]
+    app.P1P2 = {"on": False, "mesh": mesh, "photo": c["bank"]["ok"]}
     if not FROZEN:   # chạy từ mã nguồn: p1_p2/ ở gốc repo
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "p1_p2"))
-    if not (blender and app.P1P2["assets_ok"]):
+    if not (mesh or c["bank"]["ok"]):
         return app.Handler
-    os.environ["P1P2_ASSETS"] = str(assets)
+    os.environ["P1P2_ASSETS"] = c["assets"]["path"]
+    os.environ["P1P2_SOURCE_BANK"] = c["bank"]["path"]   # p2_render chạy ở tiến trình con cũng đọc biến này
     try:
         import p1p2
         bank = HOME / "p1p2_bank"
         bank.mkdir(exist_ok=True)
-        bridge = p1p2.Bridge(app, Path(app.__file__).resolve().parent, bank, Path(sys.executable), 4, blender, state_dir=app.RUNS / "p1p2_state")
+        bridge = p1p2.Bridge(app, Path(app.__file__).resolve().parent, bank, Path(sys.executable), 4,
+                             Path(c["blender"]["path"]) if mesh else None, state_dir=app.RUNS / "p1p2_state")
         p1p2.configure_batch_metadata(app)
     except Exception:
         import traceback
@@ -157,7 +157,7 @@ def p1p2_handler():
         app.P1P2["error"] = True
         return app.Handler
     app.P1P2["on"] = True
-    print(f"P1–P2: Blender {blender}, asset {assets}", flush=True)
+    print(f"P1–P2: {c['blender']['path'] if mesh else 'không có vật 3D'}, kho ảnh mẫu {c['bank']['ok']}", flush=True)
     return p1p2.handler(app, bridge)
 
 

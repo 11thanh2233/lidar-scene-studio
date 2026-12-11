@@ -1,10 +1,11 @@
 """Fail-closed mask allowlist: no automatic regeneration or deletion of source data."""
-import hashlib, json
+import hashlib, json, os
 from pathlib import Path
 from p2_classes import PHOTO_CLASSES
 
 APPROVAL_FILE = Path(__file__).resolve().with_name('approved_masks.json')
-SOURCE_BANK = APPROVAL_FILE.parent / 'source_bank'
+# bản cài đặt kho ảnh mẫu ở thư mục dữ liệu người dùng (desktop.py đặt P1P2_SOURCE_BANK)
+SOURCE_BANK = Path(os.environ.get('P1P2_SOURCE_BANK') or APPROVAL_FILE.parent / 'source_bank')
 
 def file_sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
