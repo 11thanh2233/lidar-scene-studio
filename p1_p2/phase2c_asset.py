@@ -24,11 +24,8 @@ import os
 
 def asset_path(path):
     """Manifest ghi đường dẫn GLB theo máy tác giả (E:/BuildPhase/assets/<lớp>/...).
-    Biến môi trường P1P2_ASSETS (hoặc --assets của p1p2.py) trỏ sang thư mục assets trên máy khác;
-    không đặt thì giữ nguyên đường dẫn cũ."""
-    root = os.environ.get("P1P2_ASSETS")
-    if not root:
-        return Path(path)
+    Đổi sang thư mục assets/ ở gốc repo; biến môi trường P1P2_ASSETS (hoặc --assets của p1p2.py) trỏ sang chỗ khác."""
+    root = os.environ.get("P1P2_ASSETS") or Path(__file__).resolve().parent.parent / "assets"
     parts = PureWindowsPath(path).parts
     return Path(root).joinpath(*parts[[p.lower() for p in parts].index("assets") + 1:])
 

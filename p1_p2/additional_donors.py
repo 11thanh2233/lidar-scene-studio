@@ -2,20 +2,19 @@
 from functools import lru_cache
 import hashlib
 import json
-import os
 from pathlib import Path
 
 import numpy as np
 
 from animal_donors import AnimalCandidate
-from phase2c_asset import ASSETS, require
+from phase2c_asset import ASSETS, asset_path, require
 
 
 MANIFEST = json.loads(Path(__file__).with_name("additional_assets.json").read_text(encoding="utf-8"))
 
 
 def source_path(row):
-    return Path(os.environ.get("P1P2_ASSETS", "E:/BuildPhase/assets")) / row["path"]
+    return asset_path("assets/" + row["path"])
 
 
 def checked_source(row):

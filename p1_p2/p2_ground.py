@@ -280,7 +280,7 @@ class GroundContact:
         exact_map = getattr(g, 'exact', None)
         self.map_basis = 'NUSCENES_DRIVABLE_POLYGON' if exact_map is not None else 'UNAVAILABLE'
         if use_raster and exact_map is None and self.pose:
-            root = Path(__file__).resolve().parent / 'map_expansion'
+            root = core._abs(ds, ds['map_root']) if ds.get('map_root') else Path(__file__).resolve().parent / 'map_expansion'
             location = frame.get('location')
             if location and (root/'expansion'/f'{location}.json').is_file():
                 import maps
