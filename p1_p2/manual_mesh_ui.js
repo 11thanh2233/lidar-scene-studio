@@ -1,11 +1,75 @@
 /* Exact positions, selected assets and edit history for GLB manual placement. */
 const manualHistories = new Map();
 let manualRegistry = null;
-let manualRegistryDataset = null;
+let sharedRegistryRequest = null;
 let manualMoveIndex = null;
 
 function manualMeshesEnabled() {
   return Boolean($("p2-mesh-delete"));
+}
+
+async function loadSyntheticRegistry() {
+  if (!manualRegistry) {
+    sharedRegistryRequest ??= api("p1p2/manual-catalog").catch(error => {
+      sharedRegistryRequest = null;
+      throw error;
+    });
+    manualRegistry = await sharedRegistryRequest;
+  }
+  return manualRegistry;
+}
+
+async function loadSyntheticMenus() {
+  await loadSyntheticRegistry();
+  const classes = $("p-label"), previous = classes.value;
+  const initial = !classes.options.length;
+  classes.replaceChildren(new Option("Mọi lớp", ""), ...Object.entries(manualRegistry).map(([label,assets]) => {
+    const count = Object.values(assets).filter(row=>row.status!=="BLOCKED").length;
+    const demo = Object.values(assets).some(row=>row.demo_only);
+    return new Option(`${label} (${count} GLB)${demo ? " · demo" : ""}`,label);
+  }));
+  classes.value = initial && manualRegistry.car ? "car" :
+    (Object.hasOwn(manualRegistry,previous) ? previous : "");
+  updateSyntheticAssetMenu();
+}
+
+async function renderNativeBatchLabels(datasetName) {
+  const field = $("r-labels");
+  field.textContent = "Đang tải ngân hàng GLB dùng chung…";
+  try {
+    const registry = await loadSyntheticRegistry();
+    if (current !== datasetName) return;
+    field.replaceChildren(...Object.entries(registry).filter(([,assets])=>!Object.values(assets).some(row=>row.demo_only)).map(([label, assets], index) => {
+      const count = Object.values(assets).filter(row => row.status !== "BLOCKED").length;
+      const id = `r-l-${index}`;
+      return el("div", {className:"opt"},
+        el("input", {type:"checkbox", name:"labels", value:label, id, disabled:!count}),
+        el("label", {htmlFor:id, textContent:`${label} (${count} GLB)`}));
+    }));
+  } catch (error) {
+    if (current === datasetName) field.textContent = error.message;
+  }
+}
+
+function updateSyntheticAssetMenu() {
+  const chooser=$("p2-mesh-asset");
+  if (!chooser || !manualRegistry) return;
+  const label=$("p-label").value;
+  const active=["p1","b0"].includes(playMode());
+  const previous=chooser.value;
+  const entries=label ? [[label,manualRegistry[label] || {}]] : Object.entries(manualRegistry);
+  chooser.replaceChildren(new Option("Tự chọn, ưu tiên đa dạng",""));
+  for (const [semantic,rows] of entries) for(const [name,row] of Object.entries(rows)) {
+    const option = new Option((label ? "" : semantic+" · ")+name+
+      (row.status==="BLOCKED" ? " · chờ kiểm định" : row.demo_only ? " · chỉ kiểm duyệt" : ""),name);
+    option.dataset.label=semantic;
+    option.disabled=row.status==="BLOCKED";
+    option.title=(row.reasons || []).join(", ");
+    chooser.add(option);
+  }
+  chooser.value=[...chooser.options].some(option=>option.value===previous && !option.disabled) ? previous : "";
+  chooser.disabled=!active;
+  $("p2-mesh-asset-field").hidden=!active;
 }
 
 function manualHistory() {
@@ -98,28 +162,15 @@ function updateManualMenus() {
 
 function manualPlacementFields(manual) {
   if (!manualMeshesEnabled()) return;
+  updateSyntheticAssetMenu();
   $("manual-mesh-controls").hidden = !manual;
-  for (const id of ["pk-free","pk-pose","tr-drag"]) $(id).disabled = manual;
+  for (const id of ["pk-free","pk-pose"]) $(id).disabled = manual;
+  $("tr-drag").disabled=manual;
   $("pk-free").closest("fieldset").hidden = manual;
   $("f-traj").hidden = manual;
   if (!manual) {
     manualMoveIndex = null;
     return;
-  }
-  if (current !== manualRegistryDataset) {
-    const dataset = current;
-    manualRegistryDataset = dataset;
-    manualRegistry = null;
-    api("p1p2/manual-catalog?" + new URLSearchParams({dataset})).then(registry => {
-      if (dataset !== current || dataset !== manualRegistryDataset) return;
-      manualRegistry = registry;
-      updateManualMenus();
-      if (pv.data && playMode() === "manual") renderPicks(pv.data.picks || [], pv.data.boxes);
-    }).catch(error => {
-      if (dataset !== manualRegistryDataset) return;
-      manualRegistryDataset = null;
-      $("manual-placement-msg").textContent = error.message;
-    });
   }
   updateManualMenus();
 }

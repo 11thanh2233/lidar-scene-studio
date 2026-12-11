@@ -60,6 +60,13 @@ def rainfall(lidar, rate, seed):
 
 def rain_field(lidar, frame, scene, weather, seed):
     rain = rainfall(lidar,weather["rate"],seed)
+    if lidar.get("timestamp_hz") == 1_000_000_000:
+        stamp = lidar["timestamp"]
+        identity = dict(frame=frame,scene=scene,reference_timestamp_ns=stamp,
+                        seed=seed,weather=weather,revision=1)
+        return dict(rain, identity=identity,
+                    field_id=hashlib.sha256(json.dumps(identity,sort_keys=True,separators=(",",":")).encode()).hexdigest(),
+                    validity_ns=[stamp-250_000_000,stamp+250_000_000])
     identity = dict(frame=frame,scene=scene,reference_timestamp_us=lidar["timestamp"],
                     seed=seed,weather=weather,revision=1)
     return dict(rain,identity=identity,field_id=hashlib.sha256(
@@ -69,7 +76,7 @@ def rain_field(lidar, frame, scene, weather, seed):
 
 
 def camera_particle_state(rain,camera):
-    seconds = (camera["timestamp"]-rain["timestamp"])/1e6
+    seconds = (camera["timestamp"]-rain["timestamp"])/camera.get("timestamp_hz",1e6)
     xyz = rain["xyz"]+seconds*rain["velocity"]
     world_camera = np.linalg.inv(camera["world"])
     return xyz,world_camera

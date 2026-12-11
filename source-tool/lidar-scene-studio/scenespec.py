@@ -125,6 +125,7 @@ def labels_of(ds) -> set:
 def normalize(spec, ds) -> dict:
     """Bản sao của spec với tên lớp viết đúng như trong bộ dữ liệu ("car" -> "Car" ở VF). Lớp không có thì giữ nguyên."""
     have = {l.lower(): l for l in labels_of(ds)}
+    have.update({label.lower():label for label in ds.get("synthetic_classes",[])})
     objs = [dict(o, label=have.get(str(o.get("label", "")).lower(), o.get("label"))) if isinstance(o, dict) else o
             for o in spec.get("objects") or []] if isinstance(spec, dict) and isinstance(spec.get("objects"), list) else None
     return dict(spec, objects=objs) if objs is not None else spec
@@ -147,7 +148,7 @@ def validate_spec(spec, ds) -> list[str]:
             err.append(f"{where}.{k}: phải là danh sách chuỗi.")
 
     s = obj(spec, ("name", "prompt", "dataset", "seed", "frames", "objects", "weather"), "spec")
-    have, has_pose = labels_of(ds), all("pose" in f for f in ds["frames"].values())
+    have, has_pose = labels_of(ds) | set(ds.get("synthetic_classes",[])), all("pose" in f for f in ds["frames"].values())
     fr = obj(s.get("frames", {}), ("where", "scenes", "length", "drive_side"), "frames")
     w = obj(fr.get("where", {}), ("desc_any", "desc_all", "location", "max_objects", "has_labels", "min_road_m2"), "frames.where")
     for k in ("desc_any", "desc_all", "location", "has_labels"):

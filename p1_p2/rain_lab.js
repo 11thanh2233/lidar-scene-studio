@@ -1,5 +1,6 @@
 let rainAudit=null, rainRequest=0, inspectionCrop=0;
 let rainContext=null, rainEntry=0;
+let rainSetup=null;
 let rainScope=null, rainRows=new Map(), rainPending=null;
 let rainTrustedAudit=null, rainRestoreState=null, rainControlTicket=0;
 
@@ -42,6 +43,8 @@ function resetRainObservation(scope=null) {
 }
 
 function clearRainLab() {
+  rainSetup?.abort();
+  rainSetup=null;
   ++rainRequest; ++inspectionCrop; ++rainEntry;
   rainContext=null;
   $("rain-lab-mode").textContent="";
@@ -74,7 +77,7 @@ async function fetchRainAudit(scope,ticket,control) {
   const {token,camera}=scope;
   $("rain-lab-status").textContent="\u0110ang ki\u1ec3m ch\u1ee9ng\u2026";
   try {
-    const result=await api("p1p2/rain-proof?"+new URLSearchParams({token,camera,control}));
+    const result=await api("p1p2/rain-proof?"+new URLSearchParams({token,camera,control}),undefined,AbortSignal.timeout(45000));
     const data={...result,control};
     if(ticket!==rainRequest || scope!==rainScope || !rainScopeIsCurrent() || inspectionMode()!=="rain") return;
     if(control==="replay") {
@@ -104,7 +107,7 @@ async function fetchRainAudit(scope,ticket,control) {
     if(control!=="correct") {
       $("rain-lab-status").textContent="\u0110\u1ed1i ch\u1ee9ng "+data.status+" \u00b7 "+(data.reason || camera);
     }
-    $("rain-lab-export").href="/api/p1p2/rain-export?"+new URLSearchParams({token});
+    $("rain-lab-export").href="/api/p1p2/rain-export?"+new URLSearchParams({token,camera});
     $("rain-lab-export").hidden=!data.field_id;
     $("rain-lab-rgb-link").href="/api/p1p2/rgb?"+new URLSearchParams({token,camera,kind:"after"});
     $("rain-lab-rgb-link").hidden=!data.field_id;
@@ -121,7 +124,7 @@ async function fetchRainAudit(scope,ticket,control) {
   } catch(error) {
     if(ticket===rainRequest) {
       resetRainObservation(scope);
-      $("rain-lab-status").textContent="NOT_VERIFIED \u00b7 "+error.message;
+      $("rain-lab-status").textContent="NOT_VERIFIED \u00b7 "+(error.name==="TimeoutError" ? "Kiểm chứng camera quá 45 giây. Hãy thử lại." : error.message);
     }
   } finally {
     if(ticket===rainRequest) rainPending=null;
@@ -214,6 +217,9 @@ async function enterRainMode(mode) {
     $("rain-lab-status").textContent="Dựng một snapshot mesh trước khi kiểm chứng.";
     return;
   }
+  if(rainSetup) return;
+  const setup=rainSetup=new AbortController();
+  const cameraAtStart=$("p1p2-camera").value;
   const entry=++rainEntry;
   ++rainRequest;
   ++inspectionCrop;
@@ -225,23 +231,30 @@ async function enterRainMode(mode) {
   };
   $("rain-lab-status").textContent="\u0110ang chu\u1ea9n b\u1ecb snapshot ki\u1ec3m ch\u1ee9ng\u2026";
   try {
-    const params=new URLSearchParams({token:sourceToken,mode,rate:$("p-rate").value});
-    const result=await api("p1p2/rain-diagnostic?"+params);
+    const params=new URLSearchParams({token:sourceToken,mode,rate:$("p-rate").value,camera:cameraAtStart});
+    const result=await api("p1p2/rain-diagnostic?"+params,undefined,
+      AbortSignal.any([setup.signal,AbortSignal.timeout(30000)]));
     if(entry!==rainEntry || sourceToken!==p1p2Token || inspectionMode()!=="rain") return;
+    if(cameraAtStart!==$("p1p2-camera").value) {
+      $("rain-lab-status").textContent="NOT_VERIFIED · Camera đã thay đổi. Hãy chạy lại ca kiểm soát ở camera đang chọn.";
+      return;
+    }
     rainContext={...result,saved};
     $("rain-lab-return").hidden=false;
     $("rain-lab-mode").textContent=mode==="controlled"
-      ? "Ca kiểm soát độc lập · fixture theo tia ghi sẵn. LiDAR và RGB chính vẫn là scene đang làm việc."
+      ? "Ca kiểm soát độc lập theo tia ghi sẵn. Ảnh bên phải hiển thị snapshot kiểm chứng khi chọn Rain ID."
       : "Kiểm chứng trên scene hiện tại · giữ ID, hình học và lớp ảnh vật thể. Dấu vàng là hạt 3D, tia xanh là phản hồi LiDAR mô phỏng.";
     for(const id of rainFields.slice(0,3)) $(id).value="";
     if(mode==="controlled") $("rain-lab-hit").value="PASS";
-    await loadRainLab();
+    await loadRainLab("correct",true);
     if(entry===rainEntry) {
       renderProofChoices(mode==="controlled");
       renderProofSelection();
     }
   } catch(error) {
-    if(entry===rainEntry) $("rain-lab-status").textContent="NOT_VERIFIED · "+error.message;
+    if(entry===rainEntry) $("rain-lab-status").textContent="NOT_VERIFIED · "+(error.name==="TimeoutError" ? "Chuẩn bị snapshot quá 30 giây. Hãy thử lại." : error.message);
+  } finally {
+    if(rainSetup===setup) rainSetup=null;
   }
 }
 

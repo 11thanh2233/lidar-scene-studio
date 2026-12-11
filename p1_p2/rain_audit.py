@@ -121,6 +121,8 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
     lidar,cameras = snap["sensors"]
     camera = cameras[channel]
     path = folder/"rain.npz"
+    def buffer_hash():
+        return sha(path.read_bytes())
     try:
         with np.load(path,allow_pickle=False) as archive:
             binding_error = buffer_binding(archive,channel,snap,isolated_fixture=isolated_fixture)
@@ -170,7 +172,7 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
         return dict(status="FAIL",reason="RAIN_BUFFER_INTEGRITY",integrity=integrity,rows=[],
                     control=control,field_id=field["field_id"],camera=channel,
                     binding_status="PASS" if bound else "ISOLATED_FIXTURE",
-                    buffer_sha256=sha(path.read_bytes()),diagnostic=diagnostic)
+                    buffer_sha256=buffer_hash(),diagnostic=diagnostic)
     h,w = ids.shape
     mask = mesh_depth = None
     if snap.get("info",{}).get("poses") and (folder/"depth.npz").is_file():
@@ -178,9 +180,9 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
             mesh_depth = z_buffer["visible_depth_m"]
         with Image.open(folder/"mask.png") as mask_image:
             mask = np.asarray(mask_image)
-        if (mask.shape!=ids.shape or mesh_depth.shape!=ids.shape
-                or not np.array_equal(np.isfinite(mesh_depth),mask>0)):
-            return dict(status="FAIL",reason="MESH_INSTANCE_DEPTH_MISMATCH",rows=[])
+    if mask is not None and (mask.shape!=ids.shape or mesh_depth.shape!=ids.shape
+                             or not np.array_equal(np.isfinite(mesh_depth),mask>0)):
+        return dict(status="FAIL",reason="MESH_INSTANCE_DEPTH_MISMATCH",rows=[])
     ray_particles = snap.get("rain_lidar_audit",{}).get("particles",{})
     ray_reasons = ray_particles.get("reason",())
     transform = np.linalg.inv(camera["world"])
@@ -188,9 +190,13 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
     if (intrinsics.shape!=(3,3) or not np.isfinite(intrinsics).all()
             or min(intrinsics[0,0],intrinsics[1,1])<=0):
         return dict(status="FAIL",reason="INVALID_INTRINSICS",rows=[])
-    dt = (camera["timestamp"]-field["timestamp"])/1e6
+    timestamp_hz = lidar.get("timestamp_hz",1e6)
+    dt = (camera["timestamp"]-field["timestamp"])/timestamp_hz
     world = field["xyz"]+dt*field["velocity"]
-    world_lidar = field["xyz"]+(lidar["timestamp"]-field["timestamp"])/1e6*field["velocity"]
+    world_lidar = field["xyz"]+(lidar["timestamp"]-field["timestamp"])/timestamp_hz*field["velocity"]
+    timestamps = (dict(reference_ns=str(field["timestamp"]), lidar_ns=str(lidar["timestamp"]),
+                       camera_ns=str(camera["timestamp"])) if timestamp_hz == 1_000_000_000
+                  else dict(reference_us=field["timestamp"],lidar_us=lidar["timestamp"],camera_us=camera["timestamp"]))
     if control=="intrinsics":
         intrinsics[0,2] += 35
     elif control=="extrinsics":
@@ -293,8 +299,7 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
                          world_reference_xyz=field["xyz"][i].tolist(),world_camera_xyz=world[i].tolist(),
                          world_lidar_xyz=world_lidar[i].tolist(),lidar_xyz=field["local"][i].tolist(),
                          camera_xyz=xyz_camera[i].tolist(),velocity=field["velocity"][i].tolist(),
-                         diameter_m=float(field["diameter"][i]),reference_us=field["timestamp"],
-                         lidar_us=lidar["timestamp"],camera_us=camera["timestamp"],delta_ms=dt*1e3,
+                         diameter_m=float(field["diameter"][i]),delta_ms=dt*1e3,**timestamps,
                          expected_uv=first.tolist() if valid else None,expected_end_uv=last.tolist() if valid else None,
                          observed_uv=observed,expected_depth_m=float(z[i]),visible_pixels=len(actual),
                          cross_sensor=cross_sensor,
@@ -340,7 +345,7 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
                 mesh_relations={label:sum(r.get("mesh_relation")==label for r in rows)
                                 for label in ("IN_FRONT","BEHIND","DEPTH_MARGIN","NEAR_SILHOUETTE")},
                 cross_sensor_matches=sum(r["cross_sensor"]=="PASS" for r in rows),
-                buffer_sha256=sha(path.read_bytes()),diagnostic=diagnostic,rows=rows)
+                buffer_sha256=buffer_hash(),diagnostic=diagnostic,rows=rows)
 
 
 def rain_replay(folder, channel, snap):

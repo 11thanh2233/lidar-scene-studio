@@ -7,6 +7,7 @@ const mentorLabels = {
   UNKNOWN_VISIBILITY:"Chưa đủ dữ liệu độ sâu cảnh thật để xác nhận che khuất.",
   OCCLUDED:"Dữ liệu độ sâu cho thấy có lớp gần hơn che hạt.",
   PROTECTED_OBJECT_RAY:"Tia đã có điểm của vật thể chèn và được giữ nguyên.",
+  LASER_NUMBER_TO_SENSOR_MAPPING_NOT_AUTHORITATIVELY_VERIFIED:"Chưa xác minh tia thuộc đầu LiDAR trên hay dưới.",
 };
 
 function mentorNode(tag,text,className,title) {
@@ -67,7 +68,9 @@ const mentorSigned=(value,digits)=>Number.isFinite(value) ?
 const mentorStatus=code=>mentorCell((mentorLabels[code] || code)+" ("+code+")",code);
 
 function mentorMeasurements(row,audit) {
-  const dt=(row.camera_us-row.lidar_us)/1e6;
+  const dt=row.camera_ns && row.lidar_ns
+    ? Number(BigInt(row.camera_ns)-BigInt(row.lidar_ns))/1e9
+    : (row.camera_us-row.lidar_us)/1e6;
   const propagated=row.world_lidar_xyz.map((x,i)=>x+row.velocity[i]*dt);
   const motion=row.world_camera_xyz.map((x,i)=>x-row.world_lidar_xyz[i]);
   const worldError=row.world_camera_xyz.map((x,i)=>x-propagated[i]);
@@ -128,6 +131,14 @@ function renderRainMentor(container,row,audit,selection,comparisonOnly=false) {
   conclusion.dataset.rainValue="conclusion";
   const heading=mentorNode("h4",(comparisonOnly ? "Buffer gốc · " : "")+"Rain ID "+row.id+" · "+row.camera);
   container.append(heading,conclusion);
+  if(row.lidar_status==="PASS") {
+    container.append(mentorNode("p","Tia xanh nối đầu LiDAR với điểm trả về. Dấu trên ảnh là hình chiếu từ camera ở thời điểm chụp.","muted"));
+  }
+  if(row.mesh_object_id!=null) {
+    const relation = {IN_FRONT:"ở trước bề mặt",BEHIND:"ở sau bề mặt",DEPTH_MARGIN:"gần cùng độ sâu với bề mặt",
+      NEAR_SILHOUETTE:"gần đường viền"}[row.mesh_relation];
+    if(relation) container.append(mentorNode("p",`Theo camera, hạt ${relation} của vật chèn ID ${row.mesh_object_id}. Chênh độ sâu hạt − mesh: ${mentorUnit(row.rain_minus_mesh_depth_m,"m")}.`,"muted"));
+  }
   const projection=mentorTable("Từ hạt 3D tới pixel ảnh",[
     ["Đại lượng","Thông số so sánh cho cùng Rain ID."],["Dự kiến từ 3D","Tính bằng vị trí và hiệu chuẩn camera."],
     ["Quan sát RGB","Đọc từ buffer do renderer tạo."],["Sai lệch / ngưỡng","Sai số và giới hạn của audit hiện tại."],
@@ -168,9 +179,9 @@ function renderRainMentor(container,row,audit,selection,comparisonOnly=false) {
     ["Đường kính","Kích thước hạt mô phỏng.",mentorUnit(row.diameter_m*1000,"mm")],
     ["Bán kính","Một nửa đường kính, dùng cho kiểm tra giao cắt tia.",mentorUnit(row.diameter_m*500,"mm")],
     ["Vận tốc (X; Y; Z)","Vận tốc có dấu trong hệ tọa độ thế giới.",mentorVec(row.velocity)+" m/s"],
-    ["Thời điểm tham chiếu","Thời điểm gốc của trường mưa.",String(row.reference_us)+" µs"],
-    ["Thời điểm LiDAR","Thời điểm cảm biến LiDAR của snapshot.",String(row.lidar_us)+" µs"],
-    ["Thời điểm camera","Thời điểm cảm biến camera được hiệu chuẩn.",String(row.camera_us)+" µs"],
+    ["Thời điểm tham chiếu","Thời điểm gốc của trường mưa.",row.reference_ns ? row.reference_ns+" ns" : row.reference_us+" µs"],
+    ["Thời điểm LiDAR","Thời điểm cảm biến LiDAR của snapshot.",row.lidar_ns ? row.lidar_ns+" ns" : row.lidar_us+" µs"],
+    ["Thời điểm camera","Thời điểm cảm biến camera được hiệu chuẩn.",row.camera_ns ? row.camera_ns+" ns" : row.camera_us+" µs"],
     ["Camera − LiDAR","Dấu âm nghĩa là camera ghi trước LiDAR.",mentorSigned(m.dt*1e3)+" ms"],
     ["Phơi sáng mô phỏng","Khoảng thời gian vẽ vệt mưa; dùng khi đối chiếu depth theo vệt.",mentorUnit(audit.exposure_ms,"ms")],
   ]);
@@ -218,9 +229,10 @@ function renderRainMentor(container,row,audit,selection,comparisonOnly=false) {
   const advanced=mentorDetails("Mở chi tiết kỹ thuật và hiệu chuẩn");
   const c=audit.calibration, k=c.intrinsics_used, original=c.camera.K;
   advanced.append(mentorNode("p","Bản đồ → camera: đổi vị trí thế giới bằng nghịch đảo của T(bản đồ←xe) × T(xe←camera). "+
-    "LiDAR → bản đồ dùng hiệu chuẩn riêng của LiDAR và ego pose tại thời điểm LiDAR. Rotation quaternion gốc theo thứ tự w, x, y, z. Translation tính bằng mét."));
+    "LiDAR → bản đồ dùng hiệu chuẩn riêng của LiDAR và ego pose tại thời điểm LiDAR."+
+    " Quaternion theo thứ tự w, x, y, z. Tịnh tiến tính bằng mét."));
   advanced.append(mentorTable("Nội chuẩn camera (px)",[
-    ["Tham số","Giá trị hiệu chuẩn camera."],["gốc nuScenes","Đọc từ mẫu camera của snapshot."],
+    ["Tham số","Giá trị hiệu chuẩn camera."],["Nội chuẩn gốc","Đọc từ mẫu camera của snapshot."],
     ["dùng khi kiểm tra","Có thể khác nội chuẩn gốc nếu bật đối chứng."],
   ],[
     ["fx","Tiêu cự theo trục ảnh ngang, tính bằng pixel.",mentorNum(original[0][0],12),mentorNum(k[0][0],12)],
@@ -229,7 +241,7 @@ function renderRainMentor(container,row,audit,selection,comparisonOnly=false) {
     ["cy","Tọa độ dọc của tâm chiếu.",mentorNum(original[1][2],12),mentorNum(k[1][2],12)],
   ]));
   advanced.append(mentorTable("Hiệu chuẩn gốc và vị trí xe",[
-    ["Phép đổi hệ","Bản ghi gốc của nuScenes theo từng thời điểm."],["Phép quay (w; x; y; z)","Quaternion đơn vị."],
+    ["Phép đổi hệ","Hiệu chuẩn và ego pose của dữ liệu đang chọn."],["Phép quay (w; x; y; z)","Quaternion đơn vị."],
     ["Tịnh tiến (m)","Vector tịnh tiến trong hệ đích."],
   ],[
     ["LiDAR → xe","Ngoại chuẩn của LiDAR.",mentorVec(c.lidar.calibrated_sensor.rotation,11),mentorVec(c.lidar.calibrated_sensor.translation,11)],
@@ -261,7 +273,9 @@ function renderObjectMentor(container,row,audit,selection) {
   const measured=!!row.observed_uv, lidarPoint=row.sample_kind==="lidar_point";
   const depthError=Number.isFinite(row.observed_depth) ? Math.abs(row.observed_depth-row.depth) : null;
   const observationStatus=row.status==="PASS" ? "PASS" : row.status==="FAIL" ? "FAIL" : "NOT_VERIFIED";
-  const dt=(row.camera_timestamp_us-row.lidar_timestamp_us)/1e3;
+  const dt=row.camera_timestamp_ns && row.lidar_timestamp_ns
+    ? Number(BigInt(row.camera_timestamp_ns)-BigInt(row.lidar_timestamp_ns))/1e6
+    : (row.camera_timestamp_us-row.lidar_timestamp_us)/1e3;
   const scalar=["Thông số","Đơn vị và nguồn dùng cho quan sát."];
   const observed=["Giá trị","Đọc từ phép kiểm của camera đang chọn."];
   container.append(mentorNode("h4","Vật thể ID "+row.id+" · "+selection.camera),
@@ -287,8 +301,8 @@ function renderObjectMentor(container,row,audit,selection) {
         ["Pose","Yaw/pitch/roll theo radian, tỷ lệ của pose.",[row.yaw,row.pitch,row.roll,row.scale].map(v=>mentorNum(v,6)).join(" / ")],
         ["Transform 4 × 4","Ma trận từ mesh đã chuẩn hóa sang LiDAR.",JSON.stringify(row.transform)]
       ] : []),
-      ["LiDAR","Thời điểm mẫu LiDAR.",row.lidar_timestamp_us+" µs"],
-      ["Camera","Thời điểm mẫu camera.",row.camera_timestamp_us+" µs"],
+      ["LiDAR","Thời điểm mẫu LiDAR.",row.lidar_timestamp_ns ? row.lidar_timestamp_ns+" ns" : row.lidar_timestamp_us+" µs"],
+      ["Camera","Thời điểm mẫu camera.",row.camera_timestamp_ns ? row.camera_timestamp_ns+" ns" : row.camera_timestamp_us+" µs"],
       ["Camera − LiDAR","Âm nếu camera chụp trước LiDAR.",mentorSigned(dt)+" ms"],
     ]),mentorTable("Tọa độ cùng một mẫu 3D (m)",[
       ["Trục","Gốc và hướng trục phụ thuộc hệ tọa độ."],["World","Từ xyz LiDAR qua ego pose tại timestamp LiDAR."],

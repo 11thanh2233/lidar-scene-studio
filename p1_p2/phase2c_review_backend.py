@@ -130,6 +130,7 @@ class MeshReview:
         selected_asset = q.get("p2_mesh_asset",[""])[0]
         anchor = q.get("p2_mesh_pose",[""])[0]
         with self.lock,self.app.COMPUTE:
+            self.bridge.check_preview()
             started = time.perf_counter()
             if self.last_scene is None or self.last_scene[0]!=fid:
                 scene = Scene(core,self.app.insert,maps,self.app.get_ds(sig["dataset"]),fid)
@@ -272,6 +273,7 @@ class MeshReview:
                     # rows to try. Keep each result with the scene so a new seed re-checks only rows not seen yet.
                     checked = scene.__dict__.setdefault("mesh_revalidated",{})
                     for name,asset in available.items():
+                        self.bridge.check_preview()
                         live = prioritize_road_poses(
                             scene.g,rows,asset,order,600 if saved_count else 1800,ground_model=scene.model)
                         indices = [int(i) for i in np.r_[np.arange(saved_count),live]]
@@ -303,6 +305,7 @@ class MeshReview:
                 layouts = best_layouts(pool,requested,sig["seed"],core.bev_overlap,scene.insert.GAP,
                                        budget=12 if prefer_variety else 8,prefer_variety=prefer_variety)
                 for layout in chain(retained,layouts):
+                    self.bridge.check_preview()
                     try:
                         result = scan(layout)
                     except ValueError as exc:
@@ -337,6 +340,7 @@ class MeshReview:
                 else:
                     rng.shuffle(names)
                 for index in indices:
+                    self.bridge.check_preview()
                     if len(poses)>=requested or rgb_attempts>=18:
                         break
                     used = {p["asset"] for p in poses}
@@ -371,8 +375,12 @@ class MeshReview:
             before_returns = cloud.copy() if rain is not None else None
             rain_hits = physical_rain_returns(rain,cloud,ids,rain_lidar_audit,reference=ray_input) if rain is not None else {}
             boxes,dropped = self.app.recount(cloud,scene.frame["boxes"])
+            from synthetic_assets import annotate_pose
+            pose_calibration = (sensors or calibration(scene.frame)) if poses else None
             for pose,stats in zip(poses,lidar):
                 pose["box"].update(label=self.config.label,synthetic=True,n_pts=stats["accepted_returns"],mesh=True)
+                annotate_pose(pose,self.config.label,sig["dataset"],fid,scene.frame.get("group"),
+                              pose_calibration[0]["world"] if pose_calibration else None)
                 if pose["asset"]=="Fuel_Truck":
                     pose["component_annotations"] = fuel_component_annotations(self.fuel_bounds,pose)
                     pose["box"]["label"] = "tractor + trailer (review)"
@@ -543,19 +551,32 @@ class MeshReview:
         snap["report"] = result
         return result
 
-    def report(self,token):
+    def report(self,token,*,channel=None):
         with self.lock:
             snap = self.get(token)
             if snap["report"] is not None:
                 return snap["report"]
             if snap.get("diagnostic_mode")=="current":
                 return self.report_rain_on_current(token,snap)
+            single_camera = channel is not None and snap.get("diagnostic_mode")=="controlled"
+            if single_camera:
+                per_channel = snap.setdefault("diagnostic_camera_reports",{})
+                if channel in per_channel:
+                    return per_channel[channel]
+            channels = (channel,) if single_camera else CAMERAS
             scene,info = snap["scene"],snap["info"]
             poses = info["poses"]
             records,cameras,counts,errors = [],{},{},[]
             folder = self.root/token
             folder.mkdir(exist_ok=True)
-            for channel in CAMERAS:
+            for channel in channels:
+                if not single_camera and channel in snap.get("diagnostic_camera_reports",{}):
+                    cached = snap["diagnostic_camera_reports"][channel]
+                    cameras.update(cached["cameras"])
+                    counts.update(cached["per_camera"])
+                    records.extend(cached["records"])
+                    errors.extend(cached["errors"])
+                    continue
                 cam = scene.frame["cams"][channel]
                 start = time.perf_counter()
                 plate = p2.rgb(cam["path"])
@@ -652,6 +673,9 @@ class MeshReview:
                           training_ready=False,export_review_allowed=export_reason is None,
                           export_block_reason=export_reason,visual_qc="PENDING",
                           committed_by_class=dict(Counter(p["box"]["label"] for p in poses)))
+            if single_camera:
+                per_channel[channel] = clean(report)
+                return per_channel[channel]
             write(folder/"report.json",report)
             snap["validated_cameras"].clear()
             snap["report"] = clean(report)
@@ -669,7 +693,7 @@ class MeshReview:
         require(channel in CAMERAS,"Invalid camera")
         require(control in ("","correct","intrinsics","extrinsics","timestamp","depth","id","lidar_xyz","replay"),"Invalid diagnostic")
         with self.lock:
-            self.report(token)
+            self.report(token,channel=channel)
             snap = self.get(token)
             folder = self.root/token/channel
             if not snap["rain"] or not (folder/"rain.npz").is_file():
@@ -689,7 +713,7 @@ class MeshReview:
         from io import BytesIO
         require(channel in CAMERAS and kind in ("ids","depth","rain"),"Invalid rain buffer image")
         with self.lock:
-            self.report(token)
+            self.report(token,channel=channel)
             target = self.root/token/channel/"rain.npz"
             require(target.is_file(),"No timestamped rain buffer")
             with np.load(target,allow_pickle=False) as data:
@@ -851,7 +875,7 @@ class MeshReview:
             snap = self.get(token)
             if kind=="original":
                 return Path(snap["scene"].frame["cams"][channel]["path"]).read_bytes(),"image/jpeg"
-            self.report(token)
+            self.report(token,channel=channel)
             folder = self.root/token/channel
             if backend=="cycles" and kind in ("after","overlay"):
                 path = folder/"cycles"/("cycles_composite.png" if kind=="after" else "cycles_overlay.png")

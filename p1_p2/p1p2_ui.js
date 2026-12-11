@@ -13,7 +13,8 @@ const weatherFieldsForReplay = new Set(["weather", "v", "rate", "p", "wet", "spr
 function weatherLayoutKeys() {
   const layout = new URLSearchParams(), weather = new URLSearchParams();
   for (const [key,value] of new FormData($("f-play"))) {
-    (weatherFieldsForReplay.has(key) ? weather : layout).append(key,value);
+    if (weatherFieldsForReplay.has(key)) weather.append(key,value);
+    else layout.append(key,value);
   }
   return {layout: current + "|" + layout + "|" + (playMode()==="manual" ? JSON.stringify(myPicks()) : ""),
           weather: weather.toString()};
@@ -26,7 +27,9 @@ function p1p2DrawLidarProof(canvas, view) {
   const rain=inspectionSelection.type==="rain";
   const [x,y,z] = row.lidar_xyz;
   const lidarReturn=rain && row.lidar_status==="PASS" && rainInspectionAudit()===rainAudit ? row.lidar_return_xyz : null;
-  const point = projector(view,canvas.width).to(x,y,view.three ? z : 0);
+  const project=projector(view,canvas.width);
+  const locate=([a,b,c])=>project.to(a,b,view.three ? c : 0);
+  const point = locate([x,y,row.display_z_above_ground_m ?? z]);
   if (!point) return;
   const context = canvas.getContext("2d");
   context.save();
@@ -36,9 +39,8 @@ function p1p2DrawLidarProof(canvas, view) {
   context.arc(point[0],point[1],10,0,Math.PI*2);
   context.stroke();
   if (lidarReturn) {
-    const origin = projector(view,canvas.width).to(0,0,0);
-    const [rx,ry,rz] = lidarReturn;
-    const hit = projector(view,canvas.width).to(rx,ry,view.three ? rz : 0);
+    const origin = locate(row.display_lidar_origin_xyz ?? row.lidar_origin_xyz ?? [0,0,0]);
+    const hit = locate(row.display_lidar_return_xyz ?? lidarReturn);
     if (origin && hit) {
       context.strokeStyle="#75ff8d";
       context.beginPath();
@@ -49,7 +51,8 @@ function p1p2DrawLidarProof(canvas, view) {
     }
   }
   if(Number.isInteger(row.id)) {
-    const label=(rain ? "Rain ID " : "ID ")+row.id;
+    const isolated=rain && inspectionSelection.token!==p1p2Token;
+    const label=(rain ? "Rain ID " : "ID ")+row.id+(isolated ? " · ca kiểm thử" : "");
     const fontSize=14*(window.devicePixelRatio || 1);
     context.font="600 "+fontSize+"px system-ui, sans-serif";
     context.textBaseline="middle";
@@ -104,13 +107,16 @@ function renderProofChoices(preferFirst=false) {
   pick.value=selectedObservation() ? inspectionSelection.id : "";
 }
 
-function visibleImageRaster(width,height,camera) {
-  const photo=$("p1p2-after");
+function imageMatchesSnapshot(photo,token,camera) {
+  if(!photo.complete || !photo.currentSrc || !photo.naturalWidth) return false;
+  const query=new URL(photo.currentSrc,location.href).searchParams;
+  return query.get("token")===token && query.get("camera")===camera && query.get("backend")!=="cycles";
+}
+
+function visibleImageRaster(width,height,camera,token,photo) {
   if(!width || !height || !photo.complete || !photo.currentSrc ||
       photo.naturalWidth!==width || photo.naturalHeight!==height ||
-      $("p2-backend")?.value==="cycles") return null;
-  const query=new URL(photo.currentSrc,location.href).searchParams;
-  if(query.get("token")!==p1p2Token || query.get("camera")!==camera || query.get("backend")==="cycles") return null;
+      !imageMatchesSnapshot(photo,token,camera)) return null;
   const frame=$("p1p2-rgb-stage").getBoundingClientRect(), image=photo.getBoundingClientRect();
   const scale=Math.min(image.width/width,image.height/height);
   if(!(scale>0)) return null;
@@ -127,10 +133,29 @@ function updateInspectionMarkers() {
   const overlay=$("p1p2-rain-overlay"),note=$("p1p2-rain-rgb-note"),marker=$("p1p2-proof-marker");
   overlay.hidden=note.hidden=marker.hidden=true;
   const row=$("p1p2-proof").open ? selectedObservation() : null;
-  if(!row) return;
-  const pick=inspectionSelection, rain=pick.type==="rain";
+  const pick=inspectionSelection, rain=pick?.type==="rain";
+  const validRain=rain && row && rainAudit?.control==="correct" && rainAudit.binding_status==="PASS" &&
+    row.field_id===pick.field && row.camera===pick.camera;
+  const isolated=validRain && pick.token!==p1p2Token &&
+    rainContext?.token===pick.token && rainContext.source_token===p1p2Token;
+  const working=$("p1p2-after"), diagnostic=$("p1p2-diagnostic-rgb");
+  let showDiagnostic=false;
+  if(isolated) {
+    const url="/api/p1p2/rgb?"+new URLSearchParams({token:pick.token,camera:pick.camera,kind:"after"});
+    if(diagnostic.getAttribute("src")!==url) diagnostic.src=url;
+    showDiagnostic=imageMatchesSnapshot(diagnostic,pick.token,pick.camera);
+    note.textContent=showDiagnostic ? "Ảnh từ ca kiểm chứng riêng. Quay lại scene trước kiểm thử để xem ảnh đang làm việc." :
+      (diagnostic.complete && !diagnostic.naturalWidth ? "Không tải được ảnh kiểm chứng riêng." : "Đang tải ảnh kiểm chứng riêng…");
+    note.hidden=false;
+  }
+  working.hidden=showDiagnostic;
+  diagnostic.hidden=!showDiagnostic;
+  $("p1p2-after-caption").hidden=showDiagnostic;
+  $("p1p2-diagnostic-caption").hidden=!showDiagnostic;
+  if(!row || (rain && (!validRain || (pick.token!==p1p2Token && !showDiagnostic)))) return;
+  if(!showDiagnostic && $("p2-backend")?.value==="cycles") return;
   const {width,height}=rain ? rainAudit : proofData;
-  const raster=visibleImageRaster(width,height,pick.camera);
+  const raster=visibleImageRaster(width,height,pick.camera,pick.token,showDiagnostic ? diagnostic : working);
   if(!raster) return;
   if(!rain) {
     if(!uvInRaster(row.observed_uv,width,height)) return;
@@ -139,11 +164,6 @@ function updateInspectionMarkers() {
     marker.hidden=false;
     return;
   }
-  if(rainAudit.control!=="correct" || rainAudit.binding_status!=="PASS" ||
-      row.field_id!==pick.field || row.camera!==pick.camera) return;
-  // The isolated audit uses the same camera frame, while the RGB source stays on the working snapshot.
-  const isolated=pick.token!==p1p2Token;
-  if(isolated && (rainContext?.token!==pick.token || rainContext.source_token!==p1p2Token)) return;
   Object.assign(overlay.style,{
     left:raster.left+"px",top:raster.top+"px",width:raster.width+"px",height:raster.height+"px",
   });
@@ -163,19 +183,21 @@ function updateInspectionMarkers() {
   label.textContent="Rain ID "+row.id;
   label.classList.toggle("rain-label-left",uv[0]>width*.75);
   Object.assign(overlay.dataset,{token:pick.token,field:pick.field,camera:pick.camera,id:pick.id});
-  note.textContent=isolated ?
-    "D\u1ea5u t\u1eeb buffer ki\u1ec3m ch\u1ee9ng ri\u00eang, tr\u00ean c\u00f9ng khung camera." :
-    "D\u1ea5u ki\u1ec3m ch\u1ee9ng m\u01b0a";
+  if(!showDiagnostic) note.textContent="D\u1ea5u ki\u1ec3m ch\u1ee9ng m\u01b0a";
   overlay.hidden=note.hidden=false;
 }
 
 const p1p2RgbStage=$("p1p2-rgb-stage");
 const p1p2RgbImage=$("p1p2-after");
-p1p2RgbImage.addEventListener("load",updateInspectionMarkers);
-p1p2RgbImage.addEventListener("error",updateInspectionMarkers);
+const p1p2DiagnosticImage=$("p1p2-diagnostic-rgb");
+for(const image of [p1p2RgbImage,p1p2DiagnosticImage]) {
+  image.addEventListener("load",updateInspectionMarkers);
+  image.addEventListener("error",updateInspectionMarkers);
+}
 const p1p2RgbObserver=new ResizeObserver(updateInspectionMarkers);
 p1p2RgbObserver.observe(p1p2RgbStage);
 p1p2RgbObserver.observe(p1p2RgbImage);
+p1p2RgbObserver.observe(p1p2DiagnosticImage);
 
 function renderProofSelection() {
   const row=$("p1p2-proof").open ? selectedObservation() : null;
@@ -256,7 +278,14 @@ function meshReviewSelected() {
       [...$("p2-mesh-asset").options].some(option => !option.disabled && option.dataset.label === $("p-label").value));
 }
 
+window.addEventListener("studio-dataset-change", () => {
+  ++playTicket;
+  clearTimeout(playTimer);
+  p1p2Reset();
+});
+
 function p1p2Expected() {
+  if (playMode() === "b0" && $("p2-mesh-asset")?.value) return true;
   if (playMode() === "p1") return true;
   if (playMode() !== "manual") return false;
   if (manualMeshesEnabled()) return true;
@@ -278,6 +307,7 @@ function p1p2Reset() {
   ++cyclesTicket;
   ++proofTicket;
   proofData = inspectionSelection = null;
+  $("p1p2-cuboids").parentElement.hidden=false;
   clearRainLab();
   $("p1p2-proof-marker").hidden = true;
   $("p1p2-proof-pick").replaceChildren();
@@ -297,6 +327,9 @@ function p1p2Reset() {
   p1p2Report = null;
   p1p2Key = null;
   $("p1p2-panel").hidden = !p1p2Expected();
+  $("p1p2-after-caption").textContent = "RGB sau P1 + P2";
+  $("p1p2-after").alt = "Ảnh camera sau chèn";
+  $("p1p2-insertion-legend").hidden = false;
   $("p1p2-images").hidden = true;
   $("p1p2-approve").disabled = true;
   $("p1p2-reject").disabled = false;
@@ -320,6 +353,12 @@ async function p1p2ShowCamera() {
   const params = new URLSearchParams({ token: p1p2Token, camera });
   const url = "/api/p1p2/rgb?" + params + "&kind=";
   const kind = $("p1p2-cuboids").checked ? "overlay" : "after";
+  if (report.cameras[camera].unavailable) {
+    $("p1p2-camera-status").textContent = report.cameras[camera].unavailable;
+    $("p1p2-images").hidden = true;
+    p1p2LoadProof();
+    return;
+  }
   $("p1p2-before").src = url + "original";
   $("p1p2-after").src = url + kind;
   updateInspectionMarkers();
@@ -384,7 +423,7 @@ function p1p2ShowCoverage(report) {
     if (!objects.has(row.object_id)) objects.set(row.object_id, { label: row.asset || row.class, cameras: [], reasons: new Set() });
     const item = objects.get(row.object_id);
     if (row.asset) item.label = row.asset;
-    if (row.status === "RENDERED_REVIEW_ONLY") item.cameras.push(row.camera);
+    if (row.status === "RENDERED_REVIEW_ONLY" || row.visible_pixels > 0) item.cameras.push(row.camera);
     const reason = row.reason || "";
     if (reason.includes("NO_VERIFIED_SAVED_MASK")) item.reasons.add("thiếu mask donor đã kiểm tra");
     if (/GEOMETRY|VIEW_ANGLE|CROSSES_NEAR_PLANE/.test(reason)) item.reasons.add("góc chiếu không tương thích");
@@ -455,10 +494,11 @@ async function p1p2Start(token, ticket) {
       }));
     }
     const cam = Object.entries(report.cameras);
+    const requested = report.requested_objects ?? report.requested_count;
     const pairs = Object.values(report.per_camera || {});
     const classes = Object.entries(report.committed_by_class || {})
       .map(([name, count]) => name + " " + count).join(", ");
-    const shortfall = report.shortfall ?? Math.max(0, report.requested_objects - report.synthetic_count);
+    const shortfall = report.shortfall ?? Math.max(0, requested - report.synthetic_count);
     const reasons = {
       p2_wrong_lane_heading: "lệch hướng làn",
       p2_lane_unverified: "chưa xác định được hướng làn",
@@ -501,19 +541,23 @@ async function p1p2Start(token, ticket) {
       option.textContent = counts ? name + " · " + count + " RGB" : name;
       return option;
     }));
-    if (cam.length) {
+    const available = cam.filter(([, camera]) => !camera.unavailable);
+    if (available.length) {
       const cameraCount = name => (report.per_camera?.[name]?.visible || 0) + (report.per_camera?.[name]?.partial || 0);
-      const visible = cam.filter(([, c]) => c.changed).sort(([a], [b]) => cameraCount(b) - cameraCount(a))[0] ||
-        cam.find(([, c]) => c.overlay !== c.after) || cam[0];
-      $("p1p2-camera").value = retainedCamera && report.cameras[retainedCamera] ? retainedCamera : visible[0];
+      const visible = available.filter(([, c]) => c.changed).sort(([a], [b]) => cameraCount(b) - cameraCount(a))[0] ||
+        available.find(([, c]) => c.overlay !== c.after) || available[0];
+      $("p1p2-camera").value = retainedCamera && available.some(([name]) => name === retainedCamera) ? retainedCamera : visible[0];
     }
-    p1p2ShowCamera();
+    if (available.length) p1p2ShowCamera();
+    else $("p1p2-camera-status").textContent = "Khung n?y kh?ng c? ?nh camera ??t gi?i h?n ??ng b?.";
   } catch (error) {
     if (ticket === playTicket && token === p1p2Token) $("p1p2-status").textContent = error.message;
   }
 }
 
-$("p1p2-camera").addEventListener("change", p1p2ShowCamera);
+$("p1p2-camera").addEventListener("change", () => {
+  p1p2ShowCamera();
+});
 $("p1p2-cuboids").addEventListener("change", p1p2ShowCamera);
 $("p2-backend")?.addEventListener("change", p1p2ShowCamera);
 
@@ -529,13 +573,8 @@ if ($("p2-mesh-delete")) {
       if (!$("p-label").value) $("p-label").value = "truck";
       flag.value = "0";
     }
-    for (const option of asset.options) {
-      option.hidden = !!option.dataset.label && option.dataset.label !== $("p-label").value;
-    }
-    if (asset.selectedOptions[0]?.hidden) asset.value = "";
-    asset.disabled = !meshReviewSelected();
-    $("p2-find-frame").disabled = asset.disabled;
-    $("p2-mesh-asset-field").hidden = asset.disabled;
+    updateSyntheticAssetMenu();
+    $("p2-find-frame").disabled = !meshReviewSelected();
   });
   $("p-reroll").addEventListener("click", () => { $("p2-mesh-delete").value = "0"; });
 }

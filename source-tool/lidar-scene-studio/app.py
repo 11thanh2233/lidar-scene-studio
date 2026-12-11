@@ -98,6 +98,7 @@ def cached(key, path: Path, make):
     return _cache[key][1]
 
 
+
 def dataset_names() -> list[str]:
     return sorted(p.name for p in DATA.glob("*.json"))
 
@@ -568,13 +569,16 @@ def write_card(meta: dict, d: Path):
 
 
 # ---------------------------------------------------------------- hiển thị point cloud
-def pack(pts: np.ndarray, g, syn: list[dict]) -> str:
+def pack(pts: np.ndarray, g, syn: list[dict], *, owners=None) -> str:
     """Điểm trong ô ±60 m -> base64 của float32 [x, y, cao hơn mặt đất, số thứ tự vật chèn chứa điểm (0 = không)]."""
     keep = (np.abs(pts[:, :2]).max(1) < VIEW_M) & (np.linalg.norm(pts[:, :3], axis=1) > 1.0)
     p = pts[keep]
-    owner = np.zeros(len(p), np.float32)
-    for i, b in enumerate(syn):
-        owner[in_box(p, b)] = i + 1
+    if owners is None:
+        owner = np.zeros(len(p), np.float32)
+        for i, b in enumerate(syn):
+            owner[in_box(p, b)] = i + 1
+    else:
+        owner = owners[keep]
     out = np.column_stack([p[:, 0], p[:, 1], p[:, 2] - g.z(p[:, 0], p[:, 1]), owner]).astype("<f4")
     return base64.b64encode(out.tobytes()).decode()
 
@@ -650,6 +654,9 @@ def labels_arg(name: str, v) -> list[str]:
     return v
 
 
+GLTF_PREVIEW_CLASSES = set()
+
+
 def picks_arg(name: str, v) -> list[dict]:
     """Các điểm đặt tay của một scene, toạ độ mét trong hệ cảm biến: [{x, y, label, yaw, free, pose, size, track, contra}].
     free = cảnh tai nạn (bỏ luật vị trí); pose = side | roof (vật lật); size, track = cùng một vật qua nhiều frame."""
@@ -677,7 +684,8 @@ def picks_arg(name: str, v) -> list[dict]:
         raise Oops("Vị trí đặt tay sai định dạng.", "Manual placements are malformed.") from None
     if len(out) > MAX_PICKS or not all(math.isfinite(p["x"] + p["y"] + (p["yaw"] or 0)) and max(abs(p["x"]), abs(p["y"])) <= VIEW_M for p in out):
         raise Oops(f"Tối đa {MAX_PICKS} vị trí mỗi scene, mỗi vị trí trong ô ±{VIEW_M:.0f} m.", f"At most {MAX_PICKS} placements per scene, each within ±{VIEW_M:.0f} m.")
-    labels_arg(name, [p["label"] for p in out if p["label"] not in mesh.names()])  # lớp mô hình 3D không nằm trong dữ liệu
+    mesh_labels = set(mesh.names()) | GLTF_PREVIEW_CLASSES
+    labels_arg(name, [p["label"] for p in out if p["label"] not in mesh_labels])  # lớp mô hình 3D không nằm trong dữ liệu
     return out
 
 
@@ -1787,6 +1795,8 @@ class Handler(BaseHTTPRequestHandler):
                 with COMPUTE:
                     return self.send(200, make_trajectory(body))
             if method == "GET" and a == ["play"]:
+                if q.get("mode") == ["none"] and q.get("weather", ["none"]) == ["none"]:
+                    return self.send(200, play(q))
                 with COMPUTE:
                     return self.send(200, play(q))
             if method == "GET" and a == ["play", "camera"]:
