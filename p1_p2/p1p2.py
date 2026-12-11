@@ -7,7 +7,7 @@ from collections import OrderedDict, Counter
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs,urlparse
-from p2_classes import LANE_VEHICLES, PHOTO_CLASSES
+from p2_classes import DEMO_MESH_CLASSES, EXTRA_MESH_CLASSES, LANE_VEHICLES, PHOTO_CLASSES, canonical_class
 from mesh_cvat_annotations import object_occlusion, write_cvat
 import numpy as np
 from PIL import Image
@@ -26,8 +26,6 @@ def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def array_hash(a):return hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
 
 def patch_page(page, mesh_review=False):
-    from phase2c_layouts import BLOCKED_TRUCKS, mesh_configs
-    configs = mesh_configs(read(HERE/'runs/phase2c/asset_manifest.json')) if mesh_review else {}
     def rep(old,new):
         nonlocal page
         require(page.count(old)==1,'P1 app.html version mismatch at: '+old[:80]);page=page.replace(old,new,1)
@@ -35,9 +33,8 @@ def patch_page(page, mesh_review=False):
     rep('<button type="button" id="p-next">Frame sau</button>',
         '<button type="button" id="p-next">Frame sau</button> '
         '<button type="button" id="p1p2-random-scene">Thử scene ngẫu nhiên</button>')
-    # Hàng nút của P1 nay có thêm "Kho mẫu vật": chèn ô chế độ RGB ngay sau hàng nút đó.
-    rep('<button type="button" id="p-bank">Kho mẫu vật</button></div>',
-        '<button type="button" id="p-bank">Kho mẫu vật</button></div>'
+    rep('    <div class="row"><button type="button" id="p-reroll">Thử vị trí khác</button><button type="button" id="p-bank">Kho mẫu vật</button></div>',
+        '    <div class="row"><button type="button" id="p-reroll">Thử vị trí khác</button><button type="button" id="p-bank">Kho mẫu vật</button></div>'
         '<div id="p2-policy-field"><label class="top-l" for="p2-policy">Chế độ LiDAR và RGB</label>'
         '<select id="p2-policy" name="p2_policy"><option value="preserve">Giữ vị trí LiDAR P1</option>'
         '<option value="optimize">Tối ưu RGB trong cùng scene</option>'
@@ -45,17 +42,37 @@ def patch_page(page, mesh_review=False):
         ('<option value="mesh_review">Mesh 3D · chỉ xem xét</option>' if mesh_review else '') +
         '</select></div>' +
         ('<input type="hidden" id="p2-mesh-delete" name="p2_mesh_delete" value="0" disabled>'
-         '<div id="p2-mesh-asset-field" hidden><label class="top-l" for="p2-mesh-asset">Mẫu xe mesh</label>'
+         '<div id="p2-mesh-asset-field" hidden><label class="top-l" for="p2-mesh-asset">Mẫu GLB</label>'
          '<select id="p2-mesh-asset" name="p2_mesh_asset" disabled><option value="">Tự chọn, ưu tiên đa dạng</option>'
-         + ''.join(f'<option value="{name}" data-label="{label}">{name}</option>'
-                   for label,config in configs.items() for name in config.assets)
-         + ''.join(f'<option data-label="truck" disabled title="{", ".join(reasons)}">{name} · chờ kiểm định</option>'
-                   for name,reasons in BLOCKED_TRUCKS.items())
          + '</select><label><input type="checkbox" id="p2-find-frame" name="p2_find_frame" value="1" disabled>'
          ' Tìm khung khác trong cùng scene nếu chèn thiếu</label></div>' if mesh_review else ''))
     rep('  const mode = playMode(), manual = mode === "manual";',
         '  const mode = playMode(), manual = mode === "manual";\n'
         '  $("p2-policy-field").hidden = $("p2-policy").disabled = mode !== "p1";')
+    rep('  $("f-traj").hidden = !sequence;', '  $("f-traj").hidden = !sequence;\n  manualPlacementFields(manual);')
+    rep('function setPicks(list) {','function setPicks(list, record = true) {\n  list = manualTrackHistory(list, record);')
+    rep('function addPick(x, y, yaw, end) {','function addPick(x, y, yaw, end) {\n  if (addManualMeshPick(x, y, yaw)) return;')
+    rep('  if (addManualMeshPick(x, y, yaw)) return;',
+        '  if (nativeDataset() && $("tr-drag").checked && sequence && end) { createTrajectory([x,y],end); return; }\n'
+        '  if (addManualMeshPick(x, y, yaw)) return;')
+    rep('a, b, n, label: $("p-label").value, free:', 'a, b, n, label: $("p-label").value || $("manual-object-class")?.value, '
+        'asset: $("manual-object-asset")?.value, existing_ids: Object.values(picks).flat().map(p=>p.id).filter(Number.isInteger), free:')
+    rep('const o = { label, count: Math.min(room, Number($("z-count").value)), where:',
+        'const o = { label, asset: $("manual-object-asset")?.value, count: Math.min(room, Number($("z-count").value)), where:')
+    rep('onclick: turn(-15) }),','onclick: turn(-15) }), manualEditControls(p, i),')
+    rep('    const turn = (deg) => () => setPicks',
+        '    const turn = (deg) => () => {\n'
+        '      if (manualMeshesEnabled()) {\n'
+        '        const placed = p1p2Report?.poses?.find(object => object.index === i);\n'
+        '        const yaw = p.yaw ?? placed?.box.yaw ?? 0;\n'
+        '        return setPicks(myPicks().map(q => q === p ? {...p, yaw:yaw+deg*Math.PI/180} : q));\n'
+        '      }\n'
+        '      return setPicks')
+    rep(' + deg * Math.PI / 180) * 1000) / 1000 } : q));',
+        ' + deg * Math.PI / 180) * 1000) / 1000 } : q));\n    };')
+    rep('$("p-save").addEventListener("click", async () => {',
+        '$("p-save").addEventListener("click", async () => {\n'
+        '  if (manualMeshesEnabled()) { $("p-save-msg").textContent = "Lô đặt tay GLB chỉ xuất bằng gói bằng chứng trong Camera 2D."; return; }')
     panel = (HERE/'p1p2_panel.html').read_text(encoding='utf-8')
     if mesh_review:
         panel = panel.replace('  <p id="p1p2-camera-status"',
@@ -63,16 +80,24 @@ def patch_page(page, mesh_review=False):
             '<option value="fast">Xem nhanh</option><option value="cycles">Blender Cycles CPU</option>'
             '</select></label><p id="p2-backend-status" role="status" hidden></p>\n  <p id="p1p2-camera-status"')
     rep('<div class="card" id="p-export-card">',panel+'\n  <div class="card" id="p-export-card">')
-    rep('function exportScope() {\n','function exportScope() {\n  if (p1p2Expected()) { $("p-x-scope").textContent = "P1–P2 xuất cảnh đang xem sau khi duyệt ảnh trên sáu camera."; return; }\n')
+    proof_hook = 'draw(c1, v.data.after, v.data.boxes, v.data.dropped, view(), pins, zones);'
+    rep(proof_hook,proof_hook+' if (c1.id === "p-c1") p1p2DrawLidarProof(c1, view());')
+    rep('function exportScope() {\n','function exportScope() {\n'
+        '  if (manualMeshesEnabled() && playMode() === "manual") {\n'
+        '    $("p-x-scope").textContent = "Đặt tay GLB chỉ xuất gói bằng chứng từ Camera 2D. CVAT đang khóa."; return;\n'
+        '  }\n'
+        '  if (p1p2Expected()) { $("p-x-scope").textContent = "P1–P2 xuất cảnh đang xem sau khi duyệt ảnh trên sáu camera."; return; }\n')
     rep('  Object.assign(body, { dataset: current, kind }, playMode() === "manual" ? { manual: picks } : {});','  Object.assign(body, { dataset: current, kind }, playMode() === "manual" ? { manual: picks } : {});\n  if (p1p2Expected()) {\n    if (!p1p2Token || !p1p2Ready || p1p2Key !== p1p2FormKey()) { msg.textContent = "Chưa có ảnh đồng bộ đã duyệt cho vị trí hiện tại."; return; }\n    body.p1p2_token = p1p2Token;\n  }')
     # An awaited export can finish after a different scene is selected.
     rep('    msg.textContent = out.message;\n    $("p-x-links").replaceChildren','    if (body.p1p2_token && body.p1p2_token !== p1p2Token) { for (const b of btns) b.removeAttribute("aria-disabled"); return; }\n    msg.textContent = out.message;\n    $("p-x-links").replaceChildren')
     rep('href: `/api/quick/file/${f}?t=${Date.now()}`','href: out.file_base ? `${out.file_base}/${f}` : `/api/quick/file/${f}?t=${Date.now()}`')
-    rep('async function runPlay() {\n','async function runPlay(randomScene = false, meshEdit = null) {\n  clearTimeout(playTimer); p1p2Reset();\n')
+    rep('async function runPlay() {\n','const previewClient = crypto.randomUUID();\nlet previewRequest = null;\nasync function runPlay(randomScene = false, meshEdit = null) {\n  previewRequest?.abort();\n  const request = previewRequest = new AbortController();\n  clearTimeout(playTimer); p1p2Reset();\n')
     rep('  const manual = playMode() === "manual";\n  if (manual) q.set("picks", JSON.stringify(myPicks()));',
-        '  const manual = playMode() === "manual";\n  if (manual) q.set("picks", JSON.stringify(myPicks()));\n  if (randomScene) q.set("random_scene", "1");\n  if (meshEdit) for (const [key, value] of Object.entries(meshEdit)) q.set(key, value);')
+        '  const manual = playMode() === "manual";\n  if (manual) q.set("picks", JSON.stringify(myPicks()));\n  if (randomScene) q.set("random_scene", "1");\n  const replay = weatherLayoutKeys();\n  if (!randomScene && !meshEdit && weatherLayout?.layout === replay.layout && weatherLayout.weather !== replay.weather) q.set("p2_weather_from", weatherLayout.token);\n  if (meshEdit) for (const [key, value] of Object.entries(meshEdit)) q.set(key, value);')
     rep('    const res = await api("play?" + q); if (my !== playTicket) return;',
-        '    const res = await api("play?" + q); if (my !== playTicket) return;\n'
+        '    q.set("preview_client", previewClient);\n'
+        '    const res = await api("play?" + q, undefined, request.signal); if (my !== playTicket) return;\n'
+        '    if (manual && manualMeshesEnabled()) rememberManualAssets(res.picks);\n'
         '    $("p-c1").style.visibility = $("p-list").style.visibility = "";\n'
         '    if (res.p1p2_scene) $("p-scene").value = res.p1p2_scene;')
     rep('    $("p-status").textContent = "";\n  } catch (e) { if (my === playTicket)',
@@ -88,15 +113,25 @@ def patch_page(page, mesh_review=False):
         '      p1p2Start(meshEdit.p2_mesh_from, my);\n'
         '    }\n'
         '    if (my === playTicket)')
-    rep('const schedulePlay = () => { clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };','const schedulePlay = () => { ++playTicket; p1p2Reset(); clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };')
-    rep('$("f-play").addEventListener("input", playFields);','$("f-play").addEventListener("input", () => { ++playTicket; p1p2Reset(); playFields(); });')
+    rep('const schedulePlay = () => { clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };','const schedulePlay = () => { ++playTicket; previewRequest?.abort(); p1p2Reset(); clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };')
+    rep('$("f-play").addEventListener("input", playFields);',
+        '$("f-play").addEventListener("input", (e) => {\n'
+        '  if (e.target.id !== "p-label" || playMode() !== "manual") { ++playTicket; p1p2Reset(); }\n'
+        '  playFields();\n'
+        '});')
     photo_classes = 'const p1p2PhotoClasses = new Set(' + json.dumps(sorted(PHOTO_CLASSES)) + ');\n'
-    ui = (HERE/'p1p2_ui.js').read_text(encoding='utf-8')
+    from animal_donors import SOURCES
+    photo_classes += 'const p1p2AnimalClasses = new Set(' + json.dumps(sorted(SOURCES)) + ');\n'
+    rep('o.disabled = !manual;','o.disabled = !manual && !p1p2AnimalClasses.has(o.value);')
+    ui = "\n".join((HERE/name).read_text(encoding="utf-8")
+                   for name in ("p1p2_ui.js","rain_lab.js","rain_mentor.js","manual_mesh_ui.js"))
     rep('/* ---------- điều hướng ---------- */', photo_classes + ui + '\n/* ---------- điều hướng ---------- */')
     # The original P1 UI remains; only its default class is set to car when
     # a new dataset with that class is loaded. Other classes are not silently converted.
-    rep('      for (const o of $("p-label").options) if (r.meshes.includes(o.value)) o.dataset.mesh = "1";',
-        '      for (const o of $("p-label").options) if (r.meshes.includes(o.value)) o.dataset.mesh = "1";\n      if (playMode() === "p1" && [...$("p-label").options].some(o => o.value === "car")) $("p-label").value = "car";')
+    start = page.index('      $("p-label").replaceChildren')
+    end = page.index('      sequence = r.sequence;', start)
+    rep(page[start:end], '      await loadSyntheticMenus();\n')
+    rep('  playFields(); runPlay();\n}', '  configureNativeControls();\n  playFields(); runPlay();\n}')
     rep('  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)";',
         '  $("p-status").textContent = randomScene ? "Đang thử các scene ngẫu nhiên…" : p1p2Expected() ? "Đang kiểm tra vị trí và đồng bộ RGB…" : "Đang chạy…";')
     return page
@@ -531,14 +566,24 @@ class DiverseRGBEligibility:
         }
 
 
+class PreviewSuperseded(Exception):
+    pass
+
+
 class Bridge:
-    def __init__(self,app,project,bank,ai_python,threads,cycles_blender=None):
+    def check_preview(self):
+        preview = getattr(self.local, 'preview', None)
+        if preview and self.preview_requests.get(preview[0]) is not preview[1]:
+            raise PreviewSuperseded
+
+    def __init__(self,app,project,bank,ai_python,threads,cycles_blender=None, *, state_dir=None):
         self.app=app;self.project=project;self.bank=bank;self.ai=ai_python;self.threads=threads
+        app.GLTF_PREVIEW_CLASSES.update(DEMO_MESH_CLASSES | EXTRA_MESH_CLASSES)
         self.page=patch_page((project/'app.html').read_text(encoding='utf-8'),cycles_blender is not None);self.lock=threading.RLock();self.render_lock=threading.Lock();self.export_lock=threading.Lock();self.local=threading.local();self.snapshots=OrderedDict()
         # A synchronized session owns its outputs. The installed P1 project
         # can be read-only independently of this integration folder.
-        state = HERE / 'runs'
-        state.mkdir(exist_ok=True)
+        state = state_dir if state_dir is not None else HERE / 'runs'
+        state.mkdir(parents=True, exist_ok=True)
         self.tmp = tempfile.TemporaryDirectory(prefix='p1p2_', dir=state)
         self.root = Path(self.tmp.name)
         self.export_root = state / 'p1p2_review'
@@ -561,10 +606,10 @@ class Bridge:
             policy=getattr(self.local,'policy',None)
             if policy is None:return self.original_bank(name)
             bank=policy.expanded_bank();return bank,Counter(d['box']['label'] for d in bank)
-        def fit(d,p,b,scene,boxes,g,obst,why,info,free=False,max_dz=app.insert.MAX_DZ,contra=False):  # contra: luật xe ngược chiều của P1
+        def fit(d,p,b,scene,boxes,g,obst,why,info,free=False,max_dz=app.insert.MAX_DZ,contra=False):
             policy=getattr(self.local,'policy',None)
             if policy is not None:
-                return policy.corrected_fit(d,p,b,scene,boxes,g,obst,why,info,self.original_fit,free,max_dz,contra)
+                return policy.corrected_fit(d,p,b,scene,boxes,g,obst,why,info,self.original_fit,free,max_dz,contra=contra)
             return self.original_fit(d,p,b,scene,boxes,g,obst,why,info,free=free,max_dz=max_dz,contra=contra)
         def insert_one(ds,fid,bank,freq,mode,k,seed,balance=False,why=None,labels=None,picks=None,log=None):
             policy=getattr(self.local,'policy',None)
@@ -583,6 +628,7 @@ class Bridge:
             if getattr(self.local,'capture',False):self.local.result=r
             return r
         app.play_compute=capture
+        self.preview_requests = OrderedDict()
         self.mesh_review = None
         self.mesh_reviews = {}
         if cycles_blender is not None:
@@ -591,10 +637,12 @@ class Bridge:
             self.mesh_reviews = {label:MeshReview(self,cycles_blender,config) for label,config in
                                  mesh_configs(read(HERE/'runs/phase2c/asset_manifest.json')).items()}
             self.mesh_review = self.mesh_reviews["truck"]
+        from synthetic_assets import SyntheticAssets
+        self.synthetic_assets = SyntheticAssets(self)
 
     def mesh_for_token(self, token):
         # Token ownership survives switching class in the UI.
-        return next((service for service in self.mesh_reviews.values() if token in service.snapshots),None)
+        return next((service for service in self.mesh_reviews.values() if service.has_snapshot(token)),None)
     def close(self):
         import mesh
         mesh.get = self.original_mesh_get
@@ -616,7 +664,8 @@ class Bridge:
         return clean({'dataset':name, 'scene':scene, 'mode':mode, 'weather':app.weather_args(q), 'p2_policy':rgb_policy,
                       'seed':int(app.num(q,'seed',42,0,10**6)),
                       'k':len(picks) if mode == 'manual' else int(app.num(q,'k',3,1,6)),
-                      'labels':app.labels_arg(name,q.get('labels')) if mode in ('p1','b0') else [], 'picks':picks})
+                      'labels':app.labels_arg(name,q.get('labels')) if mode in ('p1','b0') else [], 'picks':picks,
+                      'random_mesh_label':val('p2_random_label')})
 
     @staticmethod
     def manual_sync(signature):
@@ -627,18 +676,19 @@ class Bridge:
                 and bool(picks) and all(p['label'] in supported and not any(k in p for k in ('free','pose','size','track'))
                                         for p in picks))
 
-    def play_random_scene(self, q):
+    def play_random_scene(self, q, mesh=None, mixed=False):
         import p2_render as renderer
 
         sig = self.signature(q)
-        require(sig['mode'] == 'p1' and sig['weather']['model'] == 'none'
-                and set(sig['labels']) <= PHOTO_CLASSES,
+        require(sig['mode'] == 'p1' and (mesh is not None or
+                sig['weather']['model'] == 'none' and set(sig['labels']) <= PHOTO_CLASSES),
                 'Thử scene ngẫu nhiên cần P1 ngẫu nhiên, trời quang và lớp hỗ trợ RGB.')
         frames = self.app.get_ds(sig['dataset'])['frames']
         current_group = frames[sig['scene']].get('group')
         candidates = {}
         for fid, frame in frames.items():
-            if fid != sig['scene'] and renderer.daylight(frame) and all(c in frame.get('cams', {}) for c in CAMERAS):
+            supported = renderer.mesh_lighting_supported(frame) if mesh else renderer.daylight(frame)
+            if fid != sig['scene'] and supported and all(c in frame.get('cams', {}) for c in CAMERAS):
                 candidates.setdefault(frame.get('group') or fid, []).append(fid)
         require(candidates, 'Không có khung hình ban ngày khác có đủ camera.')
         rng = secrets.SystemRandom()
@@ -648,22 +698,29 @@ class Bridge:
         frame_ids = [rng.choice(candidates[group]) for group in groups[:3]]
         best = None
         best_count = -1
+        if mixed:
+            from manual_mesh import play as place_mixed
+            def play(query):
+                return place_mixed(mesh,query,random_mixed=True)
+        else:
+            play = mesh.play if mesh else self.play
         for attempts, fid in enumerate(frame_ids, 1):
-            result = self.play({**q, 'scene': [fid]})
+            result = play({**q, 'scene': [fid]})
             token = result.get('p1p2_token')
             if token is None:
                 continue
-            report = self.render(token)
-            count = report.get('rendered_unique_objects', 0)
+            count = (sum(r['syn'] for r in result['boxes']) if mixed else
+                     len(result['mesh_review']['poses']) if mesh else
+                     self.render(token).get('rendered_unique_objects', 0))
             if count > best_count:
                 best, best_fid, best_count = result, fid, count
             if count >= sig['k']:
                 break
         require(best is not None, 'Không tạo được bản xem trước RGB cho các scene đã thử.')
-        with self.lock:
-            retained = best['p1p2_token'] in self.snapshots
+        with (mesh.lock if mesh else self.lock):
+            retained = best['p1p2_token'] in (mesh.snapshots if mesh else self.snapshots)
         if not retained:
-            best = self.play({**q, 'scene': [best_fid]})
+            best = play({**q, 'scene': [best_fid]})
         return {**best, 'p1p2_scene': best_fid, 'p1p2_random_attempts': attempts}
 
     def ensure_mask_session(self, ds):
@@ -756,6 +813,7 @@ class Bridge:
         app=self.app
         started = time.perf_counter()
         with app.COMPUTE:
+            self.check_preview()
             self.local.capture=True;self.local.result=None;self.local.policy=None
             try:
                 sig=self.signature(q);ds=app.get_ds(sig['dataset']);fr=ds['frames'][sig['scene']]
@@ -1090,8 +1148,106 @@ def handler(app,bridge):
                 if method=='GET' and mesh_token:
                     require(mesh is not None,'Mesh review snapshot expired.')
                 if method=='GET' and u.path=='/':return self.send(200,bridge.page.encode('utf-8'),'text/html; charset=utf-8')
+                if method == 'GET' and u.path == '/api/play':
+                    client = param('preview_client')
+                    bridge.local.preview = None
+                    if len(client) == 36:
+                        ticket = object()
+                        with bridge.lock:
+                            bridge.preview_requests[client] = ticket
+                            bridge.preview_requests.move_to_end(client)
+                            while len(bridge.preview_requests)>64:
+                                bridge.preview_requests.popitem(last=False)
+                        bridge.local.preview = (client,ticket)
+                native = getattr(bridge, 'av2_studio', None)
+                if native and method == 'GET' and u.path == '/api/play' and param('dataset') in app.NATIVE_DATASETS:
+                    try:
+                        return self.send(200, clean(native.play(q)))
+                    except (ValueError, KeyError) as exc:
+                        return self.send(409, {'error':str(exc)})
+                if native and param('token').startswith('av2-') and method == 'GET':
+                    token, camera, kind = param('token'), param('camera'), param('kind')
+                    with native.lock:
+                        if u.path == '/api/p1p2/render':
+                            return self.send(200, clean(native.report(token)))
+                        if u.path == '/api/p1p2/rgb':
+                            return self.send(200, native.image(token,camera,kind), 'image/jpeg')
+                        if u.path == '/api/p1p2/proof':
+                            return self.send(200, clean(native.proof(token,camera)))
+                        if u.path == '/api/p1p2/rain-proof':
+                            return self.send(200, clean(native.rain_proof(token,camera,param('control') or 'correct')))
+                        if u.path == '/api/p1p2/rain-layers':
+                            return self.send(200,clean(native.rain_layers(token)))
+                        if u.path == '/api/p1p2/rain-diagnostic' and param('mode')=='controlled':
+                            rate = app.num(q,"rate",25,1,200)
+                            return self.send(200, native.rain_diagnostic(token,camera or "ring_front_center",rate))
+                        if u.path == '/api/p1p2/rain-buffer':
+                            return self.send(200, native.buffer_image(token,camera,kind), 'image/png')
+                        if u.path == '/api/p1p2/rain-export':
+                            return self.send(200, native.rain_export(token,camera), 'application/zip',
+                                             [('Content-Disposition','attachment; filename="av2-rain-snapshot.zip"')])
+                        if u.path == '/api/p1p2/av2-cvat':
+                            return self.send(200, native.cvat(token), 'application/zip',
+                                             [('Content-Disposition','attachment; filename="av2-cvat-review.zip"')])
+                        return self.send(409, {'error':native.summary()['synthetic_capability']})
+                if method=='GET' and u.path in ('/api/av2/logs','/api/av2/frame','/api/av2/image'):
+                    av2 = getattr(bridge, 'av2_review', None)
+                    require(av2 is not None, 'AV2 dataset root is unavailable')
+                    with av2.lock:
+                        if u.path.endswith('/logs'):
+                            return self.send(200, av2.manifest())
+                        data, images = av2.preview(param('log'), int(param('sweep')), param('camera'),
+                                                   int(param('seed') or 42), float(param('rate') or 25))
+                    if u.path.endswith('/frame'):
+                        return self.send(200, clean(data))
+                    return self.send(200, images[param('kind')], 'image/jpeg')
+                if method=='GET' and u.path=='/api/p1p2/manual-catalog':
+                    return self.send(200,clean(bridge.synthetic_assets.catalog))
+                if method=='GET' and u.path=='/api/p1p2/manual-evidence':
+                    from manual_mesh import evidence
+                    require(mesh is not None and mesh_token,'Manual mesh snapshot required')
+                    return self.send(200,evidence(mesh,param('token')),'application/zip',
+                                     [('Content-Disposition','attachment; filename="manual-mesh-evidence.zip"')])
+                if method=='GET' and u.path=='/api/play' and param('mode')=='b0' and mesh and (
+                        param('p2_mesh_asset') or param('labels') in EXTRA_MESH_CLASSES):
+                    from manual_mesh import play
+                    if param('labels') in EXTRA_MESH_CLASSES:
+                        q['p2_random_label'] = q.pop('labels')
+                    return self.send(200,play(mesh,q,random_mixed=True))
                 if method == 'GET' and u.path == '/api/play' and q.get('mode', ['p1'])[0] in ('p1', 'manual'):
+                    if 'labels' in q:
+                        q['labels'] = list(dict.fromkeys(canonical_class(label) for label in q['labels']))
+                    if param('mode') == 'manual' and 'picks' in q:
+                        picks = json.loads(param('picks'))
+                        if isinstance(picks, list):
+                            for pick in picks:
+                                if isinstance(pick, dict) and isinstance(pick.get('label'), str):
+                                    pick['label'] = canonical_class(pick['label'])
+                            q['picks'] = [json.dumps(picks)]
                     random_p1 = param('mode') in ('','p1')
+                    if random_p1 and mesh is not None and param('p2_mesh_asset') and not param('labels'):
+                        selected = [label for label,rows in bridge.synthetic_assets.catalog.items()
+                                    if param('p2_mesh_asset') in rows]
+                        require(len(selected)==1,'ASSET_NOT_REGISTERED_FOR_SYNTHETIC_CLASS')
+                        q['labels'] = selected
+                    q.pop('p2_random_label', None)
+                    if random_p1 and mesh is not None:
+                        from animal_donors import SOURCES
+                        if q.get('labels') == [param('labels')] and (param('labels') in SOURCES or param('labels') in EXTRA_MESH_CLASSES):
+                            q['p2_random_label'] = q.pop('labels')
+                    if param('p2_weather_from'):
+                        from manual_mesh import play
+                        owner = bridge.mesh_for_token(param('p2_weather_from'))
+                        require(owner is not None,'Snapshot thời tiết đã hết hạn.')
+                        return self.send(200,play(owner,q,weather_from=param('p2_weather_from')))
+                    if not random_p1 and mesh is not None:
+                        from manual_mesh import play
+                        return self.send(200,play(mesh,q))
+                    if random_p1 and mesh is not None and not param('labels'):
+                        if param('random_scene')=='1':
+                            return self.send(200,bridge.play_random_scene(q,mesh=mesh,mixed=True))
+                        from manual_mesh import play
+                        return self.send(200,play(mesh,q,random_mixed=True))
                     mesh_requested = param('p2_policy')=='mesh_review'
                     labels = (app.labels_arg(param('dataset'),q.get('labels'))
                               if bridge.mesh_reviews and (random_p1 or mesh_requested) else [])
@@ -1102,6 +1258,8 @@ def handler(app,bridge):
                         require(mesh is not None,'Lớp đang chọn chưa có donor mesh đạt kiểm định.')
                         q['p2_mesh_camera_policy']=['review' if param('p2_policy')=='mesh_review' else 'strict']
                         q['p2_policy']=['mesh_review']
+                        if param('random_scene')=='1':
+                            return self.send(200,bridge.play_random_scene(q,mesh=mesh))
                         if (param('p2_find_frame')=='1' and param('p2_mesh_delete')!='1'
                             and not param('p2_mesh_from') and not param('p2_mesh_pose')):
                             return self.send(200,mesh.play_with_scene_search(q))
@@ -1110,8 +1268,25 @@ def handler(app,bridge):
                     return self.send(200, preview)
                 if method=='GET' and u.path=='/api/p1p2/render':
                     return self.send(200,mesh.report(param('token')) if mesh and mesh_token else bridge.render(param('token')))
+                if method=='GET' and u.path=='/api/p1p2/proof':
+                    return self.send(200,mesh.proof(param('token'),param('camera'),include_rain=param('objects_only')!='1') if mesh and mesh_token
+                                     else {'status':'NOT_VERIFIED','rows':[]})
+                if method=='GET' and u.path=='/api/p1p2/rain-diagnostic':
+                    require(mesh is not None and mesh_token,'Mesh review required')
+                    return self.send(200,mesh.rain_diagnostic(param('token'),param('mode'),param('rate')))
+                if method=='GET' and u.path=='/api/p1p2/rain-proof':
+                    require(mesh is not None and mesh_token,'Mesh review required')
+                    return self.send(200,mesh.rain_proof(param('token'),param('camera'),param('control')))
+                if method=='GET' and u.path=='/api/p1p2/rain-export':
+                    require(mesh is not None and mesh_token,'Mesh review required')
+                    return self.send(200,mesh.rain_export(param('token')),'application/zip',
+                                     [('Content-Disposition','attachment; filename="rain-snapshot.zip"')])
+                if method=='GET' and u.path=='/api/p1p2/rain-buffer':
+                    require(mesh is not None and mesh_token,'Mesh review required')
+                    return self.send(200,mesh.rain_buffer_image(param('token'),param('camera'),param('kind')),'image/png')
                 if method=='GET' and u.path=='/api/p1p2/cycles':
                     require(mesh is not None and mesh_token,'Mesh review required')
+                    require(not mesh.get(param('token')).get('manual_mesh'),'Đặt tay dùng Fast Preview.')
                     return self.send(200,mesh.cycles(param('token'),param('camera')))
                 if method=='GET' and u.path=='/api/p1p2/rgb':
                     args=param('token'),param('camera'),param('kind')
@@ -1123,39 +1298,108 @@ def handler(app,bridge):
                 if method=='POST' and u.path=='/api/p1p2/review':
                     require(self.headers.get('Content-Type')=='application/json','JSON required');n=int(self.headers.get('Content-Length','0'));require(0<n<=1024,'Invalid body size');body=json.loads(self.rfile.read(n))
                     token = body.get('token')
+                    if native and str(token).startswith('av2-'):
+                        with native.lock:
+                            return self.send(200,native.review(token,body.get('decision')))
                     reviewer = bridge.mesh_for_token(token) if str(token).startswith('mesh-review-') else bridge
                     require(reviewer is not None,'Mesh review snapshot expired.')
                     return self.send(200,reviewer.visual_review(body.get('token'),body.get('decision')))
                 if method=='POST' and u.path=='/api/play/export':
                     require(self.headers.get('Content-Type')=='application/json','JSON required');n=int(self.headers.get('Content-Length','0'));require(0<n<=1024*1024,'Invalid body size');body=json.loads(self.rfile.read(n))
+                    if native and (body.get('dataset') in app.NATIVE_DATASETS
+                                   or str(body.get('p1p2_token')).startswith('av2-')):
+                        return self.send(409, {'error':native.summary()['synthetic_capability']})
                     if str(body.get('p1p2_token')).startswith('mesh-review-'):
                         mesh = bridge.mesh_for_token(body.get('p1p2_token'))
                         require(mesh is not None,'Mesh review unavailable')
                         return self.send(200,mesh.export(body,self.headers.get('Cookie')))
                     require(body.get('p2_policy')!='mesh_review','Cần snapshot Truck Mesh đã duyệt.')
+                    require(body.get('mode')!='manual' or mesh is None,
+                            'Đặt tay GLB chỉ xuất bằng chứng từ snapshot đồng bộ.')
                     use_bridge = (body.get('mode','p1') == 'p1'
                                   or body.get('mode') == 'manual' and bridge.manual_sync(bridge.signature(body)))
                     result = (bridge.export(body, self.headers.get('Cookie')) if use_bridge
                               else app.quick_export(body, self.headers.get('Cookie')))
                     return self.send(200,result)
                 return super().route(method)
-            except (BrokenPipeError,ConnectionResetError):return
+            except (PreviewSuperseded,BrokenPipeError,ConnectionResetError,ConnectionAbortedError):return
             except Exception as e:
                 traceback.print_exc();return self.send(400,{'error':str(e)})
     return H
 
+def configure_batch_metadata(app):
+    def read_meta(rid):
+        path = app.run_dir(rid) / 'meta.json'
+        try:
+            return read(path)
+        except UnicodeDecodeError:
+            # Existing Windows batches used the platform's default encoding.
+            return json.loads(path.read_text())
+
+    def write_meta(meta):
+        path = app.RUNS / meta['id'] / 'meta.json'
+        temporary = path.with_name(f'.meta-{secrets.token_hex(8)}.tmp')
+        try:
+            write(temporary, meta)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def list_runs():
+        rows = []
+        for path in sorted(app.RUNS.glob('*/meta.json'), reverse=True):
+            try:
+                row = read_meta(path.parent.name)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                # Leave an incomplete historical batch in place for recovery.
+                continue
+            if row['status'] == 'running' and app.JOB['id'] != row['id']:
+                row.update(status='error', error='Máy chủ đã dừng khi lô đang chạy.')
+            rows.append(row)
+        return rows
+
+    app.read_meta, app.write_meta, app.list_runs = read_meta, write_meta, list_runs
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--project',type=Path,required=True);p.add_argument('--bank-dir',type=Path,required=True);p.add_argument('--ai-python',type=Path,required=True);p.add_argument('--threads',type=int,default=4);p.add_argument('--port',type=int,default=8933);p.add_argument('--cvat',default='http://localhost:8080')
     p.add_argument('--cycles-blender',type=Path,help='Portable Blender executable for optional mesh review')
-    p.add_argument('--assets',type=Path,help='Thư mục assets GLB (thay cho E:/BuildPhase/assets trong manifest); tiến trình con p2_render cũng dùng')
+    p.add_argument('--runs-dir',type=Path,help='Writable directory for Studio batches and quick exports')
+    p.add_argument('--assets',type=Path,help='Root of the GLB asset bank')
+    p.add_argument('--av2-root',type=Path,help='Local Argoverse 2 Sensor dataset root')
     a=p.parse_args()
-    if a.assets:os.environ['P1P2_ASSETS']=str(a.assets.resolve())
+    if a.assets: os.environ['P1P2_ASSETS'] = str(a.assets.resolve())
     require(1<=a.threads<=16 and 1024<=a.port<=65535,'Invalid threads/port');require(re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:[0-9]+)?',a.cvat),'CVAT must be local');require(a.ai_python.is_file(),'Missing AI Python: '+str(a.ai_python))
     require(Path(sys.executable).resolve()==a.ai_python.resolve(),'Run this launcher with the camera-ai Python (same as --ai-python).')
     project=a.project.resolve();sys.path.insert(0,str(project));import app
     require(Path(app.__file__).resolve()==project/'app.py','Incorrect P1 source');app.PORT=a.port;app.CVAT=a.cvat
+    runs_dir = a.runs_dir
+    if runs_dir is None:
+        try:
+            app.RUNS.mkdir(parents=True, exist_ok=True)
+            probe = app.RUNS / ('.studio-write-test-' + secrets.token_hex(8))
+            probe.mkdir()
+            probe.rmdir()
+        except PermissionError:
+            # The project can be shared read-only while the Studio workspace is writable.
+            runs_dir = HERE / 'runs' / 'studio_batches'
+    if runs_dir is not None:
+        app.RUNS = runs_dir.resolve()
+        app.RUNS.mkdir(parents=True, exist_ok=True)
+        app.QUICK = app.RUNS / 'quick'
+    print(f'Studio batches: {app.RUNS}', flush=True)
+    configure_batch_metadata(app)
     bridge=Bridge(app,project,a.bank_dir.resolve(),a.ai_python.resolve(),a.threads,
-                  a.cycles_blender.resolve() if a.cycles_blender else None)
+                  a.cycles_blender.resolve() if a.cycles_blender else None,
+                  state_dir=app.RUNS / 'p1p2_state' if runs_dir is not None else None)
+    av2_root = a.av2_root or HERE.parents[1]/'datasets'/'argoverse2-mini'
+    if a.av2_root is not None or (av2_root/'val').is_dir():
+        from av2_adapter import Av2Dataset
+        from av2_rain import Av2Review
+        from av2_studio import Av2Studio
+        dataset = Av2Dataset(av2_root)
+        bridge.av2_review = Av2Review(dataset)
+        bridge.av2_studio = Av2Studio(app, dataset, clean, bridge)
     server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(app,bridge));server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

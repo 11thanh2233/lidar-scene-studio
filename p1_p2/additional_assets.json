@@ -1,0 +1,582 @@
+{
+  "Northern_Red_Oak_Branch": {
+    "label": "branch",
+    "path": "branch/candidates/Northern_Red_Oak_Branch/Northern_Red_Oak_Branch.glb",
+    "sha256": "e9ac4d1bcd04b16d01eabf174c505f85a3c7c97895c80f203c24b61ab6197200",
+    "license_sha256": "5068f0c6b7e76c0775ae8f7410148792bb59d6896feea71b74edab0a1a7c7651",
+    "credit": [
+      "https://skfb.ly/oUOzQ",
+      "PlantCatalog",
+      "PlantCatalog",
+      "https://sketchfab.com/3d-models/realistic-hd-northern-red-oak-branch-13-131a4b58b4c648139d4a6ef73d8b5e87"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.48,
+    "contact": "base",
+    "dimensions_m": [
+      1.29921,
+      1.11238,
+      0.50393
+    ]
+  },
+  "Oak_Tree": {
+    "label": "oak_tree",
+    "path": "branch/candidates/Oak_Tree/Oak_Tree.glb",
+    "sha256": "e4d16bf3b805820eceead2bde08518c15a423830e4f0121274fd34f61db39a97",
+    "license_sha256": "70ad5984d48ae11dfd49067455c1e732752b84fd1d172f98e2e82f35688c0f51",
+    "credit": [
+      "https://sketchfab.com/3d-models/oak-tree-376eef142dde4a9e8e7705bbec2de75a",
+      "Control Shifté",
+      "Guillaume Bru",
+      "https://sketchfab.com/3d-models/oak-tree-376eef142dde4a9e8e7705bbec2de75a"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.2,
+    "contact": "base",
+    "dimensions_m": [
+      2.17587,
+      2.0625,
+      2.00098
+    ],
+    "review_only": true
+  },
+  "Tree_Branch": {
+    "label": "branch",
+    "path": "branch/candidates/Tree_Branch/Tree_Branch.glb",
+    "sha256": "1eb1d26ea1366921862d1345b274288ed8e52bd01ef1dc07ed8473bdddd8e178",
+    "license_sha256": "1b61c16b9d6607857552b6e85ec53d89cc04c734b501c2ea177636b5afe316bf",
+    "credit": [
+      "https://skfb.ly/oypJT",
+      "Angelina",
+      "Angelina",
+      "https://sketchfab.com/3d-models/tree-branch-ca41052787a44ba1a2bd4b9cd548ad5a"
+    ],
+    "axis": [
+      1,
+      0,
+      0
+    ],
+    "scale": 0.13,
+    "contact": "base",
+    "dimensions_m": [
+      1.90574,
+      1.03421,
+      1.45848
+    ]
+  },
+  "Cardboard_Box": {
+    "label": "cargo_box",
+    "path": "cargo_box/candidates/Cardboard_Box/Cardboard_Box.glb",
+    "sha256": "fbbcc5442877df1359aef521256c8681e3d73a2f29107c49a7083cfdc87110a0",
+    "license_sha256": "6d06454880ef00cd0c8488c4eedc520e6b45004596213c4a0091aa49d64f8036",
+    "credit": [
+      "https://skfb.ly/oZ8S9",
+      "furkandgn",
+      "furkandgn",
+      "https://sketchfab.com/3d-models/cardboard-box-cac3c6a666174fbdb217a2475d04c7cb"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 1.0,
+    "contact": "base",
+    "dimensions_m": [
+      0.33486,
+      0.46306,
+      0.28869
+    ]
+  },
+  "Closed_Carton_Box": {
+    "label": "cargo_box",
+    "path": "cargo_box/candidates/Closed_Carton_Box/Closed_Carton_Box.glb",
+    "sha256": "4d8be02f7bc526a704e88055e7d88a55ccaad601c9e920d4ee84aef94185fe19",
+    "license_sha256": "a96d631b1de9b5f174e1406ece249f48169c1723d09dc2d057085ed1c7e31993",
+    "credit": [
+      "https://skfb.ly/pMPJn",
+      "Alpha",
+      "Alpha",
+      "https://sketchfab.com/3d-models/closed-carton-box-3d-model-8597f5c6666c4dbfb359f44e4ed35f6f"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.18,
+    "contact": "base",
+    "dimensions_m": [
+      0.54,
+      0.54,
+      0.54
+    ]
+  },
+  "Wood_Box": {
+    "label": "cargo_box",
+    "path": "cargo_box/candidates/Wood_Box/Wood_Box.glb",
+    "sha256": "d8b0a1005caf24896b409a5155cd60d0bd12038485a1b25851471680488f5235",
+    "license_sha256": "1201e216b62b39c8dc9a56470ad123fabaed51e8c44a762a4153ea94240414e2",
+    "credit": [
+      "https://skfb.ly/6RvDJ",
+      "DZs",
+      "DZs",
+      "https://sketchfab.com/3d-models/wood-box-e77ad5f736e24e049ca69341a302b3a2"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.7,
+    "contact": "base",
+    "dimensions_m": [
+      0.82336,
+      0.63874,
+      0.65101
+    ]
+  },
+  "Deer_3D_Model": {
+    "label": "deer",
+    "path": "deer/candidates/Deer_3D_Model/Deer_3D_Model.glb",
+    "sha256": "f4636552b213a6ea442fa6e97b48ea5f1a2cdd627ff2d0cee6129b0806b85f37",
+    "license_sha256": "48d8c7f1c99dced0fc6da3ee45d511b04f7031042422b4aa76d85cd19eb6d8ff",
+    "credit": [
+      "https://skfb.ly/pIrxS",
+      "iRahulRajput",
+      "iRahulRajput",
+      "https://sketchfab.com/3d-models/deer-3d-model-80c6ff0b6f8541aaa0b3fc23627b062f"
+    ],
+    "axis": [
+      -1,
+      0,
+      0
+    ],
+    "scale": 1.55,
+    "contact": "base",
+    "dimensions_m": [
+      1.31945,
+      0.56571,
+      1.55
+    ]
+  },
+  "Male_Deer": {
+    "label": "deer",
+    "path": "deer/candidates/Male_Deer/Male_Deer.glb",
+    "sha256": "0aefc6d26241b067d8fa2af3b38e4e86a8bf73f19eb107d90ac213ee3477d15a",
+    "license_sha256": "1ddfedf25e858a392af6b902e419757fc122ef00dfb8b20484efdbd18bd41343",
+    "credit": [
+      "https://skfb.ly/pNYPw",
+      "iRahulRajput",
+      "iRahulRajput",
+      "https://sketchfab.com/3d-models/male-deer-animal-3d-model-free-0793c1cf39464dd19fbda9a07c27902e"
+    ],
+    "axis": [
+      0,
+      0,
+      -1
+    ],
+    "scale": 1.6,
+    "contact": "centered_corners",
+    "dimensions_m": [
+      1.15596,
+      0.63862,
+      1.6
+    ]
+  },
+  "Realistic_Deer": {
+    "label": "deer",
+    "path": "deer/candidates/Realistic_Deer/Realistic_Deer.glb",
+    "sha256": "3d6f5ec672c1f5362bb24e9eafc1b8c99b95c898ccffd2790207df7bae9f7fa7",
+    "license_sha256": "745432ea5ac72d9747df50da3cfbf6573cfed6201580fd3ff7ae4ae082aebfc8",
+    "credit": [
+      "https://skfb.ly/pMFVT",
+      "iRahulRajput",
+      "iRahulRajput",
+      "https://sketchfab.com/3d-models/realistic-deer-character-3d-model-free-c8552acf73764d0da287d135693922f9"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 1.0,
+    "contact": "base",
+    "dimensions_m": [
+      1.0328,
+      1.23447,
+      1.7
+    ]
+  },
+  "Dog_Dachshund": {
+    "label": "dog",
+    "path": "dog/candidates/Dog_Dachshund/Dog_Dachshund.glb",
+    "sha256": "8f1f846b317f5f9fe7d6721d5fe8be3656e1c56377b5425c4a03d1d813039a89",
+    "license_sha256": "29edd84b9c07d06179c658616d4dc43a28ec560f3fe5212905ebb248464f48f8",
+    "credit": [
+      "https://skfb.ly/6VWEL",
+      "PAndras",
+      "PAndras",
+      "https://sketchfab.com/3d-models/dog-dachshund-tacsko-046f4d21810e4bf68feabe393a6b83cf"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.135,
+    "contact": "centered_corners",
+    "dimensions_m": [
+      0.81136,
+      0.21165,
+      0.37994
+    ]
+  },
+  "Dog_Pooping": {
+    "label": "dog",
+    "path": "dog/candidates/Dog_Pooping/Dog_Pooping.glb",
+    "sha256": "583b209253da2d4154164ce527ff08e5eb08889b3a2246259b02023a18ced386",
+    "license_sha256": "252e191e58a3df79fb31a16660aab75bd387759b9db9324785c4610a793bb91f",
+    "credit": [
+      "https://skfb.ly/COpQ",
+      "JuanG3D",
+      "JuanG3D",
+      "https://sketchfab.com/3d-models/dog-pooping-d342e579c0e34bbb89648d7ebdde0797"
+    ],
+    "axis": [
+      -1,
+      0,
+      0
+    ],
+    "scale": 0.63,
+    "contact": "base",
+    "dimensions_m": [
+      0.86698,
+      0.19471,
+      0.49643
+    ]
+  },
+  "Zombie_Dog": {
+    "label": "zombie_dog",
+    "path": "dog/candidates/Zombie_Dog/Zombie_Dog.glb",
+    "sha256": "d93944e4b2628bc6c09a0995c7728e626c026408958acbdb7efec487cd6c030d",
+    "license_sha256": "67c69af39f9650950049e24f4c7baa39c0c3a5a28adfd9e9a2c326c42c867929",
+    "credit": [
+      "https://skfb.ly/6SNZC",
+      "Long Nguyễn",
+      "Long Nguyễn",
+      "https://sketchfab.com/3d-models/zombie-dog-a0570f82ac974a6bb3214364b0e2b16d"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.007,
+    "contact": "base",
+    "dimensions_m": [
+      0.82865,
+      0.28315,
+      0.80084
+    ],
+    "review_only": true
+  },
+  "Boer_Goat": {
+    "label": "goat",
+    "path": "groat/candidates/Boer_Goat/Boer_Goat.glb",
+    "sha256": "a2aa230cc5f3af283acc35bc2d35caee05e0e05f30cec9a5fe912fe2f5fc5ba0",
+    "license_sha256": "724d92b1797b33ea0e803cf18b7072cc3c9fd027a068339e44f2b95f323ec8d5",
+    "credit": [
+      "https://skfb.ly/pKZrQ",
+      "iRahulRajput",
+      "iRahulRajput",
+      "https://sketchfab.com/3d-models/boer-goat-3d-model-free-d9a3eea388624b6cb6455ddee8866104"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.77,
+    "contact": "centered_corners",
+    "dimensions_m": [
+      1.47055,
+      0.46879,
+      1.07149
+    ]
+  },
+  "Goat_Warrior": {
+    "label": "goat_warrior",
+    "path": "groat/candidates/Goat_Warrior/Goat_Warrior.glb",
+    "sha256": "81b8133aaf7ee04ce283221a396e853e7ae253ae7cf95641a284f2449346b1e6",
+    "license_sha256": "7c479a63b881618ff7f93f925c5133947dab479d9ae9d9267359e505c089b383",
+    "credit": [
+      "https://skfb.ly/pNzw7",
+      "iRahulRajput",
+      "iRahulRajput",
+      "https://sketchfab.com/3d-models/goat-warrior-character-3d-model-free-64bd20652ad54d89876d2b088ace6551"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.94,
+    "contact": "feet",
+    "dimensions_m": [
+      0.95514,
+      0.9882,
+      1.79353
+    ],
+    "review_only": true
+  },
+  "Himalayan_Mountain_Goat": {
+    "label": "goat",
+    "path": "groat/candidates/Himalayan_Mountain_Goat/Himalayan_Mountain_Goat.glb",
+    "sha256": "c2bbe322816848ed04a622117d11cd111530a0c76c0f0e92ed42c7d6398bafc7",
+    "license_sha256": "6c4c05f894fd82669467fab039ee00d4a3df9e3c65bdcdae6399534221c81002",
+    "credit": [
+      "https://skfb.ly/oFsZW",
+      "all of life",
+      "nathaniel",
+      "https://sketchfab.com/3d-models/himalayan-mountain-goat-a99b96b33ce144ce83d5bafbbe6f1819"
+    ],
+    "axis": [
+      0.4,
+      0,
+      0.916515
+    ],
+    "scale": 2.9,
+    "contact": "centered_corners",
+    "dimensions_m": [
+      1.50593,
+      0.62592,
+      1.2283
+    ]
+  },
+  "Lightning_Mcqueen_Wheels": {
+    "label": "tire",
+    "path": "tire/candidates/Lightning_Mcqueen_Wheels/Lightning_Mcqueen_Wheels.glb",
+    "sha256": "dfcf3b44f3dc3dc11c6e07a6954ab0f72150055bb95afdd36cf3d5d27960144d",
+    "license_sha256": "98efc8730c9cc780a2c74472be31818a1a7b528532967d492196a320c44b97cd",
+    "credit": [
+      "https://skfb.ly/oyZUq",
+      "Beneth Mangasar Borromeo",
+      "benjamin514",
+      "https://sketchfab.com/3d-models/lightning-mcqueen-wheels-rim-and-tires-6bd6b150d140404c9fe9afbdb50e4a7a"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.21,
+    "contact": "base",
+    "dimensions_m": [
+      0.74924,
+      0.35528,
+      0.74924
+    ]
+  },
+  "Rust_Wheel": {
+    "label": "tire",
+    "path": "tire/candidates/Rust_Wheel/Rust_Wheel.glb",
+    "sha256": "f6006ee9b7f4328d755c9e4893f690b276cef62b3a43233c970dfda9788806ad",
+    "license_sha256": "5ca71833432e70022baefd055bc989d7fa35aba59bc9e3f1c52da79a191c0948",
+    "credit": [
+      "https://skfb.ly/oquJt",
+      "onlymorozov",
+      "onlymorozov",
+      "https://sketchfab.com/3d-models/rust-wheel-355bc1bceb1e46d5a0b80585da1ea084"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 1.0,
+    "contact": "base",
+    "dimensions_m": [
+      0.30838,
+      0.80765,
+      0.80764
+    ]
+  },
+  "Wheel_Car": {
+    "label": "tire",
+    "path": "tire/candidates/Wheel_Car/Wheel_Car.glb",
+    "sha256": "b0b354b015ad3cc970a72e3dfb71c9ae94ad298780b3daa0a733c9d402c61c4d",
+    "license_sha256": "6eb1e1cab2e05965d83941b85ae3b720bc094cfdc54cb9206e8b9f51cfceaf32",
+    "credit": [
+      "https://skfb.ly/pCA7Y",
+      "Gerhald",
+      "Gerhald",
+      "https://sketchfab.com/3d-models/wheel-car-a1e6f9ded9cd4f0c87eec420594e8c09"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.84,
+    "contact": "base",
+    "dimensions_m": [
+      0.26446,
+      0.80479,
+      0.80479
+    ]
+  },
+  "Gerobak_Lumpia": {
+    "label": "vendor_cart",
+    "path": "vendor_cart/candidates/Gerobak_Lumpia/Gerobak_Lumpia.glb",
+    "sha256": "8a441559a9e8fc6d518e1a6f0fdba5b5b905c605f58cd04e797af1a53a3f5cb5",
+    "license_sha256": "e61d075f0841961b7e11b8439ff6b745b8d976e4f361900cdf01046052d08e49",
+    "credit": [
+      "https://skfb.ly/6TVtM",
+      "billionlioe",
+      "billionlioe",
+      "https://sketchfab.com/3d-models/gerobak-lumpia-bca4551289cb456dbf2de4ed91e4acfc"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.005,
+    "contact": "base",
+    "dimensions_m": [
+      2.22621,
+      1.32945,
+      1.8705
+    ]
+  },
+  "Mobile_Street_Coffee_Kiosk": {
+    "label": "vendor_cart",
+    "path": "vendor_cart/candidates/Mobile_Street_Coffee_Kiosk/Mobile_Street_Coffee_Kiosk.glb",
+    "sha256": "3620cc33fdc954f7de1faafde138607ebd7178a0e79351d0337dc3b9f2be861b",
+    "license_sha256": "827a2ed950868aad404c54b1a71ce78ee7e09e20fdc9433b50a3d3f7b7dd4406",
+    "credit": [
+      "https://skfb.ly/pITTW",
+      "KidBi-Gaming",
+      "KidBi-Gaming",
+      "https://sketchfab.com/3d-models/mobile-street-coffee-kiosk-low-poly-b502d7b300fd46269952b0e71e37a9d2"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.9,
+    "contact": "base",
+    "dimensions_m": [
+      1.98875,
+      1.13905,
+      2.32778
+    ]
+  },
+  "Baby_Standing": {
+    "label": "baby_standing",
+    "path": "baby_standing/candidates/Baby_Standing/Baby_Standing.glb",
+    "sha256": "a399df8a00e39ee250bfc78f73ee2dea3110aa023d4f650fd0f78e8eff2a857b",
+    "license_sha256": "520a51e7415a55f3e8f385dd5eb9882d6764ab03b60e2e6b07a6dd76165500ff",
+    "credit": [
+      "https://skfb.ly/pMEJ9",
+      "iRahulRajput",
+      "iRahulRajput",
+      "https://sketchfab.com/3d-models/baby-standing-3d-model-free-a6258c8c73a74551b12922be2b97230e"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.45,
+    "contact": "feet",
+    "dimensions_m": [
+      0.24595919698476792,
+      0.4809280425310135,
+      0.8537494629621506
+    ]
+  },
+  "Construction_Debris_3D_Scan": {
+    "label": "debris",
+    "path": "debris/candidates/Construction_Debris_3D_Scan/Construction_Debris_3D_Scan.glb",
+    "sha256": "44a324617f59a9b7e5e4c85abeb28015d0b286697aae63e69730fcb4d375980f",
+    "license_sha256": "2f081f9d812b9fc8b6d44494478ac74d89dd6c215afc8df6220f5124c3171c76",
+    "credit": [
+      "https://skfb.ly/oHKWr",
+      "Ramzi Sfeir",
+      "rzsfeir",
+      "https://sketchfab.com/3d-models/3d-scan-construction-debris-6c6d298a0c7d4c2792788fdb924df6ee"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 1.0,
+    "contact": "base",
+    "dimensions_m": [
+      26.660078048706055,
+      22.025598526000977,
+      6.102353215217592
+    ],
+    "reason": "SITE_SCALE_SCAN_26_66_X_22_03_M_REQUIRES_SEGMENTATION_BEFORE_ROADSIDE_INSERTION"
+  },
+  "Construction_Debris_Bricks": {
+    "label": "debris",
+    "path": "debris/candidates/Construction_Debris_Bricks/Construction_Debris_Bricks.glb",
+    "sha256": "ab54f02a57ca189b8199a97e54440b144ed192543802c074b02761c2ef095e58",
+    "license_sha256": "65289eac1d2170b4c1c80c1981c07bc7f0dc9a42b786bb434471fbd4eb9afe74",
+    "credit": [
+      "https://skfb.ly/ooNEv",
+      "-Arthur-",
+      "Arthur.Zim",
+      "https://sketchfab.com/3d-models/low-poly-heap-of-construction-debris-bricks-042bc78e7d1d4275b3cd87e97f35d11c"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.5,
+    "contact": "base",
+    "dimensions_m": [
+      2.047304789720577,
+      1.5678935647010803,
+      0.6369923231040308
+    ]
+  },
+  "Roof_Rubble_Pile_Debris": {
+    "label": "debris",
+    "path": "debris/candidates/Roof_Rubble_Pile_Debris/Roof_Rubble_Pile_Debris.glb",
+    "sha256": "9f8a635cdfb1f6a8155a7f853ebd74914481c958cc334be09d92c8559b23638e",
+    "license_sha256": "da9abb2646609fe8eecf38b237e2e3f11b7d8499d8ce95b56882cfbf44305fa4",
+    "credit": [
+      "https://skfb.ly/oDsDW",
+      "Pers Scans",
+      "Per's Scan Collection",
+      "https://sketchfab.com/3d-models/roof-rubble-pile-debris-tiles-scan-c7544d9183c24ed3a716f8255536afa8"
+    ],
+    "axis": [
+      0,
+      0,
+      1
+    ],
+    "scale": 0.35,
+    "contact": "base",
+    "dimensions_m": [
+      2.3509415745735165,
+      2.1109233140945434,
+      0.37781624495983124
+    ]
+  }
+}

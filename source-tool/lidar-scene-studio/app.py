@@ -56,7 +56,7 @@ QUICK_FILES = ("task.zip", "annotations.zip")
 MEM: dict = {}   # point cloud vừa tính, cho cvatio đọc qua đường dẫn "mem:<id frame>" mà không phải ghi ra đĩa
 core.READERS["mem"] = lambda key, fr: MEM[key]
 RUN_ID = re.compile(r"^[0-9]{4}-[0-9]{6}-(b0|p1)$")
-FILES = {"cvat/task.zip", "cvat/annotations.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png", "dataset_card.md"}
+FILES = {"cvat/task.zip", "cvat/annotations.zip", "cvat/av2_review.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png", "dataset_card.md"}
 SCENARIOS = ROOT / "scenarios"   # các bản mô tả cảnh mẫu (scenespec.py)
 MCP_LOG = RUNS / "mcp_calls.jsonl"   # mcp_server.py ghi, màn Nhật ký MCP đọc
 REVIEW_FIELDS = ["reviewer", "scene", "verdict", "reasons", "seconds", "note"]
@@ -76,8 +76,11 @@ def cached(key, path: Path, make):
     return _cache[key][1]
 
 
+NATIVE_DATASETS = {}
+
+
 def dataset_names() -> list[str]:
-    return sorted(p.name for p in DATA.glob("*.json"))
+    return sorted({p.name for p in DATA.glob("*.json")} | NATIVE_DATASETS.keys())
 
 
 def ds_path(name: str) -> Path:
@@ -88,11 +91,15 @@ def ds_path(name: str) -> Path:
 
 
 def get_ds(name: str) -> dict:
+    if name in NATIVE_DATASETS:
+        return NATIVE_DATASETS[name].scene_index()
     p = ds_path(name)
     return cached(("ds", name), p, lambda: load_ds(p))
 
 
 def ds_summary(name: str) -> dict:
+    if name in NATIVE_DATASETS:
+        return NATIVE_DATASETS[name].summary()
     def make():
         ds = get_ds(name)
         frames = list(ds["frames"].values())
@@ -187,6 +194,8 @@ def bank_exclude(body: dict) -> dict:
 # ---------------------------------------------------------------- bản mô tả cảnh: số liệu cho AI đọc, thử, mẫu
 def ds_brief(name: str) -> dict:
     """Thứ AI cần biết về một bộ dữ liệu trước khi viết bản mô tả cảnh. Dựng kho vật nên lần đầu mất chừng 15 giây."""
+    if name in NATIVE_DATASETS:
+        return NATIVE_DATASETS[name].brief()
     def make():
         ds = get_ds(name)
         frames = list(ds["frames"].values())
@@ -241,7 +250,7 @@ def frame_brief(name: str, fid: str, image: bool = False) -> dict:
             grid[f"{an} {ln}"] = {"road_m2": int(cell.sum()), "free_m2": int((cell & ~taken).sum())}
     drive = scenespec.drive_side({}, fr)
     out = {"frame": fid, "group": fr.get("group"), "desc": fr.get("desc", ""), "location": fr.get("location"),
-           "has_map": bool(ds.get("map_root") and fr.get("pose")), "drive_side": drive, "road_m2": int(g.road.sum()),
+           "has_map": bool(fr.get("native_map") or ds.get("map_root") and fr.get("pose")), "drive_side": drive, "road_m2": int(g.road.sum()),
            "objects": objs[:60], "objects_total": len(objs), "road_ahead": grid,
            "zone_cells": {z: int(len(scenespec.cells(z, g, fwd, drive=drive))) for z in scenespec.ZONES},
            "note": "ahead_m > 0 is in front of the ego vehicle; left_m > 0 is to its left; heading_deg is relative to the ego heading."}
@@ -254,7 +263,8 @@ def frame_brief(name: str, fid: str, image: bool = False) -> dict:
 
 def spec_reference() -> dict:
     return {"reference": scenespec.REFERENCE, "meshes": mesh.names(),
-            "scenarios": [{"file": f.name, "spec": json.loads(f.read_text())} for f in sorted(SCENARIOS.glob("*.json"))]}
+            "scenarios": [{"file": f.name, "spec": json.loads(f.read_text(encoding="utf-8"))}
+                          for f in sorted(SCENARIOS.glob("*.json"))]}
 
 
 def spec_preview(body: dict) -> dict:
@@ -348,13 +358,16 @@ def write_card(meta: dict, d: Path):
 
 
 # ---------------------------------------------------------------- hiển thị point cloud
-def pack(pts: np.ndarray, g, syn: list[dict]) -> str:
+def pack(pts: np.ndarray, g, syn: list[dict], *, owners=None) -> str:
     """Điểm trong ô ±60 m -> base64 của float32 [x, y, cao hơn mặt đất, số thứ tự vật chèn chứa điểm (0 = không)]."""
     keep = (np.abs(pts[:, :2]).max(1) < VIEW_M) & (np.linalg.norm(pts[:, :3], axis=1) > 1.0)
     p = pts[keep]
-    owner = np.zeros(len(p), np.float32)
-    for i, b in enumerate(syn):
-        owner[in_box(p, b)] = i + 1
+    if owners is None:
+        owner = np.zeros(len(p), np.float32)
+        for i, b in enumerate(syn):
+            owner[in_box(p, b)] = i + 1
+    else:
+        owner = owners[keep]
     out = np.column_stack([p[:, 0], p[:, 1], p[:, 2] - g.z(p[:, 0], p[:, 1]), owner]).astype("<f4")
     return base64.b64encode(out.tobytes()).decode()
 
@@ -366,6 +379,7 @@ def geom(b: dict) -> dict:
 def geom3(b: dict, g) -> dict:
     """geom + chiều cao hộp và độ cao đáy hộp so với mặt đất tại chỗ, cho khung xem 3D."""
     return {**geom(b), "label": b["label"], "height": round(float(b["height"]), 3),
+            "pitch": float(b.get("pitch",0.)), "roll": float(b.get("roll",0.)),
             "base": round(float(b["z"] - b["height"] / 2 - g.z(b["x"], b["y"])), 3)}
 
 
@@ -423,6 +437,9 @@ def labels_arg(name: str, v) -> list[str]:
     return v
 
 
+GLTF_PREVIEW_CLASSES = set()
+
+
 def picks_arg(name: str, v) -> list[dict]:
     """Các điểm đặt tay của một scene, toạ độ mét trong hệ cảm biến: [{x, y, label, yaw, free, pose, size, track, contra}].
     free = cảnh tai nạn (bỏ luật vị trí); pose = side | roof (vật lật); size, track = cùng một vật qua nhiều frame."""
@@ -450,7 +467,8 @@ def picks_arg(name: str, v) -> list[dict]:
         raise ValueError("Vị trí đặt tay sai định dạng.") from None
     if len(out) > MAX_PICKS or not all(math.isfinite(p["x"] + p["y"] + (p["yaw"] or 0)) and max(abs(p["x"]), abs(p["y"])) <= VIEW_M for p in out):
         raise ValueError(f"Tối đa {MAX_PICKS} vị trí mỗi scene, mỗi vị trí trong ô ±{VIEW_M:.0f} m.")
-    labels_arg(name, [p["label"] for p in out if p["label"] not in mesh.names()])  # lớp mô hình 3D không nằm trong dữ liệu
+    mesh_labels = set(mesh.names()) | GLTF_PREVIEW_CLASSES
+    labels_arg(name, [p["label"] for p in out if p["label"] not in mesh_labels])  # lớp mô hình 3D không nằm trong dữ liệu
     return out
 
 
@@ -1035,6 +1053,23 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(413, {"error": "yêu cầu quá 8 MB"})
                 body = json.loads(self.rfile.read(size) or b"{}")
             a = parts[1:]
+            native = NATIVE_DATASETS.get(body.get("dataset") if method == "POST" else q.get("dataset", [""])[0])
+            if native is not None:
+                if method == "GET" and a == ["play"]:
+                    return self.send(200, native.play(q))
+                if method == "POST" and a == ["runs"]:
+                    from av2_batch import start
+                    return self.send(200, start(native, body))
+                if method=="POST" and a in (["place"],["trajectory"],["spec","preview"]):
+                    from av2_workflows import compile_preset, place_zone, trajectory
+                    if a==["place"]:
+                        return self.send(200,native.serialize(place_zone(native,body)))
+                    if a==["trajectory"]:
+                        return self.send(200,trajectory(native,body))
+                    return self.send(200,compile_preset(native,body["spec"],int(num(body,"scenes",2,1,12))))
+                if a in (["prompt"],
+                         ["bank"], ["bank", "item"], ["bank", "exclude"]):
+                    return self.send(409, {"error": native.summary()["synthetic_capability"]})
             if method == "GET" and a == ["datasets"]:
                 return self.send(200, [ds_summary(n) for n in dataset_names()])
             if method == "GET" and a == ["job"]:
@@ -1045,8 +1080,11 @@ class Handler(BaseHTTPRequestHandler):
                 for fid, fr in sorted(ds["frames"].items(), key=lambda kv: (str(kv[1].get("group")), kv[1]["bin"])):
                     seen[fr.get("group")] += 1
                     out.append({"id": fid, "name": f"{fr.get('group') or fid} · khung {seen[fr.get('group')]} · {len(fr['boxes'])} nhãn"})
-                return self.send(200, {"frames": out, "flip": ds.get("name", "").startswith("vf"), "meshes": mesh.names(),
-                                       "sequence": all("pose" in f for f in ds["frames"].values())})
+                result = {"frames": out, "flip": ds.get("name", "").startswith("vf"), "meshes": mesh.names(),
+                          "sequence": native is not None or all("pose" in f for f in ds["frames"].values())}
+                if native is not None and native.synchronized_frames:
+                    result["default_frame"] = native.synchronized_frames[0]
+                return self.send(200, result)
             if method == "GET" and a == ["datasets", "brief"]:
                 return self.send(200, ds_brief(q.get("dataset", [""])[0]))
             if method == "POST" and a == ["frames", "find"]:
@@ -1080,6 +1118,8 @@ class Handler(BaseHTTPRequestHandler):
                 with COMPUTE:
                     return self.send(200, make_trajectory(body))
             if method == "GET" and a == ["play"]:
+                if q.get("mode") == ["none"] and q.get("weather", ["none"]) == ["none"]:
+                    return self.send(200, play(q))
                 with COMPUTE:
                     return self.send(200, play(q))
             if method == "POST" and a == ["play", "export"]:
@@ -1097,7 +1137,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, scene_list(rid, q.get("reviewer", [""])[0]))
                 if method == "GET" and rest == ["scene"]:
                     with COMPUTE:
-                        return self.send(200, scene_view(rid, q.get("sid", [""])[0], q.get("blind", ["1"])[0] == "1"))
+                        sid=q.get("sid",[""])[0]
+                        result=scene_view(rid,sid,q.get("blind",["1"])[0]=="1")
+                        audit_file=run_dir(rid)/"av2_camera_audit.json"
+                        if audit_file.is_file():
+                            audit=json.loads(audit_file.read_text(encoding="utf-8"))[sid]
+                            result["forward_yaw"]=0.
+                            result["rgb_review"]={cam:{key:f"/api/runs/{rid}/file/{entry[key]}"
+                                                       for key in ("original","after")}
+                                                  for cam,entry in audit.get("payload",{}).items()}
+                        return self.send(200,result)
+                if method=="GET" and len(rest)==2 and rest[0]=="file" and re.fullmatch(
+                        r"(?:rgb_\d{3}_[a-z_]+\.png|original_\d{3}_[a-z_]+\.jpg)",rest[1]):
+                    path=run_dir(rid)/rest[1]
+                    return self.send(200,path.read_bytes(),"image/png" if path.suffix==".png" else "image/jpeg")
                 if method == "GET" and rest[:1] == ["file"] and "/".join(rest[1:]) in FILES:
                     name = "/".join(rest[1:])
                     ctype = "image/png" if name.endswith(".png") else "application/octet-stream"
@@ -1106,6 +1159,13 @@ class Handler(BaseHTTPRequestHandler):
                 if method == "POST" and rest == ["review"]:
                     return self.send(200, save_review(rid, body))
                 if method == "POST" and rest == ["export"]:
+                    if read_meta(rid)["dataset"] in NATIVE_DATASETS:
+                        if body.get("kind")=="cvat_push":
+                            return self.send(409,{"error":"AV2_REVIEW_LOCAL_CVAT_ONLY"})
+                        if body.get("kind")=="cvat":
+                            from av2_batch import export_review
+                            with COMPUTE:
+                                return self.send(200,export_review(NATIVE_DATASETS[read_meta(rid)["dataset"]].app,rid))
                     return self.send(200, export(rid, body.get("kind"), self.headers.get("Cookie")))
                 if method == "POST" and rest == ["delete"]:
                     return self.send(200, delete_run(rid))

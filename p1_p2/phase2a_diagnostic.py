@@ -167,7 +167,8 @@ class Scene:
                     actual_height_headings_deg=np.degrees(alternative))
 
     def occupied(self, box):
-        radius = math.hypot(box["length"]/2+.2, box["width"]/2+.2)
+        footprint = self.core.footprint_box(box)
+        radius = math.hypot(footprint["length"]/2+.35, footprint["width"]/2+.35)
         ids = self.obstacle_tree.query_ball_point([box["x"], box["y"]], radius)
         return int(self.core.in_box(self.obstacles[ids], box, .2).sum())
 

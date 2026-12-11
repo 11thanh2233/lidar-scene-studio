@@ -1,0 +1,27 @@
+<style>
+body.av2-active > main, body.av2-active > nav { display: none }
+#av2-section { margin: 1.25rem auto; max-width: 1440px; padding: 1rem }
+#av2-controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end }
+#av2-controls label { display: grid; gap: .25rem }
+#av2-views { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,410px),1fr)); gap: 1rem }
+#av2-views canvas, #av2-image { width: 100%; height: auto; max-height: 77vh; object-fit: contain }
+</style>
+<section id="av2-section" class="card" hidden>
+  <h2>Argoverse 2 Sensor</h2>
+  <div id="av2-controls">
+    <label>Scene <select id="av2-log"></select></label>
+    <label>Sweep <select id="av2-sweep"></select></label>
+    <label>Camera <select id="av2-camera"></select></label>
+    <label>Ảnh <select id="av2-view"><option value="original">RGB gốc</option><option value="projection">RGB + chiếu LiDAR</option><option value="rain">RGB + mưa</option></select></label>
+    <label>Seed <input type="number" id="av2-seed" min="0" max="999999" value="42"></label>
+    <label>Mưa (mm/giờ) <input type="number" id="av2-rate" min="5" max="150" value="25"></label>
+  </div>
+  <p id="av2-meta"></p>
+  <p id="av2-status" role="status"></p>
+  <div id="av2-views">
+    <figure><figcaption>LiDAR và cuboid trong hệ ego tại sweep</figcaption><canvas id="av2-bev" width="800" height="800"></canvas></figure>
+    <figure><figcaption>Camera ở kích thước pixel gốc</figcaption><img id="av2-image" alt="Ảnh camera Argoverse 2"></figure>
+  </div>
+  <label>Rain ID <select id="av2-rain-id"></select></label>
+  <p id="av2-observation"></p>
+</section>

@@ -1,16 +1,142 @@
+<style>
+.rain-mentor { margin-block: .85rem 1.15rem; color: var(--text, #eef4f8); }
+.rain-mentor h4 { margin: .3rem 0; font-size: 1.08rem; }
+.rain-mentor p { margin: .45rem 0 .75rem; }
+.rain-mentor .rain-conclusion { border-inline-start: 3px solid currentColor; padding: .5rem .7rem; background: #1d282d; }
+.rain-table-wrap { overflow-x: auto; margin: .75rem 0; }
+.rain-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .9rem; text-align: start; }
+.rain-table caption { text-align: start; font-weight: 700; padding: .25rem 0 .5rem; }
+.rain-table th,.rain-table td { padding: .38rem .55rem; text-align: start; border-block-end: 1px solid #35474f; }
+.rain-table td { overflow-wrap: anywhere; }
+.rain-table thead { background: #25363f; }
+.rain-table th[title] { cursor: help; }
+.rain-tone-pass,.rain-return { color: #99f5ab; }
+.rain-tone-fail { color: #ffb4a9; }
+.rain-tone-not_verified,.rain-tone-unknown_visibility,.rain-tone-out_of_frame,.rain-tone-occluded,.rain-observed { color: #ffe357; }
+.rain-expected { color: #51e4f6; }
+.rain-legend { display: flex; flex-wrap: wrap; gap: .45rem 1.25rem; }
+.rain-equation { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rain-advanced { margin-top: .75rem; }
+.rain-raw { max-height: 24rem; overflow: auto; }
+.rain-fault { margin-block: .9rem; border: 1px solid #874949; border-radius: .5rem; padding: .8rem; }
+.rain-fault h4,.rain-fault p { margin: .35rem 0 .65rem; }
+.rain-fault-buffers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; max-width: 760px; }
+.rain-fault-buffers figure { margin: 0; }
+.rain-fault-buffers img { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 1px solid #53626d; }
+.rain-fault-buffers figcaption { margin: .35rem 0; }
+.rain-fault-pixel { color: #ff6977; }
+.p1p2-rgb-stage { position: relative; line-height: 0; }
+#p1p2-after:not([hidden]), #p1p2-diagnostic-rgb:not([hidden]) { display: block; width: 100%; height: auto; object-fit: contain; object-position: center; }
+#p1p2-rain-overlay { position: absolute; pointer-events: none; z-index: 1; }
+.p1p2-rain-marker { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px #0a1014; }
+#p1p2-rain-expected { width: 22px; height: 22px; border: 2px solid #51e4f6; }
+#p1p2-rain-observed { width: 12px; height: 12px; border: 2px solid #ffe357; border-radius: 50%; }
+#p1p2-rain-label { position: absolute; transform: translate(15px, -50%); white-space: nowrap; padding: .23rem .4rem; border: 1px solid #647982; border-radius: .25rem; background: #101a20; color: #ffe357; font: 600 12px/1.15 system-ui, sans-serif; }
+#p1p2-rain-label.rain-label-left { transform: translate(calc(-100% - 15px), -50%); }
+#p1p2-rain-rgb-note { display: block; color: #a6d6e0; font-size: .82rem; margin-top: .3rem; }
+</style>
 <section class="card" id="p1p2-panel" hidden>
   <h3>Camera 2D — RGB đồng bộ với LiDAR P1</h3>
   <p class="muted">Chọn lớp và số vật thể. Dùng “Thử vị trí khác” để tìm bố cục mới trong cùng khung hình. Số vật thể thực tế phụ thuộc vào donor, mặt đường và góc camera.</p>
   <p role="status" id="p1p2-status"></p>
   <label for="p1p2-camera">Camera</label> <select id="p1p2-camera" style="max-width: 24rem"></select>
   <label style="margin-inline-start:1rem"><input type="checkbox" id="p1p2-cuboids" checked> Hiện cuboid trên RGB</label>
+  <fieldset id="av2-rgb-layers" hidden><legend>Lớp chú thích RGB</legend>
+    <label><input type="checkbox" id="av2-native-boxes"> Cuboid gốc</label>
+    <label><input type="checkbox" id="av2-synthetic-boxes"> Cuboid vật chèn</label>
+    <label><input type="checkbox" id="av2-instance-boxes"> Khung 2D từ mask và Object ID</label>
+  </fieldset>
+  <fieldset id="av2-rain-layers" hidden><legend>Lớp mưa trên LiDAR 2D/3D</legend>
+    <label><input type="checkbox" id="av2-rain-particles"> Hạt mưa từ trường 3D</label>
+    <label><input type="checkbox" id="av2-rain-trails"> Quỹ đạo trong 8 ms</label>
+    <label><input type="checkbox" id="av2-rain-hits" checked> Điểm LiDAR mô phỏng</label>
+    <label><input type="checkbox" id="av2-rain-rays"> Tia LiDAR có điểm trả về</label>
+    <output id="av2-rain-layer-status"></output>
+  </fieldset>
   <p id="p1p2-camera-status" class="muted"></p>
+  <details id="p1p2-proof">
+    <summary>Kiểm chứng đồng bộ 3D–LiDAR–Camera</summary>
+    <label>Chế độ <select id="p1p2-proof-mode">
+      <option value="object">Kiểm chứng vật thể</option>
+      <option value="rain">Kiểm chứng hạt mưa</option>
+    </select></label>
+    <div id="rain-lab" hidden>
+      <div>
+        <label>Tìm Rain ID <input id="rain-lab-search" type="search" inputmode="numeric"></label>
+        <label>Trạng thái ảnh <select id="rain-lab-filter">
+          <option value="">Tất cả</option><option>PASS</option><option>FAIL</option>
+          <option>UNKNOWN_VISIBILITY</option><option>OCCLUDED</option><option>OUT_OF_FRAME</option>
+        </select></label>
+        <label>LiDAR <select id="rain-lab-hit"><option value="">Tất cả</option><option value="PASS">Có phản hồi</option><option>NOT_DETECTED</option><option>FAIL</option></select></label>
+      </div>
+      <div id="rain-lab-actions">
+        <button type="button" id="rain-lab-current">Kiểm chứng mưa trên scene hiện tại</button>
+        <button type="button" id="rain-lab-controlled">Ca mưa kiểm soát trên tia LiDAR</button>
+        <button type="button" id="rain-lab-return" hidden>Quay lại scene trước kiểm thử</button>
+        <button type="button" data-control="correct">Khôi phục cấu hình đúng</button>
+        <button type="button" data-control="replay">Kiểm tra tái lập</button>
+        <a id="rain-lab-export" hidden>Tải bằng chứng snapshot</a>
+        <a id="rain-lab-rgb-link" target="_blank" rel="noopener" hidden>Mở RGB kiểm chứng</a>
+        <details id="rain-lab-advanced" class="rain-advanced">
+          <summary>Thử nghiệm nâng cao</summary>
+          <button type="button" data-control="intrinsics">Thử sai nội chuẩn</button>
+          <button type="button" data-control="extrinsics">Thử sai ngoại chuẩn</button>
+          <button type="button" data-control="timestamp">Thử sai timestamp</button>
+          <button type="button" data-control="depth">Thử depth lệch 3 m</button>
+          <button type="button" data-control="id">Thử Rain ID ngoài trường</button>
+          <button type="button" data-control="lidar_xyz">Thử sai tọa độ LiDAR</button>
+        </details>
+      </div>
+      <p id="rain-lab-mode" class="muted"></p>
+      <p id="rain-lab-relations" class="muted"></p>
+      <p id="rain-lab-status" role="status"></p>
+      <details id="rain-qc-basis" class="rain-advanced">
+        <summary>Cơ sở lựa chọn ngưỡng QC</summary>
+        <p>QC đo độ nhất quán của dữ liệu mưa mô phỏng giữa vị trí 3D, buffer ảnh và điểm LiDAR đã dựng. Thông số độ chính xác của cảm biến nuScenes được dùng để mô tả phần cứng.</p>
+        <div class="rain-table-wrap">
+          <table class="rain-table">
+            <thead><tr><th scope="col">Đại lượng</th><th scope="col">Ngưỡng hiện hành</th><th scope="col">Cách hiểu</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Điểm chiếu UV</th><td>MAE ≤ 1 px, P95 ≤ 2 px, neo và vệt ≤ 2 px</td><td>Làm tròn về tâm pixel có thể tạo sai lệch tới √½ ≈ 0,707107 px ở một neo. Vệt mưa còn chịu ảnh hưởng khi làm tròn hai đầu và lấy mẫu dọc đoạn.</td></tr>
+              <tr><th scope="row">Độ sâu RGB</th><td>Sai lệch tối đa ≤ 20 mm</td><td>So sánh Z trong camera tại pixel có Rain ID. Giá trị trong buffer là float32 và có sai lệch thêm do lấy mẫu vệt.</td></tr>
+              <tr><th scope="row">Phản hồi LiDAR</th><td>XYZ và range ≤ 0,1 mm</td><td>Dung sai tái dựng số học cho điểm mô phỏng. QC còn đối chiếu tia gốc, Rain ID, range, tia bảo vệ và snapshot.</td></tr>
+              <tr><th scope="row">Độ phủ neo</th><td>≥ 95% neo đủ điều kiện</td><td>Chỉ tính neo trong ảnh có bằng chứng độ sâu và qua kiểm tra che khuất. Cổng riêng vẫn báo lỗi khi thiếu cả vệt dự kiến.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Neo thiếu bằng chứng độ sâu được ghi là chưa xác định độ nhìn thấy. Khi chưa có phản hồi LiDAR phù hợp, đối sánh hai cảm biến vẫn ở trạng thái chưa kiểm chứng.</p>
+        <p><a href="https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html" target="_blank" rel="noopener">Phép chiếu OpenCV</a> · <a href="https://numpy.org/doc/stable/reference/generated/numpy.rint.html" target="_blank" rel="noopener">Làm tròn NumPy</a> · <a href="https://github.com/nutonomy/nuscenes-devkit/blob/master/docs/schema_nuscenes.md" target="_blank" rel="noopener">Calibration và timestamp nuScenes</a></p>
+      </details>
+      <section id="rain-lab-fault" class="rain-fault" aria-live="polite" hidden></section>
+    </div>
+    <label>Quan sát <select id="p1p2-proof-pick"></select></label>
+    <label>Lớp xem <select id="rain-lab-layer">
+      <option value="after">RGB đã render</option><option value="original">RGB gốc</option>
+      <option value="rain">Chỉ mưa</option><option value="ids">Rain ID buffer</option><option value="depth">Rain depth buffer</option>
+    </select></label>
+    <p id="p1p2-proof-crop-status" class="muted" role="status"></p>
+    <canvas id="p1p2-proof-crop" width="300" height="180" style="max-width:360px;height:auto;aspect-ratio:5/3" hidden aria-label="Vùng phóng đại quanh quan sát"></canvas>
+    <div id="p1p2-mentor" class="rain-mentor"></div>
+  </details>
   <div class="views" id="p1p2-images" hidden>
     <figure><figcaption>RGB gốc</figcaption><img id="p1p2-before" alt="Ảnh camera gốc" style="width:100%;height:auto"></figure>
-    <figure><figcaption>RGB sau P1 + P2</figcaption><img id="p1p2-after" alt="Ảnh camera sau chèn" style="width:100%;height:auto"></figure>
+    <figure>
+      <figcaption><span id="p1p2-after-caption">RGB sau P1 + P2</span><span id="p1p2-diagnostic-caption" hidden>RGB kiểm chứng mưa</span><span id="p1p2-rain-rgb-note" hidden></span></figcaption>
+      <div id="p1p2-rgb-stage" class="p1p2-rgb-stage">
+        <img id="p1p2-after" alt="Ảnh camera sau chèn">
+        <img id="p1p2-diagnostic-rgb" alt="Ảnh camera từ snapshot kiểm chứng mưa" hidden>
+        <span id="p1p2-proof-marker" hidden aria-hidden="true" style="position:absolute;width:18px;height:18px;border:2px solid #ffe357;border-radius:50%;box-shadow:0 0 0 1px #222;transform:translate(-50%,-50%);pointer-events:none"></span>
+        <div id="p1p2-rain-overlay" hidden>
+          <span id="p1p2-rain-expected" class="p1p2-rain-marker" aria-hidden="true"></span>
+          <span id="p1p2-rain-observed" class="p1p2-rain-marker" aria-hidden="true"></span>
+          <span id="p1p2-rain-label"></span>
+        </div>
+      </div>
+    </figure>
   </div>
   <div style="display:flex;gap:12px;flex-wrap:wrap"><button type="button" id="p1p2-reject">Loại toàn bộ xe vừa chèn</button><button type="button" id="p1p2-approve" disabled>Duyệt tất cả camera (review only)</button></div><p id="p1p2-visual-status" class="muted">Chỉ xuất sau khi kiểm tra thực tế không còn xe mất thân hoặc lơ lửng.</p>
   <div id="p1p2-object-summary" aria-label="Kết quả RGB theo vật thể"></div>
   <div id="p1p2-details" class="muted" style="overflow-wrap:anywhere"></div>
-  <p class="muted">Khung xanh lá có RGB. Cam nét đứt là che khuất. Khung xanh dương “LiDAR only” chỉ là hình chiếu cuboid để tìm vị trí trên ảnh. Ảnh ghép được duyệt trước khi xuất CVAT.</p>
+  <p class="muted" id="p1p2-insertion-legend">Khung xanh lá có RGB. Cam nét đứt là che khuất. Khung xanh dương “LiDAR only” chỉ là hình chiếu cuboid để tìm vị trí trên ảnh. Ảnh ghép được duyệt trước khi xuất CVAT.</p>
+  <p class="muted" id="p1p2-native-legend" hidden>Khung màu cam là cuboid gốc của Argoverse 2 được chiếu lên camera.</p>
 </section>
