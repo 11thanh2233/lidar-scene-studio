@@ -245,13 +245,6 @@ td code, .calls code { font: .88rem ui-monospace, SFMono-Regular, Menlo, monospa
     <div class="opt"><input type="checkbox" id="rv-blind" checked><label for="rv-blind">Ẩn kết quả của máy (duyệt mù)</label></div>
     <div><button type="button" class="primary" id="rv-start">Bắt đầu duyệt</button></div></div>
     <p class="muted" id="rv-msg" role="status"></p></div>
-  <section id="rv-av2-cameras" class="card" hidden>
-    <label>Camera kiểm duyệt <select id="rv-av2-camera"></select></label>
-    <div class="views">
-      <figure><figcaption>RGB gốc</figcaption><img id="rv-av2-original" alt="RGB gốc" width="100%"></figure>
-      <figure><figcaption>RGB sau xử lý</figcaption><img id="rv-av2-after" alt="RGB sau xử lý" width="100%"></figure>
-    </div>
-  </section>
   <div id="rv-body" hidden style="display: grid; gap: 1rem;">
     <div><progress id="rv-bar" value="0" max="1" aria-label="Tiến độ duyệt"></progress><h3 id="rv-title" tabindex="-1"></h3></div>
     <form class="card" id="f-rview" aria-labelledby="t-rview">
@@ -804,7 +797,7 @@ async function loadRuns() {
 /* ---------- 1. Dữ liệu ---------- */
 function renderDatasets() {
   $("dataset").replaceChildren(...datasets.map((d) => new Option(d.name, d.name)));
-  if (!datasets.some((d) => d.name === current)) current = (datasets.find((d) => d.has_map && !d.native) || datasets[0] || {}).name || "";
+  if (!datasets.some((d) => d.name === current)) current = (datasets.find((d) => d.has_map) || datasets[0] || {}).name || "";
   $("dataset").value = current;
   $("ds-rows").replaceChildren(...datasets.map((d) => {
     const radio = el("input", { type: "radio", name: "ds-pick", id: "ds-" + d.name, checked: d.name === current });
@@ -817,8 +810,7 @@ function renderDatasets() {
   if (!d) { $("ds-classes").replaceChildren(el("div", { className: "empty", textContent: "Chưa có bộ dữ liệu nào trong thư mục data/. Tạo bằng adapters.py." })); return; }
   const max = Math.max(...d.classes.map((c) => c[1]));
   $("ds-classes").replaceChildren(...bars(d.classes.map(([c, n]) => [c, n, fmt(n)]), max));
-  if (d.native && typeof renderNativeBatchLabels === "function") renderNativeBatchLabels(d.name);
-  else $("r-labels").replaceChildren(...d.classes.map(([c, n], i) => el("div", { className: "opt" }, el("input", { type: "checkbox", name: "labels", value: c, id: "r-l-" + i }),
+  $("r-labels").replaceChildren(...d.classes.map(([c, n], i) => el("div", { className: "opt" }, el("input", { type: "checkbox", name: "labels", value: c, id: "r-l-" + i }),
     el("label", { htmlFor: "r-l-" + i, textContent: `${c} (${fmt(n)} nhãn)` }))));
   const [top, low] = [d.classes[0], d.classes[d.classes.length - 1]];
   $("ds-note").textContent = `Lớp nhiều nhất (${top[0]}) gấp ${Math.round(top[1] / low[1])} lần lớp ít nhất (${low[0]}). Bật "Ưu tiên lớp hiếm" khi tạo lô để giảm chênh lệch này.`;
@@ -1026,7 +1018,6 @@ $("rv-start").addEventListener("click", async () => {
   showReview();
 });
 async function showReview() {
-  $("rv-av2-cameras").hidden=true;
   const done = rvScenes.filter((s) => s.review).length;
   $("rv-bar").value = done / Math.max(rvScenes.length, 1);
   if (rvI >= rvScenes.length) {
@@ -1045,17 +1036,6 @@ async function showReview() {
     const res = await api(`runs/${run}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`);
     if(run!==rvRun || rvScenes[rvI]?.id!==s.id) return;
     rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res);
-    const selector=$("rv-av2-camera"), cameras=res.rgb_review;
-    if(cameras && Object.keys(cameras).length){
-      selector.replaceChildren(...Object.keys(cameras).map(name=>new Option(name,name)));
-      selector.onchange=()=>{
-        const current=cameras[selector.value];
-        $("rv-av2-original").src=current.original;
-        $("rv-av2-after").src=current.after;
-      };
-      selector.onchange();
-      $("rv-av2-cameras").hidden=false;
-    }
     $("rv-msg").textContent = "";
   }
   catch (e) { $("rv-msg").textContent = "Không tải được scene: " + e.message; }
@@ -1204,7 +1184,6 @@ async function initPlay() {
         ...r.meshes.map((m) => Object.assign(new Option(`${m} (mô hình 3D, chỉ cho Đặt tay)`, m), { disabled: true })));
       for (const o of $("p-label").options) if (r.meshes.includes(o.value)) o.dataset.mesh = "1";
       sequence = r.sequence;
-      if (r.default_frame) $("p-scene").value = r.default_frame;
       try { picks = JSON.parse(store.get("n3.picks." + current, "{}")) || {}; } catch { picks = {}; }
       playLoaded = current;
     }

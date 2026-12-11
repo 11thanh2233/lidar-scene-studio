@@ -228,10 +228,8 @@ function renderRainMentor(container,row,audit,selection,comparisonOnly=false) {
   if(lidarNote) container.append(lidarNote);
   const advanced=mentorDetails("Mở chi tiết kỹ thuật và hiệu chuẩn");
   const c=audit.calibration, k=c.intrinsics_used, original=c.camera.K;
-  const native=c.native_dataset;
   advanced.append(mentorNode("p","Bản đồ → camera: đổi vị trí thế giới bằng nghịch đảo của T(bản đồ←xe) × T(xe←camera). "+
-    (native ? "Điểm AV2 đã nằm trong hệ xe tại thời điểm sweep. Hai ngoại chuẩn dưới đây mô tả hai đầu LiDAR vật lý." :
-      "LiDAR → bản đồ dùng hiệu chuẩn riêng của LiDAR và ego pose tại thời điểm LiDAR.")+
+    "LiDAR → bản đồ dùng hiệu chuẩn riêng của LiDAR và ego pose tại thời điểm LiDAR."+
     " Quaternion theo thứ tự w, x, y, z. Tịnh tiến tính bằng mét."));
   advanced.append(mentorTable("Nội chuẩn camera (px)",[
     ["Tham số","Giá trị hiệu chuẩn camera."],["Nội chuẩn gốc","Đọc từ mẫu camera của snapshot."],
@@ -246,9 +244,7 @@ function renderRainMentor(container,row,audit,selection,comparisonOnly=false) {
     ["Phép đổi hệ","Hiệu chuẩn và ego pose của dữ liệu đang chọn."],["Phép quay (w; x; y; z)","Quaternion đơn vị."],
     ["Tịnh tiến (m)","Vector tịnh tiến trong hệ đích."],
   ],[
-    ...(native ? Object.entries(c.lidar.heads).map(([name,pose]) =>
-      [name+" → xe","Ngoại chuẩn của một đầu LiDAR vật lý.",mentorVec(pose.rotation,11),mentorVec(pose.translation,11)]) :
-      [["LiDAR → xe","Ngoại chuẩn của LiDAR.",mentorVec(c.lidar.calibrated_sensor.rotation,11),mentorVec(c.lidar.calibrated_sensor.translation,11)]]),
+    ["LiDAR → xe","Ngoại chuẩn của LiDAR.",mentorVec(c.lidar.calibrated_sensor.rotation,11),mentorVec(c.lidar.calibrated_sensor.translation,11)],
     ["Xe → thế giới tại LiDAR","Ego pose của xe tại thời điểm LiDAR.",mentorVec(c.lidar.ego_pose.rotation,11),mentorVec(c.lidar.ego_pose.translation,11)],
     ["Camera → xe","Ngoại chuẩn của camera đang xem.",mentorVec(c.camera.calibrated_sensor.rotation,11),mentorVec(c.camera.calibrated_sensor.translation,11)],
     ["Xe → thế giới tại camera","Ego pose của xe tại thời điểm camera.",mentorVec(c.camera.ego_pose.rotation,11),mentorVec(c.camera.ego_pose.translation,11)],

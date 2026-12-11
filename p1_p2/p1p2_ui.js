@@ -9,67 +9,19 @@ let proofData = null;
 let inspectionSelection = null;
 let weatherLayout = null;
 const weatherFieldsForReplay = new Set(["weather", "v", "rate", "p", "wet", "spray", "rings", "sector", "ghosts"]);
-const nativeLayoutFields = new Set(["scene", "mode", "labels", "k", "seed", "p2_policy", "p2_mesh_asset"]);
 
 function weatherLayoutKeys() {
   const layout = new URLSearchParams(), weather = new URLSearchParams();
-  const native = nativeDataset();
   for (const [key,value] of new FormData($("f-play"))) {
     if (weatherFieldsForReplay.has(key)) weather.append(key,value);
-    else if (!native || nativeLayoutFields.has(key)) layout.append(key,value);
+    else layout.append(key,value);
   }
   return {layout: current + "|" + layout + "|" + (playMode()==="manual" ? JSON.stringify(myPicks()) : ""),
           weather: weather.toString()};
 }
 const inspectionMode=()=>$("p1p2-proof-mode").value;
 
-let av2RainLayers = null;
-
-function drawAv2RainLayers(canvas,view) {
-  if (av2RainLayers?.token!==rainToken() || !av2RainLayers) return;
-  const ctx=canvas.getContext("2d"), project=projector(view,canvas.width);
-  const locate=([x,y,z])=>project.to(x,y,view.three?z:0);
-  ctx.save();
-  ctx.fillStyle="#79d8ff";
-  ctx.strokeStyle="#438fba";
-  const points=$("av2-rain-particles").checked,trails=$("av2-rain-trails").checked;
-  if(points || trails) for(const value of av2RainLayers.particles) {
-    const a=locate(value);
-    if(!a) continue;
-    if(points) ctx.fillRect(a[0],a[1],1.5,1.5);
-    if(trails) {
-      const b=locate(value.slice(3));
-      if(b) {ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
-    }
-  }
-  ctx.fillStyle=ctx.strokeStyle="#75ff8d";
-  for(const row of av2RainLayers.returns) {
-    const hit=locate(row.hit);
-    if(!hit) continue;
-    if($("av2-rain-hits").checked) ctx.fillRect(hit[0]-2,hit[1]-2,4,4);
-    if($("av2-rain-rays").checked) {
-      const origin=locate(row.origin);
-      if(origin) {ctx.beginPath();ctx.moveTo(origin[0],origin[1]);ctx.lineTo(hit[0],hit[1]);ctx.stroke();}
-    }
-  }
-  ctx.restore();
-}
-
-async function loadAv2RainLayers(token) {
-  $("av2-rain-layer-status").textContent="Đang tải trường mưa của snapshot…";
-  try {
-    const data=await api("p1p2/rain-layers?"+new URLSearchParams({token}));
-    if(rainToken()!==token) return;
-    av2RainLayers={...data,token};
-    $("av2-rain-layer-status").textContent=`${data.particles.length} hạt từ mô hình · ${data.returns.length} điểm trả về đã xác minh`;
-    pv.render();
-  } catch(error) {
-    if(rainToken()===token) $("av2-rain-layer-status").textContent=error.message;
-  }
-}
-
 function p1p2DrawLidarProof(canvas, view) {
-  drawAv2RainLayers(canvas,view);
   const row=$("p1p2-proof").open ? selectedObservation() : null;
   if(!row?.lidar_xyz) return;
   const rain=inspectionSelection.type==="rain";
@@ -326,54 +278,13 @@ function meshReviewSelected() {
       [...$("p2-mesh-asset").options].some(option => !option.disabled && option.dataset.label === $("p-label").value));
 }
 
-let nativePreviousControls = null;
-const nativeDataset = () => datasets.find(d => d.name === current && d.native);
-
-function configureNativeControls() {
-  const native = nativeDataset();
-  const form = $("f-play");
-  const modes = [...form.querySelectorAll('[name="mode"]')];
-  const controls = [
-    ...["p-x-push", "p-x-zip"].map($)
-  ].filter(Boolean);
-  if (native) {
-    if (!nativePreviousControls) {
-      nativePreviousControls = {mode:playMode(), weather:$("p-weather").value,
-        countMax:$("p-k").max,count:$("p-k").value,policy:$("p2-policy").value,
-        spray:$("p-spray").value,
-        controls:controls.map(control=>[control,control.disabled,control.title])};
-      modes.find(input=>input.value==="none").checked=true;
-      $("p-k").max="10";
-      $("p2-policy").value="strict";
-    }
-    for (const control of controls) {
-      control.disabled=true;
-      control.title=native.synthetic_capability;
-    }
-  } else if (nativePreviousControls) {
-    for (const [control,disabled,title] of nativePreviousControls.controls) {
-      control.disabled=disabled;
-      control.title=title;
-    }
-    modes.find(input=>input.value===nativePreviousControls.mode).checked=true;
-    $("p-weather").value=nativePreviousControls.weather;
-    $("p-k").max=nativePreviousControls.countMax;
-    $("p2-policy").value=nativePreviousControls.policy;
-    $("p-k").value=nativePreviousControls.count;
-    $("p-spray").value=nativePreviousControls.spray;
-    nativePreviousControls=null;
-  }
-}
-
 window.addEventListener("studio-dataset-change", () => {
   ++playTicket;
   clearTimeout(playTimer);
-  configureNativeControls();
   p1p2Reset();
 });
 
 function p1p2Expected() {
-  if (nativeDataset()) return true;
   if (playMode() === "b0" && $("p2-mesh-asset")?.value) return true;
   if (playMode() === "p1") return true;
   if (playMode() !== "manual") return false;
@@ -396,8 +307,6 @@ function p1p2Reset() {
   ++cyclesTicket;
   ++proofTicket;
   proofData = inspectionSelection = null;
-  av2RainLayers=null;
-  $("av2-rain-layers").hidden=$("av2-rgb-layers").hidden=true;
   $("p1p2-cuboids").parentElement.hidden=false;
   clearRainLab();
   $("p1p2-proof-marker").hidden = true;
@@ -421,7 +330,6 @@ function p1p2Reset() {
   $("p1p2-after-caption").textContent = "RGB sau P1 + P2";
   $("p1p2-after").alt = "Ảnh camera sau chèn";
   $("p1p2-insertion-legend").hidden = false;
-  $("p1p2-native-legend").hidden = true;
   $("p1p2-images").hidden = true;
   $("p1p2-approve").disabled = true;
   $("p1p2-reject").disabled = false;
@@ -484,7 +392,7 @@ async function p1p2ShowCamera() {
     if (row.uncertain_foreground_pixels) line.textContent += " · Giữ RGB gốc ở " + row.uncertain_foreground_pixels + " pixel biên chưa chắc chắn";
     return line;
   }));
-  if (!report.native_dataset && report.review_only && $("p2-backend")) {
+  if (report.review_only && $("p2-backend")) {
     const status = $("p2-backend-status");
     status.hidden = $("p2-backend").value !== "cycles";
     if (status.hidden) return;
@@ -522,7 +430,6 @@ function p1p2ShowCoverage(report) {
     if (/GROUND|WHEEL/.test(reason)) item.reasons.add("chưa xác minh được tiếp xúc mặt đường");
     if (reason.includes("WEATHER_OR_DARK")) item.reasons.add("thời tiết hoặc ánh sáng chưa được hỗ trợ");
     if (row.status === "FULLY_OCCLUDED_ESTIMATED") item.reasons.add("bị che khuất");
-    if (row.reason && report.native_dataset) item.reasons.add(row.reason);
     if (row.status === "NOT_RENDERED" && !item.reasons.size) item.reasons.add("chưa đạt kiểm tra RGB");
   }
   const summary = $("p1p2-object-summary");
@@ -551,18 +458,13 @@ async function p1p2Start(token, ticket) {
     const report = await api("p1p2/render?token=" + encodeURIComponent(token));
     if (ticket !== playTicket || token !== p1p2Token || p1p2Key !== p1p2FormKey()) return;
     p1p2Report = report;
-    if (report.native_dataset && report.weather.model === "rain") {
-      $("av2-rain-layers").hidden = false;
-      loadAv2RainLayers(token);
-    }
     const keys = weatherLayoutKeys();
     const retainedCamera = weatherLayout?.layout === keys.layout && weatherLayout.weather !== keys.weather
-      ? weatherLayout.camera : (report.native_dataset ? $("p1p2-panel").dataset.av2Camera : null);
-    weatherLayout = (token.startsWith("mesh-review-") || report.native_dataset) && !report.diagnostic_mode
-      && (!report.native_dataset || report.synthetic_count || playMode() === "none")
+      ? weatherLayout.camera : null;
+    weatherLayout = token.startsWith("mesh-review-") && !report.diagnostic_mode
       ? {...keys,token} : null;
     $("p1p2-panel").hidden = false;
-    if (!report.native_dataset && report.review_only && !report.manual_mesh) {
+    if (report.review_only && !report.manual_mesh) {
       $("p2-mesh-delete").disabled = false;
       meshControls.hidden = false;
       meshControls.querySelector("select").replaceChildren(...report.poses.map(p =>
@@ -573,7 +475,7 @@ async function p1p2Start(token, ticket) {
       $("p2-backend-field").hidden = !report.synthetic_count || ["fog","rain"].includes(report.weather?.model);
       $("p1p2-reject").disabled = !report.synthetic_count;
     }
-    if (report.manual_mesh || report.native_dataset) $("p1p2-reject").disabled = true;
+    if (report.manual_mesh) $("p1p2-reject").disabled = true;
     p1p2ShowCoverage(report);
     p1p2Ready = report.export_review_allowed === true && report.visual_qc === "APPROVED_FOR_REVIEW";
     $("p1p2-approve").disabled = !report.export_review_allowed || report.visual_qc === "REJECTED";
@@ -654,14 +556,9 @@ async function p1p2Start(token, ticket) {
 }
 
 $("p1p2-camera").addEventListener("change", () => {
-  if (p1p2Report?.native_dataset) $("p1p2-panel").dataset.av2Camera = $("p1p2-camera").value;
   p1p2ShowCamera();
 });
 $("p1p2-cuboids").addEventListener("change", p1p2ShowCamera);
-for(const id of ["av2-native-boxes","av2-synthetic-boxes","av2-instance-boxes"])
-  $(id).addEventListener("change",p1p2ShowCamera);
-for(const id of ["av2-rain-particles","av2-rain-trails","av2-rain-hits","av2-rain-rays"])
-  $(id).addEventListener("change",()=>pv.render());
 $("p2-backend")?.addEventListener("change", p1p2ShowCamera);
 
 if ($("p2-mesh-delete")) {
@@ -677,7 +574,7 @@ if ($("p2-mesh-delete")) {
       flag.value = "0";
     }
     updateSyntheticAssetMenu();
-    $("p2-find-frame").disabled = !meshReviewSelected() || Boolean(nativeDataset());
+    $("p2-find-frame").disabled = !meshReviewSelected();
   });
   $("p-reroll").addEventListener("click", () => { $("p2-mesh-delete").value = "0"; });
 }
@@ -696,11 +593,6 @@ $("p1p2-approve").addEventListener("click", async () => {
     await api("p1p2/review", { token, decision: "approve" });
     if (token !== p1p2Token || key !== p1p2FormKey()) return;
     p1p2Ready = true;
-    if (p1p2Report?.native_dataset) {
-      $("p1p2-visual-status").replaceChildren(el("a",{textContent:"Tải gói CVAT kiểm duyệt (AV2)",
-        href:"/api/p1p2/av2-cvat?"+new URLSearchParams({token})}));
-      return;
-    }
     $("p1p2-visual-status").textContent = "Đã duyệt ảnh xem trước. Có thể xuất CVAT để kiểm duyệt.";
     $("p-x-msg").textContent = "Lượt này đã sẵn sàng để xuất CVAT.";
   } catch (error) {
@@ -738,10 +630,6 @@ $("p1p2-reject").addEventListener("click", async () => {
 
 $("p1p2-random-scene").addEventListener("click", async () => {
   const button = $("p1p2-random-scene");
-  if (nativeDataset()) {
-    await runPlay(true);
-    return;
-  }
   const label = $("p-label").value;
   const mixedMesh = !label && manualMeshesEnabled();
   if (playMode() !== "p1" || (!mixedMesh && !meshReviewSelected() &&

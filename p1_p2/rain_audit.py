@@ -116,15 +116,15 @@ def compare_control_pixels(kind, pixel, region, before, after, changed_total):
                 original_png=encode_diagnostic_png(color(before)),corrupted_png=encode_diagnostic_png(corrupt))
 
 
-def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=False, native_buffer=None, native_mesh=None):
+def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=False):
     field = snap["rain"]
     lidar,cameras = snap["sensors"]
     camera = cameras[channel]
-    path = folder/"rain.npz" if native_buffer is None else None
+    path = folder/"rain.npz"
     def buffer_hash():
-        return sha(path.read_bytes() if path is not None else native_buffer)
+        return sha(path.read_bytes())
     try:
-        with np.load(path if path is not None else io.BytesIO(native_buffer),allow_pickle=False) as archive:
+        with np.load(path,allow_pickle=False) as archive:
             binding_error = buffer_binding(archive,channel,snap,isolated_fixture=isolated_fixture)
             if binding_error:
                 return dict(status="FAIL",reason=binding_error,binding_status="FAIL",rows=[])
@@ -139,12 +139,8 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
         for index in snap["rain_hits"].values():
             cloud[index,0] += 3
         snap = dict(snap,cloud=cloud)
-    if "av2_rays" in snap:
-        from av2_rays import verify_rain
-        lidar_integrity = verify_rain(snap, swapped=control=="swapped_origins")
-    else:
-        lidar_integrity = (validate_lidar_returns(snap) if not isolated_fixture or snap.get("rain_hits")
-                           else dict(status="NOT_VERIFIED",reasons=[],rows={}))
+    lidar_integrity = (validate_lidar_returns(snap) if not isolated_fixture or snap.get("rain_hits")
+                       else dict(status="NOT_VERIFIED",reasons=[],rows={}))
     lidar_rows = lidar_integrity.pop("rows")
     if ids.ndim!=2 or any(a.shape!=ids.shape for a in (depth,scene_depth,measured)):
         return dict(status="FAIL",reason="INCONSISTENT_BUFFER_SHAPES",rows=[])
@@ -179,9 +175,7 @@ def audit_camera(folder, channel, snap, control="correct", *, isolated_fixture=F
                     buffer_sha256=buffer_hash(),diagnostic=diagnostic)
     h,w = ids.shape
     mask = mesh_depth = None
-    if native_mesh is not None:
-        mask, mesh_depth = native_mesh
-    elif folder is not None and snap.get("info",{}).get("poses") and (folder/"depth.npz").is_file():
+    if snap.get("info",{}).get("poses") and (folder/"depth.npz").is_file():
         with np.load(folder/"depth.npz",allow_pickle=False) as z_buffer:
             mesh_depth = z_buffer["visible_depth_m"]
         with Image.open(folder/"mask.png") as mask_image:

@@ -5,9 +5,23 @@ import json
 
 import numpy as np
 
-from av2_rays import triangle_ranges
 from phase2c_asset import require
 
+
+def triangle_ranges(origins, directions, vertices, faces):
+    v0, v1, v2 = np.moveaxis(vertices[faces], 1, 0)
+    e1, e2 = v1-v0, v2-v0
+    p = np.cross(directions[:, None], e2)
+    det = np.sum(p*e1, axis=2)
+    active = np.abs(det) > 1e-9
+    inv = 1/np.where(active, det, 1.)
+    t = origins[:, None]-v0
+    u = np.sum(t*p, axis=2)*inv
+    q = np.cross(t, e1)
+    v = np.sum(directions[:, None]*q, axis=2)*inv
+    distance = np.sum(e2*q, axis=2)*inv
+    active &= (u >= 0.) & (v >= 0.) & (u+v <= 1.) & (distance > 0.)
+    return np.where(active, distance, np.inf).min(axis=1)
 
 CLASS = "motorcycle_cargo"
 # Keep the cargo dimensions within the width and length of a rear carrier.

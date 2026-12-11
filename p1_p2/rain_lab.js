@@ -212,15 +212,6 @@ for(const id of ["rain-lab-filter","rain-lab-hit"]) $(id).addEventListener("chan
 });
 $("rain-lab-layer").addEventListener("change",()=>paintInspectionCrop(selectedObservation()));
 async function enterRainMode(mode) {
-  if (nativeDataset() && mode !== "controlled") {
-    if ($("p-weather").value !== "rain") {
-      $("p-weather").value = "rain";
-      $("p-weather").dispatchEvent(new Event("change", {bubbles:true}));
-    } else {
-      await loadRainLab("correct", true);
-    }
-    return;
-  }
   const sourceToken=p1p2Token;
   if(!sourceToken || !p1p2Report?.review_only) {
     $("rain-lab-status").textContent="Dựng một snapshot mesh trước khi kiểm chứng.";
@@ -249,10 +240,6 @@ async function enterRainMode(mode) {
       return;
     }
     rainContext={...result,saved};
-    if(nativeDataset()) {
-      $("av2-rain-layers").hidden=false;
-      loadAv2RainLayers(result.token);
-    }
     $("rain-lab-return").hidden=false;
     $("rain-lab-mode").textContent=mode==="controlled"
       ? "Ca kiểm soát độc lập theo tia ghi sẵn. Ảnh bên phải hiển thị snapshot kiểm chứng khi chọn Rain ID."
@@ -277,11 +264,6 @@ $("rain-lab-return").addEventListener("click",async()=>{
   const saved=rainContext?.saved;
   if(!saved || saved.token!==p1p2Token) return;
   clearRainLab();
-  if(nativeDataset()) {
-    av2RainLayers=null;
-    $("av2-rain-layers").hidden=p1p2Report?.weather?.model!=="rain";
-    if(!$("av2-rain-layers").hidden) loadAv2RainLayers(p1p2Token);
-  }
   Object.assign(pv.cam,saved.view);
   pv.focus=saved.focus;
   pv.render();

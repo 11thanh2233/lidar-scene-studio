@@ -41,18 +41,6 @@
   <p role="status" id="p1p2-status"></p>
   <label for="p1p2-camera">Camera</label> <select id="p1p2-camera" style="max-width: 24rem"></select>
   <label style="margin-inline-start:1rem"><input type="checkbox" id="p1p2-cuboids" checked> Hiện cuboid trên RGB</label>
-  <fieldset id="av2-rgb-layers" hidden><legend>Lớp chú thích RGB</legend>
-    <label><input type="checkbox" id="av2-native-boxes"> Cuboid gốc</label>
-    <label><input type="checkbox" id="av2-synthetic-boxes"> Cuboid vật chèn</label>
-    <label><input type="checkbox" id="av2-instance-boxes"> Khung 2D từ mask và Object ID</label>
-  </fieldset>
-  <fieldset id="av2-rain-layers" hidden><legend>Lớp mưa trên LiDAR 2D/3D</legend>
-    <label><input type="checkbox" id="av2-rain-particles"> Hạt mưa từ trường 3D</label>
-    <label><input type="checkbox" id="av2-rain-trails"> Quỹ đạo trong 8 ms</label>
-    <label><input type="checkbox" id="av2-rain-hits" checked> Điểm LiDAR mô phỏng</label>
-    <label><input type="checkbox" id="av2-rain-rays"> Tia LiDAR có điểm trả về</label>
-    <output id="av2-rain-layer-status"></output>
-  </fieldset>
   <p id="p1p2-camera-status" class="muted"></p>
   <details id="p1p2-proof">
     <summary>Kiểm chứng đồng bộ 3D–LiDAR–Camera</summary>
@@ -138,5 +126,4 @@
   <div id="p1p2-object-summary" aria-label="Kết quả RGB theo vật thể"></div>
   <div id="p1p2-details" class="muted" style="overflow-wrap:anywhere"></div>
   <p class="muted" id="p1p2-insertion-legend">Khung xanh lá có RGB. Cam nét đứt là che khuất. Khung xanh dương “LiDAR only” chỉ là hình chiếu cuboid để tìm vị trí trên ảnh. Ảnh ghép được duyệt trước khi xuất CVAT.</p>
-  <p class="muted" id="p1p2-native-legend" hidden>Khung màu cam là cuboid gốc của Argoverse 2 được chiếu lên camera.</p>
 </section>

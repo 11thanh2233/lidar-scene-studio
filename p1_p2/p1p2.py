@@ -52,9 +52,6 @@ def patch_page(page, mesh_review=False):
     rep('  $("f-traj").hidden = !sequence;', '  $("f-traj").hidden = !sequence;\n  manualPlacementFields(manual);')
     rep('function setPicks(list) {','function setPicks(list, record = true) {\n  list = manualTrackHistory(list, record);')
     rep('function addPick(x, y, yaw, end) {','function addPick(x, y, yaw, end) {\n  if (addManualMeshPick(x, y, yaw)) return;')
-    rep('  if (addManualMeshPick(x, y, yaw)) return;',
-        '  if (nativeDataset() && $("tr-drag").checked && sequence && end) { createTrajectory([x,y],end); return; }\n'
-        '  if (addManualMeshPick(x, y, yaw)) return;')
     rep('a, b, n, label: $("p-label").value, free:', 'a, b, n, label: $("p-label").value || $("manual-object-class")?.value, '
         'asset: $("manual-object-asset")?.value, existing_ids: Object.values(picks).flat().map(p=>p.id).filter(Number.isInteger), free:')
     rep('const o = { label, count: Math.min(room, Number($("z-count").value)), where:',
@@ -131,7 +128,6 @@ def patch_page(page, mesh_review=False):
     start = page.index('      $("p-label").replaceChildren')
     end = page.index('      sequence = r.sequence;', start)
     rep(page[start:end], '      await loadSyntheticMenus();\n')
-    rep('  playFields(); runPlay();\n}', '  configureNativeControls();\n  playFields(); runPlay();\n}')
     rep('  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)";',
         '  $("p-status").textContent = randomScene ? "Đang thử các scene ngẫu nhiên…" : p1p2Expected() ? "Đang kiểm tra vị trí và đồng bộ RGB…" : "Đang chạy…";')
     return page
@@ -1159,48 +1155,6 @@ def handler(app,bridge):
                             while len(bridge.preview_requests)>64:
                                 bridge.preview_requests.popitem(last=False)
                         bridge.local.preview = (client,ticket)
-                native = getattr(bridge, 'av2_studio', None)
-                if native and method == 'GET' and u.path == '/api/play' and param('dataset') in app.NATIVE_DATASETS:
-                    try:
-                        return self.send(200, clean(native.play(q)))
-                    except (ValueError, KeyError) as exc:
-                        return self.send(409, {'error':str(exc)})
-                if native and param('token').startswith('av2-') and method == 'GET':
-                    token, camera, kind = param('token'), param('camera'), param('kind')
-                    with native.lock:
-                        if u.path == '/api/p1p2/render':
-                            return self.send(200, clean(native.report(token)))
-                        if u.path == '/api/p1p2/rgb':
-                            return self.send(200, native.image(token,camera,kind), 'image/jpeg')
-                        if u.path == '/api/p1p2/proof':
-                            return self.send(200, clean(native.proof(token,camera)))
-                        if u.path == '/api/p1p2/rain-proof':
-                            return self.send(200, clean(native.rain_proof(token,camera,param('control') or 'correct')))
-                        if u.path == '/api/p1p2/rain-layers':
-                            return self.send(200,clean(native.rain_layers(token)))
-                        if u.path == '/api/p1p2/rain-diagnostic' and param('mode')=='controlled':
-                            rate = app.num(q,"rate",25,1,200)
-                            return self.send(200, native.rain_diagnostic(token,camera or "ring_front_center",rate))
-                        if u.path == '/api/p1p2/rain-buffer':
-                            return self.send(200, native.buffer_image(token,camera,kind), 'image/png')
-                        if u.path == '/api/p1p2/rain-export':
-                            return self.send(200, native.rain_export(token,camera), 'application/zip',
-                                             [('Content-Disposition','attachment; filename="av2-rain-snapshot.zip"')])
-                        if u.path == '/api/p1p2/av2-cvat':
-                            return self.send(200, native.cvat(token), 'application/zip',
-                                             [('Content-Disposition','attachment; filename="av2-cvat-review.zip"')])
-                        return self.send(409, {'error':native.summary()['synthetic_capability']})
-                if method=='GET' and u.path in ('/api/av2/logs','/api/av2/frame','/api/av2/image'):
-                    av2 = getattr(bridge, 'av2_review', None)
-                    require(av2 is not None, 'AV2 dataset root is unavailable')
-                    with av2.lock:
-                        if u.path.endswith('/logs'):
-                            return self.send(200, av2.manifest())
-                        data, images = av2.preview(param('log'), int(param('sweep')), param('camera'),
-                                                   int(param('seed') or 42), float(param('rate') or 25))
-                    if u.path.endswith('/frame'):
-                        return self.send(200, clean(data))
-                    return self.send(200, images[param('kind')], 'image/jpeg')
                 if method=='GET' and u.path=='/api/p1p2/manual-catalog':
                     return self.send(200,clean(bridge.synthetic_assets.catalog))
                 if method=='GET' and u.path=='/api/p1p2/manual-evidence':
@@ -1298,17 +1252,11 @@ def handler(app,bridge):
                 if method=='POST' and u.path=='/api/p1p2/review':
                     require(self.headers.get('Content-Type')=='application/json','JSON required');n=int(self.headers.get('Content-Length','0'));require(0<n<=1024,'Invalid body size');body=json.loads(self.rfile.read(n))
                     token = body.get('token')
-                    if native and str(token).startswith('av2-'):
-                        with native.lock:
-                            return self.send(200,native.review(token,body.get('decision')))
                     reviewer = bridge.mesh_for_token(token) if str(token).startswith('mesh-review-') else bridge
                     require(reviewer is not None,'Mesh review snapshot expired.')
                     return self.send(200,reviewer.visual_review(body.get('token'),body.get('decision')))
                 if method=='POST' and u.path=='/api/play/export':
                     require(self.headers.get('Content-Type')=='application/json','JSON required');n=int(self.headers.get('Content-Length','0'));require(0<n<=1024*1024,'Invalid body size');body=json.loads(self.rfile.read(n))
-                    if native and (body.get('dataset') in app.NATIVE_DATASETS
-                                   or str(body.get('p1p2_token')).startswith('av2-')):
-                        return self.send(409, {'error':native.summary()['synthetic_capability']})
                     if str(body.get('p1p2_token')).startswith('mesh-review-'):
                         mesh = bridge.mesh_for_token(body.get('p1p2_token'))
                         require(mesh is not None,'Mesh review unavailable')
@@ -1366,7 +1314,6 @@ def main():
     p.add_argument('--cycles-blender',type=Path,help='Portable Blender executable for optional mesh review')
     p.add_argument('--runs-dir',type=Path,help='Writable directory for Studio batches and quick exports')
     p.add_argument('--assets',type=Path,help='Root of the GLB asset bank')
-    p.add_argument('--av2-root',type=Path,help='Local Argoverse 2 Sensor dataset root')
     a=p.parse_args()
     if a.assets: os.environ['P1P2_ASSETS'] = str(a.assets.resolve())
     require(1<=a.threads<=16 and 1024<=a.port<=65535,'Invalid threads/port');require(re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:[0-9]+)?',a.cvat),'CVAT must be local');require(a.ai_python.is_file(),'Missing AI Python: '+str(a.ai_python))
@@ -1392,14 +1339,6 @@ def main():
     bridge=Bridge(app,project,a.bank_dir.resolve(),a.ai_python.resolve(),a.threads,
                   a.cycles_blender.resolve() if a.cycles_blender else None,
                   state_dir=app.RUNS / 'p1p2_state' if runs_dir is not None else None)
-    av2_root = a.av2_root or HERE.parents[1]/'datasets'/'argoverse2-mini'
-    if a.av2_root is not None or (av2_root/'val').is_dir():
-        from av2_adapter import Av2Dataset
-        from av2_rain import Av2Review
-        from av2_studio import Av2Studio
-        dataset = Av2Dataset(av2_root)
-        bridge.av2_review = Av2Review(dataset)
-        bridge.av2_studio = Av2Studio(app, dataset, clean, bridge)
     server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(app,bridge));server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

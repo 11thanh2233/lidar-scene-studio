@@ -165,9 +165,9 @@ function manualPlacementFields(manual) {
   updateSyntheticAssetMenu();
   $("manual-mesh-controls").hidden = !manual;
   for (const id of ["pk-free","pk-pose"]) $(id).disabled = manual;
-  $("tr-drag").disabled=manual && !nativeDataset();
+  $("tr-drag").disabled=manual;
   $("pk-free").closest("fieldset").hidden = manual;
-  $("f-traj").hidden = manual && !nativeDataset();
+  $("f-traj").hidden = manual;
   if (!manual) {
     manualMoveIndex = null;
     return;
