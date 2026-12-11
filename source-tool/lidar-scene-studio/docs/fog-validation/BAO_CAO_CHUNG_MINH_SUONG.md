@@ -4,25 +4,72 @@
 
 ## Kết luận ngắn
 
-**Sau khi sửa (bản 2, đang dùng trong `weather.py`), sương của tool đạt 4/5 tiêu chí đặt trước; bản 1 (Hahner nguyên gốc) đạt 3/5. Tiêu chí còn trượt là K4 (số điểm trên vật): tool bản 2 ngang với baseline bỏ điểm ngẫu nhiên nhưng không tốt hơn rõ.**
+**Sương của tool chưa được chứng minh đầy đủ. Kết quả có ý nghĩa nhất là phép kiểm tra ngoài mẫu trên sương ban đêm: bản hiện tại (bản 3) đạt 3/5 tiêu chí, và phép kiểm tra này thiếu dữ liệu để kết luận chắc.**
 
-- **Bản 2 đúng:**
-  - Đường cong số điểm theo khoảng cách khớp sương thật tốt hơn rõ so với cả không làm gì lẫn bỏ điểm ngẫu nhiên (K1: CI của naive − tool là 0,23–0,31).
-  - Tầm nhìn khớp theo đúng thứ tự: sương dày < sương nhẹ (K2). Hai LiDAR cùng frame cho V gần nhau, 60 và 75 m (K3).
-  - Không còn đám điểm giả ở 3–5 m.
-- **Bản 2 chưa đạt:**
-  - Trong 20 m, xe con vẫn gần như không mất điểm (10–20 m: 253 điểm so với 193 của sương thật).
-  - Phần mất điểm trên vật ở 20–50 m đã khớp hơn.
-- **Kiểm chứng này không chứng minh được V đúng theo mét:** STF không đo tầm nhìn từng frame.
-- **Thứ tự làm, nói thẳng:**
-  - Bản 2 được thiết kế sau khi đã thấy lỗi của bản 1 trên nửa kiểm tra.
-  - Quy tắc chọn tham số được chốt và commit trước khi khớp ([02_SUA_MO_HINH.md](02_SUA_MO_HINH.md)).
-  - Tham số chỉ chọn trên nửa khớp; nửa kiểm tra chạy đúng một lần.
-  - Dù vậy, đây không phải phép thử mù như bản 1. Kết quả bản 1 giữ nguyên ở mục 2–5.
+Ba bản đã thử, theo thứ tự:
 
-Dùng sương của tool: **được** cho mất điểm theo khoảng cách và mất nhãn ở xa. Số điểm trên vật trong 20 m có thể **lạc quan hơn** sương thật.
+| Bản | Chỉnh trên | Kiểm tra trên | Kết quả | Có phải phép thử mù |
+|---|---|---|---|---|
+| 1 (Hahner nguyên gốc) | nửa khớp ban ngày (chỉ V) | nửa kiểm tra ban ngày | 3/5 | có |
+| 2 | nửa khớp ban ngày | nửa kiểm tra ban ngày | 4/5 | **không**: lỗi tìm ra trên chính nửa kiểm tra |
+| **3 (đang dùng)** | toàn bộ ban ngày | **sương ban đêm**, chưa từng dùng | **3/5** | có (kế hoạch commit trước, [03_KIEM_TRA_DEM.md](03_KIEM_TRA_DEM.md)) |
 
-## 0. Bản 2: kết quả sau khi sửa mô hình
+Bản 3 trên sương ban đêm (chi tiết ở mục 0a):
+
+- **Ước lượng điểm theo hướng tốt:**
+  - Đường cong số điểm theo khoảng cách: tool 0,33, bỏ đều 0,46, không làm gì 0,68 (nhỏ hơn là khớp hơn).
+  - Hai LiDAR cho cùng V = 150 m (K3 đạt).
+  - Không thêm điểm giả gần xe (K5 đạt).
+- **Không đủ chắc:**
+  - Nửa kiểm tra sương dày ban đêm chỉ có 5 chuỗi ghi, nên khoảng tin cậy rất rộng.
+  - K1 trượt vì CI(naive − tool) là −0,26–0,23, dù ước lượng điểm nghiêng về tool.
+- **Thua thật:** số điểm trên vật (K4). Ước lượng điểm của bỏ điểm đều tốt hơn tool (0,19 so với 0,31).
+- **K2 chỉ đạt hình thức:** sương nhẹ ban đêm không có tín hiệu đo được (V khớp = 1.000 m, mép lưới).
+
+**Đọc kết quả:**
+- **Có bằng chứng:** sương làm mất điểm theo khoảng cách và mất nhãn ở xa. Hai LiDAR cho V nhất quán, và kết quả lặp lại được trên dữ liệu ngoài mẫu.
+- **Chưa có bằng chứng:** số điểm trên vật. Sương của tool có thể giữ nhiều điểm trên xe gần hơn sương thật.
+- **V không đúng theo mét:** STF không đo tầm nhìn, nên V chỉ là con số tương đối trong mô hình.
+- **Muốn kết luận chắc:** cần thêm dữ liệu sương ngoài mẫu, ví dụ buồng sương DENSE có đo tầm nhìn.
+
+## 0a. Bản 3 và kiểm tra ngoài mẫu trên sương ban đêm
+
+Thứ tự đã làm (mỗi bước một commit, theo thứ tự):
+
+1. Chốt kế hoạch kiểm tra đêm ([03_KIEM_TRA_DEM.md](03_KIEM_TRA_DEM.md), commit `f4c63ec`). Lúc đó dữ liệu đêm mới chỉ được đếm frame.
+2. Chỉnh trên toàn bộ sương dày ban ngày (556 frame), so với 816 frame trời quang:
+   - thêm cơ chế mất ngẫu nhiên tăng theo độ dày sương, `FOG_DROP`;
+   - lưới 2.520 tổ hợp (`data/v3/41_fit_grid_v3_day.csv`).
+   - Chọn: `FOG_NOISE = 3`, `FOG_JITTER = 1,0`, `FOG_DROP = 0,15` (mất ngẫu nhiên p = 0,15·100/V), `FOG_BACKSCATTER = False`.
+   - Cả ba hằng số đều nằm trong lòng lưới, không ở mép.
+   - Trên dữ liệu ban ngày, M1 + M2 = 0,176; bản 2 trên cùng dữ liệu là 0,310. Đây là số trong mẫu, không phải bằng chứng.
+3. Ghi hằng số vào `weather.py` (commit `c29dcdc`), rồi mới mô phỏng trên frame đêm.
+4. Chạy `report.py` (không sửa) một lần trên bộ đêm (`scripts/night.py`; kết quả ở `data/v3/night/`).
+
+Kết quả trên nửa kiểm tra ban đêm. HDL-64 sương dày: 124 frame thật (5 chuỗi ghi) và 147 frame trời quang (12 chuỗi).
+
+| Nhánh | Tham số (khớp trên nửa khớp đêm) | M1 | M2 |
+|---|---|---|---|
+| none | – | 0,680 | 0,573 |
+| naive | bỏ 40% | 0,463 | **0,191** |
+| **tool bản 3** | V = 150 m | **0,328** | 0,309 |
+| stf | β = 0,01 | 0,427 | 0,542 |
+
+| Tiêu chí | Kết quả | Số |
+|---|---|---|
+| K1 | không đạt | tool tốt nhất theo ước lượng điểm, nhưng CI(naive − tool) −0,258–0,230 và CI(none − tool) −0,035–0,380 đều chứa 0 |
+| K2 | đạt (hình thức) | V dày/nhẹ: HDL-64 150/1.000, VLP-32 150/1.000 m; sương nhẹ đêm không có tín hiệu (mép lưới) |
+| K3 | đạt | V VLP-32/HDL-64 = 150/150 = 1,0 |
+| K4 | không đạt | M2 tool 0,309, naive 0,191; CI(naive − tool) −0,290–0,219 |
+| K5 | đạt | 0–5 m tool/thật = 1,09 (CI 0,78–3,51) |
+
+Ghi chú:
+- **Sương dày ban đêm mất nhiều điểm hơn ban ngày:** baseline bỏ đều khớp ở 40%, ban ngày là 15%.
+- **V khớp ra 150 m cho đêm, 125 m cho ngày.** Bản 3 không cần V nhỏ hơn mới tái hiện được mức mất điểm lớn hơn đó. Nhưng STF không đo tầm nhìn, nên không biết sương đêm có thật sự dày hơn không.
+- **Sương nhẹ ban đêm:** HDL-64 chỉ có 22 frame (3 chuỗi) ở nửa kiểm tra, không đủ vật để tính M2.
+- **Hệ quả cho các con số khác** (chạy lại với bản 3, xem README): bảng "nhãn còn ≥ 5 điểm" trên bản mini, và số nhãn bị bỏ khi áp sương 50 m lên P1.
+
+## 0. Bản 2: kết quả sau khi sửa mô hình (đã thay bằng bản 3)
 
 - **Ba thay đổi trong `weather.py`, chỉ áp cho sương:**
   - `FOG_JITTER = 1,5`: biên độ từng điểm dao động log-chuẩn, nên đuôi xa mềm và một phần điểm trên vật bị mất.
@@ -61,12 +108,11 @@ Xe con, HDL-64 sương dày, nửa kiểm tra (số điểm trung bình trong h�
 | tool bản 2 | 1.289 | 253 | 69 | 14 |
 | naive | 1.099 | 218 | 63 | 18 |
 
-- **Hệ quả cho các con số khác của tool** (đã chạy lại với bản 2):
-  - Bảng "nhãn còn ≥ 5 điểm" trên bản mini đã cập nhật trong README.
-  - Sương 50 m trên 404 scene P1 bỏ 3.140 nhãn còn 0 điểm; bản 1 bỏ 4.149.
+- **Hệ quả cho các con số khác (bản 2, nay đã thay bằng bản 3):**
+  - Sương 50 m trên 404 scene P1 bỏ 3.140 nhãn còn 0 điểm (bản 1: 4.149). README hiện ghi số của bản 3.
 - **Chưa chạy lại:**
   - Bảng thời tiết trên VF: không có dữ liệu VF trên máy này.
-  - Các lượt train detector có sương mô phỏng (`docs/train-weather`): những số đó là của bản 1.
+  - Các lượt train detector có sương mô phỏng (`docs/train-weather`): những số đó là của bản 1. Điều này vẫn đúng với bản 3.
 
 ## 1. Dữ liệu và cách làm
 
@@ -248,6 +294,20 @@ python -X utf8 fogv2.py apply --sensor vlp32 --old D:/stf/feat/feat_vlp32.pkl --
 python -X utf8 report.py --feat D:/stf/feat_v2 --out ../data/v2/prereg_v2
 ```
 
-Các lệnh của bản 1 ở trên, chạy với `weather.py` hiện tại, sẽ cho số của bản 2. Số của bản 1 lấy từ commit `5ac05ea`.
+Bản 3 và kiểm tra ban đêm:
+
+```powershell
+python -X utf8 fogv2.py fit3 --out ../data/v3
+```
+
+```powershell
+python -X utf8 night.py --old D:/stf/feat --out D:/stf/feat_night
+```
+
+```powershell
+python -X utf8 report.py --feat D:/stf/feat_night --out ../data/v3/night
+```
+
+`weather.py` hiện tại là bản 3. Số của bản 1 lấy từ commit `5ac05ea`, của bản 2 từ commit `cc03488`.
 
 Thời gian trên máy 4 nhân, không GPU: mỗi bước `measure` từ khoảng 8 đến 30 phút; phần báo cáo vài phút.
