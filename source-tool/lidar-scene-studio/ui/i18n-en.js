@@ -2,6 +2,24 @@
    EN: câu cố định. EN_RX: câu có số hay tên ghép sẵn, regex có ^…$; vế sau là chuỗi thay thế hoặc hàm.
    Thêm câu mới vào giao diện thì thêm bản dịch ở đây; câu thiếu thì vẫn hiện tiếng Việt. */
 const EN = {
+  "Hội thoại với AI": "Conversation with the AI", "Đang suy nghĩ…": "Thinking…", "Không cần suy nghĩ": "No thinking needed",
+  "Studio (không dùng AI)": "Studio (no AI)", "Bộ đặc sắc": "Featured set",
+  "Không có bộ đặc sắc nào khớp: dựng bản mô tả từ từ khoá.": "No featured set matches: building the spec from keywords.",
+  "Không thấy vật nào, chỉ áp thời tiết.": "No objects found, weather only.",
+  "Xem 2D, 3D và mã kiểm tra của từng vật bên dưới; ưng thì bấm Tạo bộ dữ liệu.": "See 2D, 3D and each object's check codes below; if it looks right, click Create dataset.",
+  // AI Prompter dạng khung soạn, thanh bên lịch sử
+  "Ảnh camera sau khi chèn": "Camera images after insertion", "chưa có khoá API": "no API key", "Ảnh {c} sau khi chèn vật": "{c} image after insertion", "có vật chèn": "has inserted objects", "Không tải được ảnh {c}.": "Could not load the {c} image.", "không có vật chèn": "no inserted objects", "P1–P2 ghép được {n}/{m} vật; vật còn lại không có mô hình 3D phù hợp hoặc không qua kiểm tra.": "P1–P2 composited {n}/{m} objects; the rest have no suitable 3D model or failed the checks.",
+  "Đang ghép vật lên ảnh camera…": "Compositing objects onto camera images…",
+  "Vật chèn không lọt vào camera nào ở frame này.": "No inserted object is visible from any camera in this frame.",
+  "Bạn muốn dựng cảnh gì?": "What scene do you want to build?", "Cảnh mẫu": "Sample scenes", "Model đọc câu lệnh": "Model that reads the prompt",
+  "Mô tả cảnh cần dựng, ví dụ: 20 cảnh trâu bò băng qua đường trong mưa to": "Describe the scene to build, e.g. 20 scenes of cattle crossing the road in heavy rain",
+  "{n} scene": "{n} scenes", "Bộ dữ liệu đã tạo": "Created datasets", "Chưa có bộ nào.": "None yet.", "Quản lý bộ dữ liệu…": "Manage datasets…", "Thêm bộ dữ liệu…": "Add dataset…",
+  "Không dùng AI": "No AI", "Model mặc định": "Default model", "Nhà cung cấp AI khác…": "Other AI provider…", "Mức mặc định": "Default effort",
+  "Thấp": "Low", "Vừa": "Medium", "Cao": "High", "Rất cao": "Very high", "Tối đa": "Max",
+  "Tạo lô theo tham số tự chỉnh (P1 hoặc B0, thời tiết, lớp vật)": "Make a batch with hand-set parameters (P1 or B0, weather, classes)",
+  "Chọn bộ nuScenes để dựng cảnh, hoặc thêm bộ mới ở cuối danh sách. Mọi màn dùng chung bộ đang chọn.": "Pick the nuScenes dataset to build on, or add a new one at the end of the list. Every screen shares the selected dataset.",
+  "Không dùng AI vẫn chạy được: Studio tự khớp từ khoá. Có khoá API hoặc Claude Code trên máy thì chọn model ở đây.": "Works without AI: Studio matches keywords itself. With an API key or Claude Code on this machine, pick a model here.",
+  "Mọi bộ đã tạo nằm ở đây, mới nhất trên cùng. Bấm một bộ để xem kết quả.": "Every dataset you made is listed here, newest first. Click one to see its results.",
   // khung, thanh bên, thanh trên
   "Nhóm Labelking": "Team Labelking", "Các bước làm việc": "Workflow steps",
   "Dữ liệu": "Data", "Dữ liệu (Ctrl+1)": "Data (Ctrl+1)", "Tạo lô": "Make batch", "Tạo lô (Ctrl+2)": "Make batch (Ctrl+2)",
@@ -101,7 +119,7 @@ const EN = {
   "Ẩn kết quả của máy (duyệt mù)": "Hide the checker's verdict (blind review)", "Tiến độ duyệt": "Review progress", "Scene cần duyệt": "Scene to review",
   "Point cloud scene cần duyệt; chi tiết từng vật nằm trong danh sách bên dưới": "Point cloud of the scene to review; per-object details are in the list below",
   "Kết luận (bắt buộc)": "Verdict (required)", "Hợp lệ": "Valid", "Không hợp lệ": "Invalid", "Không chắc": "Unsure", "Nếu không hợp lệ: vì sao?": "If invalid: why?",
-  "Ghi chú (không bắt buộc)": "Note (optional)", "Lưu và sang scene tiếp": "Save and go to next scene", "Scene trước": "Previous scene",
+  "Ghi chú (không bắt buộc)": "Note (optional)", "Lưu và sang scene tiếp": "Save and go to next scene", "Scene trước": "Previous scene", "Tới frame": "Go to frame",
   "Scene hợp lệ khi mọi vật đánh số: không chồng vật khác, nằm trên mặt đường, đáy chạm mặt đường, không xuyên qua vật cản, và có điểm trong hộp. Kết quả lưu ngay trên máy; thời gian mỗi scene được ghi lại.":
     "A scene is valid when every numbered object does not overlap another, sits on the road, touches the ground, does not pass through obstacles, and has points in its box. Verdicts are saved on this machine immediately; time per scene is recorded.",
   "Chồng / đè lên vật khác": "Overlaps another object", "Không nằm trên mặt đường": "Not on the road", "Lơ lửng hoặc chìm": "Floating or sunk",
@@ -468,6 +486,10 @@ const EN = {
 
 const tr = (s) => en(s) || s;   // dịch một vế đã tách ra trong hàm thay thế
 const EN_RX = [
+  [/^Đã suy nghĩ (\d+) giây$/, "Thought for $1 s"], [/^Vật nhận ra: (.+)\.$/, "Objects found: $1."],
+  [/^Câu lệnh gần với bộ đặc sắc "(.+)": lấy làm khung\.$/, 'Prompt is close to featured set "$1": using it as the base.'],
+  [/^Bộ (.+) không có lớp (.+): bỏ phần này\.$/, "Dataset $1 has no class $2: dropping that part."],
+  [/^(\S+) cảnh × (\d+) frame trên bộ (.+)\.$/, "$1 scenes × $2 frames on dataset $3."],
   // ghép "nhãn: " + thông báo lỗi (thông báo server đã là tiếng Anh nhờ X-Lang)
   [/^Không xuất được: ([\s\S]*)$/, "Could not export: $1"], [/^Không đẩy được: ([\s\S]*)$/, "Could not push: $1"],
   [/^Không tạo được lô: ([\s\S]*)$/, "Could not make the batch: $1"], [/^Không xoá được: ([\s\S]*)$/, "Could not delete: $1"],
@@ -568,4 +590,5 @@ const EN_RX = [
   [/^CVAT sẵn sàng \(\{m\}\)$/, "CVAT ready ({m})"],
   [/^Xong cả \{n\} bước\. Ẩn danh sách này khi không cần nữa\.$/, "All {n} steps done. Hide this list when you no longer need it."], [/^Xong \{n\}\/\{total\} bước$/, "{n}/{total} steps done"],
   [/^Tải mã nguồn CVAT (.+)$/, "Downloading CVAT $1 source"],
+  [/^(.+)…$/, (m, a) => (EN[a] ? EN[a] + "…" : m)],
 ];

@@ -9,8 +9,8 @@ import zipfile
 
 import numpy as np
 
-from animal_donors import SOURCES, animal_asset
-from mesh_weather import weather_scan
+from animal_donors import CONTACTS, SOURCES, animal_asset
+from mesh_weather import RENDER_VERSION, weather_scan
 from p1p2 import CAMERAS, array_hash, clean, require
 from p2_classes import LANE_VEHICLES, STATIC
 from phase2a_diagnostic import Scene, lane_pose_hypotheses
@@ -31,7 +31,7 @@ def catalog(service, dataset):
             name = SOURCES[label][0]
             try:
                 asset = animal_asset(label)
-                require(len(asset.contacts) == 4, "ANIMAL_HOOF_CONTACTS_UNVERIFIED")
+                require(len(asset.contacts) == CONTACTS[asset.policy["contact_method"]], "ANIMAL_HOOF_CONTACTS_UNVERIFIED")
                 require(not asset.rejected, ", ".join(asset.rejected))
                 assets[name] = dict(status="REVIEW_ONLY", sha256=asset.sha256, source_class=label,
                                     dimensions_m=asset.size, reasons=[])
@@ -180,7 +180,8 @@ def play(service, q, *, random_mixed=False, weather_from=None):
                     for row in candidates.values():
                         log["why"].update(row.get("reasons",[]))
                     continue
-                if pick["unsupported_pose"] or any(k in pick for k in ("free","pose","size","track")):
+                # "track" only links one object across frames (AI Prompter motion); this frame's pose is still x, y, yaw
+                if pick["unsupported_pose"] or any(k in pick for k in ("free","pose","size")):
                     log["why"]["LEGACY_FREE_OR_NON_RIGID_POSE_UNSUPPORTED"] += 1
                     continue
                 if not p2.mesh_lighting_supported(scene.frame):
@@ -271,7 +272,7 @@ def play(service, q, *, random_mixed=False, weather_from=None):
         service.prune_snapshots()
         for row,pose in zip((b for b in view["boxes"] if b["syn"]),poses):
             row.update(object_id=pose["object_id"],asset=pose["asset"])
-        return dict(view,p1p2_token=token)
+        return dict(view,p1p2_token=token,p1p2_ver=RENDER_VERSION)
 
 
 def evidence(service,token):
