@@ -104,10 +104,12 @@ FOG_BETA_V = 0.046            # β = 0,046 / V (1/(m·sr)), MOR = V
 FOG_TAU_H = 20e-9             # độ rộng nửa công suất của xung (s)
 FOG_R1, FOG_R2 = 0.9, 1.0     # ξ(R) tăng tuyến tính từ 0 ở R1 tới 1 ở R2 (m)
 FOG_GAMMA = 1e-6              # hệ số phản xạ quy ước của vật rắn trong LiDAR_fog_sim
-# Bản 2 (12/12/2026), khớp với sương thật Seeing Through Fog (HDL-64, nửa khớp; docs/fog-validation/02_SUA_MO_HINH.md):
-# sương thật làm mất điểm trên vật ngay trong 50 m và không có đám điểm tán xạ ngược ở ~4,6 m như mô hình Hahner dự đoán.
-FOG_JITTER = 1.5             # ponytail: biên độ từng điểm nhân e^(FOG_JITTER·z), z chuẩn tắc; mép lưới khớp (0–1,5)
-FOG_NOISE = 0.0              # ngưỡng phát hiện 1 + FOG_NOISE·100/V (nền nhiễu của sương); khớp ra 0
+# Bản 3 (12/12/2026), khớp với toàn bộ sương thật ban ngày của Seeing Through Fog (HDL-64; docs/fog-validation/03_KIEM_TRA_DEM.md),
+# kiểm tra ngoài mẫu trên sương ban đêm. Sương thật làm mất điểm trên vật ngay trong 50 m và không có đám điểm tán xạ ngược
+# ở ~4,6 m như mô hình Hahner dự đoán.
+FOG_JITTER = 1.0             # ponytail: biên độ từng điểm nhân e^(FOG_JITTER·z), z chuẩn tắc
+FOG_NOISE = 3.0              # ngưỡng phát hiện 1 + FOG_NOISE·100/V (nền nhiễu của sương)
+FOG_DROP = 0.15              # ponytail: mất ngẫu nhiên p = FOG_DROP·100/V (tối đa 0,95), không theo khoảng cách
 FOG_BACKSCATTER = False      # dời điểm về đỉnh tiếng vọng sương; dữ liệu thật không ủng hộ nên tắt
 
 
@@ -120,10 +122,10 @@ def fog_profile(alpha: float, dr: float = 0.02, rmax: float = 20.0):
     return R, np.convolve(g, w)[: len(R)] * dr
 
 
-def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, beta=0.0, jitter=0.0, floor=1.0):
+def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, beta=0.0, jitter=0.0, floor=1.0, drop=0.0):
     """Trả point cloud mới. beta > 0 = hệ số tán xạ ngược của sương (1/(m·sr)), so tiếng vọng sương với vật theo từng tia;
     scatter = (cũ, chỉ để so sánh) tỉ lệ điểm mất biến thành điểm gần theo phân bố mũ; clutter = số điểm giọt mưa.
-    jitter = độ lệch log-chuẩn của biên độ từng điểm; floor = ngưỡng phát hiện (sương; mưa giữ 0 và 1).
+    jitter = độ lệch log-chuẩn của biên độ từng điểm; floor = ngưỡng phát hiện; drop = tỉ lệ mất ngẫu nhiên (sương; mưa giữ mặc định).
 
     wet ∈ [0, 1] = độ ướt mặt đường; 1 tái hiện ngày mưa của nuScenes. Mặt đường ướt phản xạ gương nên điểm mặt đất
     mất dần theo khoảng cách (góc tới càng sượt càng mất), điểm tối mất trước, điểm còn lại tối đi.
@@ -135,6 +137,8 @@ def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, bet
     if jitter > 0:
         snr = snr * np.exp(jitter * rng.standard_normal(len(pts)))
     lost = snr < floor
+    if drop > 0:
+        lost |= rng.random(len(pts)) < drop
     if ground is not None and wet > 0 and ground.any():
         rxy = np.hypot(pts[:, 0], pts[:, 1])
         lost |= wet_ground_loss(pts[:, 3], ground, rxy, wet, rng)
@@ -266,7 +270,8 @@ def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0,
     if model == "fog":
         alpha = 3.0 / v * alpha_scale
         beta = FOG_BETA_V / v if FOG_BACKSCATTER else 0.0
-        return (attenuate(pts, alpha, rng, ground, beta=beta, jitter=FOG_JITTER, floor=1 + FOG_NOISE * 100 / v),
+        return (attenuate(pts, alpha, rng, ground, beta=beta, jitter=FOG_JITTER, floor=1 + FOG_NOISE * 100 / v,
+                           drop=min(FOG_DROP * 100 / v, 0.95)),
                 {"model": "fog", "visibility_m": v, "alpha": round(alpha, 5), "beta": round(beta, 6)})
     n_spray = 0
     if spray > 0:

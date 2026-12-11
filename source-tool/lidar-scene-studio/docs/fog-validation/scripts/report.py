@@ -163,6 +163,8 @@ def main():
     vboot = {}
     for s, cond, cc in jobs:
         d = D[s]
+        if cc not in d["sets"]:       # bộ đêm không có clearC
+            continue
         real0 = sets_of(d, cond, 0)
         prm = fit(d, real0, cc, 0)
         vb = fit_boot(d, cond, cc, 500, rng)

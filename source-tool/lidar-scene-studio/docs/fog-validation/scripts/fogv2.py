@@ -123,12 +123,76 @@ def _apply_job(arg):
                  for v in fogval.GRID["tool"]}
 
 
+# ------------------------------------------------------------ bản 3: chỉnh trên TOÀN BỘ dữ liệu ban ngày (../03_KIEM_TRA_DEM.md)
+V3 = V
+NOISE3 = [0, 1, 3, 10, 30]
+JITTER3 = [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
+DROP3 = [0, 0.05, 0.1, 0.15, 0.2, 0.3]     # mất ngẫu nhiên p = min(FOG_DROP·100/V, 0,95)
+
+
+def fast3(fid):
+    pts, bx = stf.points(fid, "hdl64"), stf.boxes(fid, "hdl64")
+    ground = np.abs(Ground(pts, bx).h) < 0.15
+    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1e-6)
+    m = weather.margin(pts, ground)
+    obj, idx = [], np.full(len(pts), -1)
+    for b in bx:
+        d = float(np.hypot(b["x"], b["y"]))
+        if b["cls"] in fogval.GROUPS and b["lidar_visible"] and d < fogval.OBJ_BINS[-1]:
+            idx[in_box(pts[:, :3], b) & (idx < 0)] = len(obj)
+            obj.append((fogval.GROUPS[b["cls"]], d))
+    obj = np.array(obj, float).reshape(-1, 2)
+    u = fogval.seed(fid, "v3drop").random(len(pts))
+    res = {}
+    for v in V3:
+        t = np.exp(-2 * (3.0 / v) * R)
+        for j in JITTER3:
+            z = fogval.seed(fid, "v2", v, j).standard_normal(len(pts))
+            snr = m * t * (np.exp(j * z) if j else 1)
+            for k in NOISE3:
+                lost = snr < 1 + k * 100 / v
+                for dr in DROP3:
+                    keep = ~(lost | (u < min(dr * 100 / v, 0.95)))
+                    h = np.histogram(R[keep], fogval.BINS)[0]
+                    cnt = np.bincount(idx[keep & (idx >= 0)], minlength=len(obj))
+                    res[("v3", v, k, j, dr)] = (h, np.column_stack([obj, cnt]) if len(obj) else np.zeros((0, 3)))
+    return fid, res
+
+
+def fit3(out, procs):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    d = report.load("D:/stf/feat/feat_hdl64.pkl")
+    real = report.Set(d["feat"]["dense"], [f for f in d["sets"]["dense"] if f in d["feat"]["dense"]], ("real", 0))
+    clear = list(d["sets"]["clear"])
+    rows = []
+    with Pool(procs) as pool:
+        F = dict(pool.imap(fast3, clear, chunksize=2))
+    for key in itertools.product(V3, NOISE3, JITTER3, DROP3):
+        s = report.Set(F, clear, ("v3",) + key)
+        a, b = report.m1(s, real), report.m2(s, real, d["obj_bins"])[0]
+        rows.append({"V": key[0], "FOG_NOISE": key[1], "FOG_JITTER": key[2], "FOG_DROP": key[3],
+                     "M1": round(a, 4), "M2": round(b, 4), "M1+M2": round(a + b, 4)})
+    rows.sort(key=lambda r: r["M1+M2"])
+    with open(out / "41_fit_grid_v3_day.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    v2 = next(r for r in rows if r["FOG_NOISE"] == 0 and r["FOG_JITTER"] == 1.5 and r["FOG_DROP"] == 0 and r["V"] == 75)
+    print("bản 2 (V75) trên toàn bộ ban ngày:", v2)
+    for r in rows[:12]:
+        print(r)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["fit", "apply"])
+    ap.add_argument("cmd", choices=["fit", "apply", "fit3"])
     ap.add_argument("--sensor", choices=["hdl64", "vlp32"])
     ap.add_argument("--old")
     ap.add_argument("--out", required=True)
     ap.add_argument("--procs", type=int, default=4)
     a = ap.parse_args()
-    fit(a.out, a.procs) if a.cmd == "fit" else apply(a.sensor, a.old, a.out, a.procs)
+    if a.cmd == "fit3":
+        fit3(a.out, a.procs)
+    else:
+        fit(a.out, a.procs) if a.cmd == "fit" else apply(a.sensor, a.old, a.out, a.procs)
