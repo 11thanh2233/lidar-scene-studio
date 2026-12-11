@@ -59,15 +59,17 @@ def placements(app, dataset, raw):
     return parsed
 
 
-def exact_pose(scene, pick, asset, index):
+def exact_pose(scene, pick, asset, index, loose=False):
+    """loose=True is the second try of a hand-placed object: a heading set by hand is kept even against or
+    across the lane, and the ground checks use the loose limits of GroundContact.lim. The box is marked loose."""
     label = pick["label"]
     x,y,yaw = pick["x"],pick["y"],pick["yaw"]
     if label in LANE_VEHICLES:
         headings = scene.lanes.headings(x,y)
-        require(len(headings) > 0, "LANE_HEADING_UNVERIFIED")
+        require(len(headings) > 0 or loose and yaw is not None, "LANE_HEADING_UNVERIFIED")
         if yaw is None:
             yaw = float(headings[0])
-        else:
+        elif not loose:
             require(min(abs(scene.lanes.difference(yaw, h)) for h in headings)
                     <= scene.lanes.MAX_DEVIATION + 1e-8, "WRONG_LANE_HEADING")
     elif yaw is None:
@@ -76,10 +78,14 @@ def exact_pose(scene, pick, asset, index):
     # evidence. Keep the semantic label on the actual mesh cuboid.
     support_label = "pedestrian" if label in SOURCES or label in STATIC else label
     source = dict(x=x,y=y,yaw=yaw,label=support_label)
-    valid,reasons = revalidate(scene, {"physical_grid":{"valid_poses":[source]}}, asset)
+    scene.model.loose = loose
+    try:
+        valid,reasons = revalidate(scene, {"physical_grid":{"valid_poses":[source]}}, asset)
+    finally:
+        scene.model.loose = False
     require(bool(valid), next(iter(reasons), "GROUND_VALIDATION_FAILED"))
     pose = valid[0]
-    pose["box"].update(label=label, synthetic=True, mesh=True, pick=index)
+    pose["box"].update(label=label, synthetic=True, mesh=True, pick=index, **({"loose": True} if loose else {}))
     pose.update(index=index, asset=asset.name, object_id=pick["id"], mesh_sha256=asset.sha256,
                 source_glb=str(asset.source), pitch=pose["box"].get("pitch",0.),
                 roll=pose["box"].get("roll",0.), scale=1., source_scale=asset.uniform_scale)
@@ -121,6 +127,10 @@ def play(service, q, *, random_mixed=False, weather_from=None):
     bank = catalog(service,dataset)
     selected_class = sig["random_mesh_label"]
     rng = np.random.default_rng(seed)
+    # The Studio asks twice for one hand placement: p2_stage=lidar answers with the point cloud alone (no camera render,
+    # no snapshot), then the full request renders the six cameras and reuses the placements found here.
+    lidar_only = q.get("p2_stage",[""])[0] == "lidar" and not random_mixed and not weather_from
+    draft_key = json.dumps(sig,sort_keys=True)
     with service.lock, app.COMPUTE:
         if getattr(service,"manual_scene", (None,None))[0] != (dataset,fid):
             service.manual_scene = (dataset,fid),Scene(core,app.insert,maps,app.get_ds(dataset),fid)
@@ -143,7 +153,17 @@ def play(service, q, *, random_mixed=False, weather_from=None):
             assets = source.get("manual_assets",service.assets)
         provenance = {} if weather["model"] == "rain" else None
 
+        last = []   # layout scanned last and its answer: fill() ends on the very layout the loop below scans first
+
         def scan(layout):
+            same = [id(p) for p in layout]
+            if last and last[0] == same:
+                return last[1]
+            last.clear()   # a scan that fails must not leave the answer of an older layout behind
+            last[:] = same,cast(layout)
+            return last[1]
+
+        def cast(layout):
             if layout:
                 points, ids, counts = raycast_scene(scene, assets, layout)
             else:
@@ -187,24 +207,36 @@ def play(service, q, *, random_mixed=False, weather_from=None):
                 if not p2.mesh_lighting_supported(scene.frame):
                     log["why"]["UNSUPPORTED_SCENE_LIGHTING"] += 1
                     continue
-                for candidate in ([name] if name else sorted(valid_names,key=lambda n:used[n])):
-                    asset = animal_asset(label) if label in SOURCES else bridge.mesh_reviews[label].assets[candidate]
-                    assets[candidate] = asset
-                    log["tried"] += 1
-                    try:
-                        pose = exact_pose(scene,pick,asset,index)
-                        require(not any(core.bev_overlap(pose["box"], p["box"], scene.insert.GAP)
-                                        for p in poses), "SYNTHETIC_FOOTPRINT_COLLISION")
-                        scan(poses+[pose])
-                    except ValueError as exc:
-                        log["why"][str(exc).replace("VISIBLE_TRUCK","VISIBLE_OBJECT").replace("TRUCK_RETURNS","OBJECT_RETURNS")] += 1
-                        continue
-                    log.update(placed=True,asset=candidate)
-                    poses.append(pose)
-                    break
+                # Hand-placed objects get a second, loose round. Every asset is tried under the strict rules first,
+                # so a pick that was placed before the loose round existed still gets the same asset and pose.
+                for loose in ((False,) if random_mixed else (False,True)):
+                    gap = scene.insert.LOOSE_GAP if loose else scene.insert.GAP
+                    for candidate in ([name] if name else sorted(valid_names,key=lambda n:used[n])):
+                        asset = animal_asset(label) if label in SOURCES else bridge.mesh_reviews[label].assets[candidate]
+                        assets[candidate] = asset
+                        log["tried"] += 1
+                        try:
+                            pose = exact_pose(scene,pick,asset,index,loose)
+                            require(not any(core.bev_overlap(pose["box"], p["box"], gap)
+                                            for p in poses), "SYNTHETIC_FOOTPRINT_COLLISION")
+                            scan(poses+[pose])
+                        except ValueError as exc:
+                            log["why"][str(exc).replace("VISIBLE_TRUCK","VISIBLE_OBJECT").replace("TRUCK_RETURNS","OBJECT_RETURNS")] += 1
+                            continue
+                        log.update(placed=True,asset=candidate)
+                        poses.append(pose)
+                        break
+                    if log["placed"]:
+                        break
 
-        if not weather_from:
+        draft,service.manual_draft = getattr(service,"manual_draft",None),None
+        if draft and draft[0] == draft_key and not lidar_only and not weather_from:
+            poses,logs = deepcopy(draft[1]),deepcopy(draft[2])
+            assets.update(draft[3])
+        elif not weather_from:
             fill()
+        if lidar_only:
+            service.manual_draft = draft_key,deepcopy(poses),deepcopy(logs),dict(assets)
         # A valid pose can still lack observable RGB or encounter unresolved
         # foreground. Reject only at the requested coordinates and rerun the
         # remaining layout together so returned depth and ownership are current.
@@ -215,7 +247,7 @@ def play(service, q, *, random_mixed=False, weather_from=None):
             validated = {}
             failures = {}
             visible = set()
-            if poses:
+            if poses and not lidar_only:
                 for channel in CAMERAS:
                     result = service.render_layout_camera(scene,fid,channel,assets,poses,cloud,ids,camera_inputs)
                     validated[channel] = result
@@ -261,6 +293,10 @@ def play(service, q, *, random_mixed=False, weather_from=None):
             view = app.play(q)
         finally:
             bridge.local.mesh_compute = None
+        if lidar_only:
+            for row,pose in zip((b for b in view["boxes"] if b["syn"]),poses):
+                row.update(object_id=pose["object_id"],asset=pose["asset"],**({"loose":True} if pose["box"].get("loose") else {}))
+            return dict(view,p1p2_draft=True)
         token = "mesh-review-"+secrets.token_hex(16)
         info = dict(token=token,scene=fid,poses=poses,weather=weather,seed=seed,
                     manual_mesh=True,random_mixed=random_mixed,requested_objects=requested,asset_counts=dict(Counter(p["asset"] for p in poses)),
@@ -271,7 +307,8 @@ def play(service, q, *, random_mixed=False, weather_from=None):
                                         validated_cameras=validated,manual_mesh=True,manual_assets=assets,signature=sig)
         service.prune_snapshots()
         for row,pose in zip((b for b in view["boxes"] if b["syn"]),poses):
-            row.update(object_id=pose["object_id"],asset=pose["asset"])
+            row.update(object_id=pose["object_id"],asset=pose["asset"],
+                       **({"loose":True} if pose["box"].get("loose") else {}))
         return dict(view,p1p2_token=token,p1p2_ver=RENDER_VERSION)
 
 

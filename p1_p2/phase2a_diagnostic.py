@@ -174,9 +174,10 @@ class Scene:
 
     def collisions(self, box):
         r = math.hypot(box["length"], box["width"])/2
+        gap = self.model.lim(self.insert.GAP, self.insert.LOOSE_GAP)
         possible = np.flatnonzero(np.linalg.norm(self.centers - [box["x"], box["y"]], axis=1)
-                                  <= self.radii + r + math.sqrt(2)*self.insert.GAP)
-        return [int(i) for i in possible if self.core.bev_overlap(box, self.boxes[i], self.insert.GAP)]
+                                  <= self.radii + r + math.sqrt(2)*gap)
+        return [int(i) for i in possible if self.core.bev_overlap(box, self.boxes[i], gap)]
 
     def ground(self, box):
         gz = self.g.z(box["x"], box["y"])

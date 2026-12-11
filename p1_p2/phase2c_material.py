@@ -31,7 +31,9 @@ class PBR:
                                        road_rgb=np.array([.46, .46, .46]))
         self.light = unit(np.array([[.3, -.25, .92]]))[0]
         self.footprints = None
-        self.mipmap = {}
+        # Mip levels depend only on the asset's textures: keep them on the asset, not on this per-render object,
+        # so each level is resized once instead of once per camera render.
+        self.mipmap = vars(asset).setdefault("_mipmap", {})
 
     def sample(self, ref, data, *, srgb=False):
         transform = ref.get("extensions", {}).get("KHR_texture_transform", {})

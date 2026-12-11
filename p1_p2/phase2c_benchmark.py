@@ -66,6 +66,7 @@ def revalidate(scene, source, asset):
     # solving the common tyre shift. Contact and all lower surfaces are checked
     # separately against the same +/-4 cm tolerance as the wheel checks.
     positions, rejected = [], Counter()
+    lim = scene.model.lim   # strict limits unless manual placement is retrying this pose (GroundContact.loose)
     size = dict(zip(("length","width","height"),asset.size))
     v = asset.used_vertices
     tread = np.vstack([p[1] for p in asset.contacts.values()])
@@ -105,17 +106,17 @@ def revalidate(scene, source, asset):
         ground_plane, hits, _ = scene.model.surface(box)
         tread_world = transform_points(tread,tf)
         distance = cKDTree(hits).query(tread_world[:,:2])[0].max()
-        if distance>2.5:
+        if distance>lim(2.5, 4.):
             rejected["TREAD_UNSUPPORTED"] += 1
             continue
         def plane_gap(points):
             return points[:,2]-(points[:,:2]-center)@ground_plane[:2]-ground_plane[2]
         tyre_gap = plane_gap(tread_world)
-        if np.abs(tyre_gap).max()>.04:
+        if np.abs(tyre_gap).max()>lim(.04, .08):
             rejected["TREAD_OUTSIDE_4_CM"] += 1
             continue
         clearance = plane_gap(transform_points(vehicle,tf)).min()
-        if clearance<0 or plane_gap(transform_points(v[v[:,2]<.10],tf)).min()<-.04:
+        if clearance<lim(0, -.04) or plane_gap(transform_points(v[v[:,2]<.10],tf)).min()<lim(-.04, -.08):
             rejected["MESH_PENETRATES_ROAD"] += 1
             continue
         positions.append(dict(index=i, box=box, transform=tf, ground=ground, tread_gaps_m=[tyre_gap.min(),tyre_gap.max()],

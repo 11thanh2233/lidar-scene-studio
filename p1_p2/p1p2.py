@@ -593,11 +593,11 @@ class Bridge:
             policy=getattr(self.local,'policy',None)
             if policy is None:return self.original_bank(name)
             bank=policy.expanded_bank();return bank,Counter(d['box']['label'] for d in bank)
-        def fit(d,p,b,scene,boxes,g,obst,why,info,free=False,max_dz=app.insert.MAX_DZ,contra=False):
+        def fit(d,p,b,scene,boxes,g,obst,why,info,free=False,max_dz=app.insert.MAX_DZ,contra=False,loose=False):
             policy=getattr(self.local,'policy',None)
-            if policy is not None:
+            if policy is not None:  # the corrected fit keeps its strict limits; loose is the manual retry of insert.insert_one
                 return policy.corrected_fit(d,p,b,scene,boxes,g,obst,why,info,self.original_fit,free,max_dz,contra=contra)
-            return self.original_fit(d,p,b,scene,boxes,g,obst,why,info,free=free,max_dz=max_dz,contra=contra)
+            return self.original_fit(d,p,b,scene,boxes,g,obst,why,info,free=free,max_dz=max_dz,contra=contra,loose=loose)
         def insert_one(ds,fid,bank,freq,mode,k,seed,balance=False,why=None,labels=None,picks=None,log=None):
             policy=getattr(self.local,'policy',None)
             if policy is not None and mode=='p1' and picks is None:

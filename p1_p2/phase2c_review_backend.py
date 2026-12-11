@@ -28,6 +28,15 @@ from phase2c_layouts import BLOCKED_TRUCKS, TRUCK, best_layouts, prioritize_road
 from fuel_components import fuel_component_bounds, fuel_component_annotations
 from mesh_cvat_annotations import object_occlusion, write_cvat
 from mesh_weather import RENDER_VERSION, weather_rgb, weather_scan
+
+
+def save_npz(path, **arrays):
+    """np.savez_compressed with the fastest deflate level: the same arrays, read back by np.load as before.
+    The snapshot preview writes these for six cameras on every placement, and level 6 was a third of that time."""
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+        for name, value in arrays.items():
+            with archive.open(name+".npy", "w", force_zip64=True) as stream:
+                np.lib.format.write_array(stream, np.asanyarray(value), allow_pickle=True)
 from sensor_proof import calibration, rain_field, controlled_field, physical_rain_returns, proof_rows
 from rain_audit import audit_camera, export_snapshot, rain_replay
 
@@ -575,8 +584,8 @@ class MeshReview:
                         fast[protect] = plate[protect]
                     require(np.array_equal(np.isfinite(depth),mask>0),"Mesh mask/depth mismatch")
                     if mask.any():
-                        np.savez_compressed(target/"depth.npz",visible_depth_m=depth,
-                                            **{f"object_{i}":d for i,d in raw.items()})
+                        save_npz(target/"depth.npz",visible_depth_m=depth,
+                                 **{f"object_{i}":d for i,d in raw.items()})
                 changed_pixels = np.any(fast != plate, axis=2) if rows else None
                 for row in rows:
                     status = row["status"]
@@ -614,11 +623,11 @@ class MeshReview:
                 if rain_proof:
                     rain_proof["binding"] = np.array([token,snap["rain"]["field_id"],channel,
                                                        str(snap["sensors"][1][channel]["timestamp"])])
-                    np.savez_compressed(target/"rain.npz",**rain_proof)
+                    save_npz(target/"rain.npz",**rain_proof)
                 overlay = p2.cuboid_overlay(fast,rows,cam,include_failed=True,allow_clipped=True)
-                Image.fromarray(fast).save(target/"after.png")
-                Image.fromarray(overlay).save(target/"overlay.png")
-                Image.fromarray(mask).save(target/"mask.png")
+                Image.fromarray(fast).save(target/"after.png",compress_level=1)
+                Image.fromarray(overlay).save(target/"overlay.png",compress_level=1)
+                Image.fromarray(mask).save(target/"mask.png",compress_level=1)
                 cameras[channel] = dict(changed=bool(mask.any()), after="after", overlay="overlay",
                                         seconds=time.perf_counter()-start, mask_sha256=array_hash(mask),
                                         rgb_sha256=p2.sha(target/"after.png"))

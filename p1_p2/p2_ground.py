@@ -242,6 +242,14 @@ def neighbour_road(core, ds, frame, g, keep=.30):
 
 
 class GroundContact:
+    # Manual placement retries a rejected pose with loose=True (manual_mesh.exact_pose). Every automatic
+    # pipeline leaves it False, so their numbers do not change. lim(strict, loose) picks the active limit.
+    loose = False
+    loose_walk = None
+
+    def lim(self, strict, loose):
+        return loose if self.loose else strict
+
     def __init__(self, core, ds, frame, points, g, use_raster=False):
         p=np.asarray(points)[:,:3].astype(float)
         require(len(p)==len(g.h),'GROUND_POINT_COUNT_MISMATCH')
@@ -260,6 +268,7 @@ class GroundContact:
         driving = use & (seg == 24) if seg is not None else use
         extra = neighbour_road(core, ds, frame, g)
         self.neighbour_points = len(extra)
+        self.neighbour_extra = extra
         self.p = np.vstack([p[driving], extra])
         self.tree = cKDTree(self.p[:, :2])
         self.g = g
@@ -302,6 +311,11 @@ class GroundContact:
 
     def ground_returns(self, label):
         if label == 'pedestrian' and self.walk_tree is not None:
+            if self.loose:  # also count road returns of neighbouring frames, as vehicles already do
+                if self.loose_walk is None:
+                    both = np.vstack([self.walk_points, self.neighbour_extra])
+                    self.loose_walk = both, cKDTree(both[:, :2])
+                return self.loose_walk
             return self.walk_points, self.walk_tree
         return self.p, self.tree
 
@@ -311,20 +325,21 @@ class GroundContact:
         radius=float(np.hypot(b['length'],b['width'])/2+2.5)
         points, tree = self.ground_returns(b.get('label'))
         ids=tree.query_ball_point(center,radius)
-        require(len(ids)>=12,'GROUND_TOO_FEW_ROAD_RETURNS')
+        least = self.lim(12, 6)
+        require(len(ids)>=least,'GROUND_TOO_FEW_ROAD_RETURNS')
         p=points[ids]; X=np.c_[p[:,:2]-center,np.ones(len(p))]
         # Deterministic robust refit. Outlier rejection cannot create support.
         keep=np.ones(len(p),bool)
         for _ in range(3):
-            require(int(keep.sum())>=12,'GROUND_TOO_FEW_INLIERS')
+            require(int(keep.sum())>=least,'GROUND_TOO_FEW_INLIERS')
             coef,_,rank,_=np.linalg.lstsq(X[keep],p[keep,2],rcond=None)
             require(rank==3 and np.isfinite(coef).all(),'GROUND_DEGENERATE_PLANE')
             res=p[:,2]-X@coef
             keep=np.abs(res)<=.12
-        require(int(keep.sum())>=12 and keep.mean()>=.65,'GROUND_INSUFFICIENT_INLIERS')
+        require(int(keep.sum())>=least and keep.mean()>=self.lim(.65, .5),'GROUND_INSUFFICIENT_INLIERS')
         coef,_,rank,_=np.linalg.lstsq(X[keep],p[keep,2],rcond=None)
         err=np.abs(p[keep,2]-X[keep]@coef); p80=float(np.percentile(err,80))
-        require(rank==3 and p80<=.08 and np.linalg.norm(coef[:2])<=.10,'GROUND_UNRELIABLE_LOCAL_PLANE')
+        require(rank==3 and p80<=self.lim(.08, .15) and np.linalg.norm(coef[:2])<=self.lim(.10, .15),'GROUND_UNRELIABLE_LOCAL_PLANE')
         return coef, p[keep, :2], p80
 
     def global_footprint(self, box):
@@ -367,12 +382,12 @@ class GroundContact:
         coef, inliers, p80 = self.surface(b)
         # Every sample must be reasonably close to an actual supporting return.
         support=cKDTree(inliers); dist,_=support.query(samples)
-        require(float(dist.max())<=2.5,'GROUND_FOOTPRINT_UNSUPPORTED')
+        require(float(dist.max())<=self.lim(2.5, 4.),'GROUND_FOOTPRINT_UNSUPPORTED')
         # Avoid plane extrapolation across empty road/sidewalk. The original
         # P1 on_road gate is retained; additionally compare to its height grid.
         heights=np.c_[samples-center,np.ones(len(samples))]@coef
         grid=np.asarray(self.g.z(samples[:,0],samples[:,1]))
-        require(float(np.max(np.abs(heights-grid)))<=.25,'GROUND_PLANE_GRID_DISAGREE')
+        require(float(np.max(np.abs(heights-grid)))<=self.lim(.25, .40),'GROUND_PLANE_GRID_DISAGREE')
         # Level road: keep the flat, yaw-only cuboid exactly as before. Sloped road:
         # tilt the cuboid (pitch/roll) onto the fitted road plane instead of rejecting;
         # surface() already caps the plane gradient at 10% (~5.7 deg).
@@ -415,11 +430,11 @@ class GroundContact:
             # Balance front and rear wheel error without a fixed upward bias.
             dz = float((offsets.min() + offsets.max()) / 2)
             tire_gaps = dz-offsets
-            require(np.all((tire_gaps >= -.04) & (tire_gaps <= .04)),
+            require(np.all(np.abs(tire_gaps) <= self.lim(.04, .08)),
                     'GROUND_WHEEL_CONTACT_REQUIRES_TILT')
         floor = np.c_[local, np.full(len(local), -b['height']/2)] @ box_R(dict(b, pitch=tilt[0], roll=tilt[1]) if tilt else b).T
         gaps = b['z']+dz+floor[:, 2]-heights
-        require(float(gaps.min()) >= -.10 and float(gaps.max()) <= .15,
+        require(float(gaps.min()) >= self.lim(-.10, -.15) and float(gaps.max()) <= self.lim(.15, .25),
                 'GROUND_CUBOID_FOOTPRINT_CLEARANCE')
         require(abs(dz)<=max_dz,'GROUND_CORRECTED_DZ_LIMIT')
         before=bottom+original_dz-heights
