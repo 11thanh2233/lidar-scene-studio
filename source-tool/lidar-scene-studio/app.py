@@ -59,6 +59,7 @@ HOME = Path(os.environ.get("STUDIO_HOME") or ROOT)  # dữ liệu người dùng
 DATA, RUNS = HOME / "data", HOME / "runs"
 mesh.DIR, maps.CACHE = HOME / "meshes", DATA / "mapcache"   # chạy từ mã nguồn thì trùng chỗ cũ
 SETTINGS = HOME / "settings.json"
+P1P2 = None   # desktop.py điền khi đóng gói kèm P1–P2: {"on", "blender", "assets", "assets_ok"}
 support.HOME = HOME
 UI_TYPES = {".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 VIEW_M = 60.0
@@ -1478,7 +1479,8 @@ def settings_view() -> dict:
             "install_lang": install_lang(), "dev_email": support.DEV_EMAIL, "ai": ai_cfg(),
             "ai_keys": {p: bool(ai_key(p)) for p, v in prompter.PROVIDERS.items() if v.get("key")},
             "ai_saved": {p: bool(s.get(v["key"])) for p, v in prompter.PROVIDERS.items() if v.get("key")},
-            "clis": {p: bool(prompter.cli_path(p)) for p in ("claude-cli", "codex-cli")}}
+            "clis": {p: bool(prompter.cli_path(p)) for p in ("claude-cli", "codex-cli")},
+            "p1p2": P1P2, "blender": s.get("blender", ""), "assets": s.get("assets", "")}
 
 
 def save_settings(body: dict) -> dict:
@@ -1515,6 +1517,12 @@ def save_settings(body: dict) -> dict:
                 s[k] = key
             else:
                 s.pop(k, None)
+    for k in ("blender", "assets"):   # P1–P2 của bản cài: chỗ cài Blender, thư mục asset 3D; chuỗi rỗng = tự tìm
+        if k in body:
+            v = str(body[k]).strip()
+            if v and not Path(v).exists():
+                raise Oops(f"Không thấy {v} trên máy này.", f"{v} does not exist on this computer.")
+            s[k] = v
     if body.get("lang") in ("vi", "en"):   # desktop.py đọc để trang chờ lần sau đúng ngôn ngữ
         s["lang"] = body["lang"]
     if "gh_token" in body:   # chuỗi rỗng = xoá

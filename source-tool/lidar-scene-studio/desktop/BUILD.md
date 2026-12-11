@@ -106,8 +106,18 @@ Windows `%LOCALAPPDATA%\LiDAR Scene Studio\`, macOS `~/Library/Application Suppo
 | `webview/` | bộ nhớ của cửa sổ: giao diện đã chọn, phím tắt đã đổi, phiên đăng nhập CVAT |
 | `matplotlib/` | bộ đệm font của matplotlib, dựng ở lần mở đầu tiên |
 | `app.log` | lỗi và thông báo của server, đọc khi app báo lỗi |
+| `runs/p1p2_state/`, `p1p2_bank/` | P1–P2: ảnh camera, snapshot duyệt vật 3D |
 
 Bộ dữ liệu lưu đường dẫn tuyệt đối tới thư mục nuScenes, nên đừng đổi chỗ thư mục nuScenes sau khi thêm.
+
+## P1–P2 trong bản cài
+
+Bộ cài có sẵn mã P1–P2 (`p1_p2/`) nhưng không kèm Blender và kho asset 3D (khoảng 1 GB và 4,5 GB), máy dùng phải tự có:
+
+- Blender (thử với 5.3): để trống ô trong Cài đặt thì app tự tìm ở `C:\Program Files\Blender Foundation\Blender*`, `blender` trên PATH hoặc `/Applications/Blender.app`.
+- Thư mục asset 3D: thư mục có các thư mục con `truck`, `car`, … như `assets/` ở gốc repo. Mặc định `<thư mục dữ liệu>/assets`, đổi ở Cài đặt > Chung.
+
+Có đủ hai thứ thì lần mở app sau P1–P2 tự bật (ảnh camera dựng từ mô hình 3D, đặt vật GLB, mưa trên ảnh); thiếu thì app chạy như Studio cũ. Ảnh ghép từ ảnh thật (cần torch) chỉ có khi chạy P1–P2 từ mã nguồn.
 
 ## Lưu ý
 
