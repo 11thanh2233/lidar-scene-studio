@@ -114,6 +114,10 @@ def best_layouts(pool, count, seed, overlap, gap, budget=8, prefer_variety=False
             for pose in order:
                 if all(not overlap(pose["box"],other["box"],gap) for other in selected):
                     selected.append(pose)
+                    # Layouts are only ever used up to `count` poses (layout[:count]); packing the whole pool
+                    # cost millions of overlap tests (about 60 s for 6 car models) for poses that were discarded.
+                    if len(selected)>=count:
+                        break
             if selected:
                 key = tuple(sorted((p["asset"],p["index"]) for p in selected))
                 proposals.setdefault(key,selected)
@@ -138,7 +142,9 @@ def best_layouts(pool, count, seed, overlap, gap, budget=8, prefer_variety=False
         if selected:
             key = tuple(sorted((p["asset"],p["index"]) for p in selected))
             proposals.setdefault(key,selected)
-    ranked = sorted(proposals.values(),key=len,reverse=True)
+    # Layouts are capped at `count`, so many tie on length: shuffle by seed so a new seed tries new positions.
+    proposals = list(proposals.values())
+    ranked = sorted((proposals[i] for i in rng.permutation(len(proposals))),key=len,reverse=True)
     seen = set()
     top = min(count,len(ranked[0]) if ranked else 0)
     if prefer_variety and count>1:
