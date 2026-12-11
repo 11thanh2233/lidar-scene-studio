@@ -5,3 +5,5 @@ matplotlib
 pywebview
 pyinstaller
 pillow
+opencv-python-headless   # P1–P2
+psutil                   # P1–P2

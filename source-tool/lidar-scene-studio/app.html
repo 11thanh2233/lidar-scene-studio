@@ -434,6 +434,13 @@
         <p class="muted">Đổi ngôn ngữ thì trang tải lại; lô đang chạy vẫn chạy tiếp.</p></fieldset>
       <div class="field"><span class="top-l">Thư mục dữ liệu (bộ dữ liệu, lô, cài đặt, nhật ký)</span>
         <div class="row"><code id="set-home"></code><button type="button" id="set-open"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-folder"/></svg>Mở thư mục</button></div></div>
+      <div id="set-p1p2-f" hidden>
+        <div class="field"><label class="top-l" for="set-blender">Thư mục cài Blender (P1–P2: ảnh camera, vật 3D)</label>
+          <div class="row"><input type="text" id="set-blender" spellcheck="false" placeholder="để trống: tự tìm chỗ cài mặc định" aria-describedby="set-p1p2"><button type="button" data-pick="set-blender"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-folder"/></svg>Chọn thư mục</button></div></div>
+        <div class="field"><label class="top-l" for="set-assets">Thư mục asset 3D (GLB)</label>
+          <div class="row"><input type="text" id="set-assets" spellcheck="false" aria-describedby="set-p1p2"><button type="button" data-pick="set-assets"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-folder"/></svg>Chọn thư mục</button></div>
+          <p class="muted" id="set-p1p2" role="status"></p></div>
+      </div>
       <div class="row"><button type="button" id="set-tour"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-help"/></svg>Xem lại hướng dẫn nhanh</button><button type="button" id="set-start"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-check"/></svg>Hiện lại danh sách bắt đầu</button></div>
     </div>
     <div class="panel" id="set-p-ai" role="tabpanel" aria-labelledby="set-t-ai" hidden>
@@ -2004,6 +2011,13 @@ async function loadSettings() {
   const a = settings.ai || {};
   $("set-ai-p").value = a.provider || "offline"; $("set-ai-model").value = a.model || ""; $("set-ai-base").value = a.base || ""; $("set-ai-deep").checked = !!a.deep;
   aiFields(); $("set-ai-eff").value = a.effort || ""; $("set-ai-mmsg").textContent = ""; prEngine();
+  const pp = settings.p1p2; $("set-p1p2-f").hidden = !pp;   // chỉ bản cài (desktop.py) mới có P1–P2
+  if (pp) {
+    $("set-blender").value = settings.blender; $("set-assets").value = settings.assets; $("set-assets").placeholder = pp.assets;
+    $("set-p1p2").textContent = pp.on ? t("P1–P2 đang bật với Blender {b}.", { b: pp.blender }) : pp.error ? t("P1–P2 không khởi động được: xem Nhật ký lỗi.") :
+      [pp.blender ? "" : t("Chưa thấy Blender."), pp.assets_ok ? "" : t("Chưa thấy thư mục asset 3D (cần các thư mục con như truck, car)."),
+       t("Lưu rồi đóng và mở lại app để bật P1–P2.")].filter(Boolean).join(" ");
+  }
 }
 let setTabs = null;
 function openSettings(tab) {
@@ -2029,6 +2043,7 @@ $("f-settings").addEventListener("submit", async (e) => {
   body.ai = ai;
   if ($("set-gh").value.trim()) body.gh_token = $("set-gh").value.trim();
   body.update_check = $("set-upd-auto").checked;
+  if (settings.p1p2) { body.blender = $("set-blender").value.trim(); body.assets = $("set-assets").value.trim(); }
   if (await saveSettings(body, t("Đã lưu cài đặt."))) $("settings").close();
 });
 $("set-key-del").addEventListener("click", () => saveSettings({ [KEYNAME[$("set-ai-p").value]]: "" }, t("Đã xoá khoá API đã lưu.")));
@@ -2100,7 +2115,7 @@ $("ds-add").addEventListener("click", openImport);
 $("imp-cancel").addEventListener("click", () => $("import").close());
 for (const b of document.querySelectorAll("[data-pick]")) b.addEventListener("click", async () => {
   const input = $(b.dataset.pick);
-  if (!inApp()) { input.focus(); $("imp-msg").textContent = "Trong trình duyệt không chọn được thư mục: dán đường dẫn thư mục vào ô."; return; }
+  if (!inApp()) { input.focus(); $(b.closest("#settings") ? "set-msg" : "imp-msg").textContent = "Trong trình duyệt không chọn được thư mục: dán đường dẫn thư mục vào ô."; return; }
   const dir = await window.pywebview.api.pick_folder(input.value || $("imp-root").value);
   if (dir) { input.value = dir; if (input.id === "imp-root" && /mini/i.test(dir)) $("imp-version").value = "v1.0-mini"; }
 });
