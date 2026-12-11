@@ -1,0 +1,9 @@
+sensor,sector,arm,V_fit,n_fog,n_clear
+hdl64,front,tool,125,181,99
+hdl64,front,tool_att,125,181,99
+hdl64,side,tool,125,181,99
+hdl64,side,tool_att,125,181,99
+vlp32,front,tool,100,196,119
+vlp32,front,tool_att,100,196,119
+vlp32,side,tool,125,196,119
+vlp32,side,tool_att,125,196,119

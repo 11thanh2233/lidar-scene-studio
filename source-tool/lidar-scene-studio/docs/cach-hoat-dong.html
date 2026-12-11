@@ -963,7 +963,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <tr><th>Bụi nước (Linnhoff, Bijelic 2022)</th><td>Cụm bụi dựng bằng ray casting, theo chuẩn OSI</td><td>Khớp với đo đạc trên đường thử tưới nước, nhiều tốc độ và loại xe</td><td>Mã nguồn mở</td></tr>
 <tr><th>Robo3D, 3D_Corruptions_AD</th><td>5 mức nghiêm trọng mỗi loại (chi tiết mô hình chưa kiểm được)</td><td>Là benchmark độ bền, không tự kiểm chứng</td><td>CC BY-NC-SA / MIT</td></tr>
 <tr><th>CARLA, Isaac Sim</th><td>CARLA chỉ có suy giảm intensity theo mét; Isaac Sim RTX: sương không tác động lên LiDAR (theo báo cáo diễn đàn)</td><td>–</td><td>–</td></tr>
-<tr><th><b>Tool này</b></th><td>Vật cứng e<sup>−2αR</sup> với biên độ dư theo từng điểm; tán xạ ngược theo Hahner; đường ướt 4 tham số; bụi nước hình hộp</td><td>Mưa: khớp trên 56 scene mưa thật nuScenes, kiểm chứng trên 24 scene mưa của val bằng CenterPoint và PointPillars; train thêm mưa/sương mô phỏng tăng mAP4 trên mưa thật 0,475 → 0,489 (3/3 seed). Sương, bụi nước: chưa so dữ liệu thật</td><td>?</td></tr>
+<tr><th><b>Tool này</b></th><td>Vật cứng e<sup>−2αR</sup> với biên độ dư theo từng điểm; tán xạ ngược theo Hahner; đường ướt 4 tham số; bụi nước hình hộp</td><td>Mưa: khớp trên 56 scene mưa thật nuScenes, kiểm chứng trên 24 scene mưa của val bằng CenterPoint và PointPillars; train thêm mưa/sương mô phỏng tăng mAP4 trên mưa thật 0,475 → 0,489 (3/3 seed). Sương: so với sương thật Seeing Through Fog, đạt 3/5 tiêu chí (đúng mất điểm ở xa; sai số điểm trên vật trong 50 m). Bụi nước: chưa so dữ liệu thật</td><td>?</td></tr>
 </tbody>
 </table>
 </div>
@@ -993,7 +993,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
     <h4>Người khác mạnh hơn</h4>
     <ul>
       <li><b>Chứng minh tính hữu ích</b>: Real3D-Aug, LiDAR-Aug, Hahner, LISA cho thấy AP tăng trên dữ liệu thật với detector lớn. Tool này mới train một detector nhỏ: mưa thật tăng 1–2 điểm AP; trẻ em thật chưa tăng có ý nghĩa.</li>
-      <li><b>Sương</b>: Hahner đã kiểm chứng trên sương thật (STF); tool này dùng cùng mô hình nhưng chưa so với sương thật.</li>
+      <li><b>Sương</b>: Hahner đã kiểm chứng trên sương thật (STF). Tool này dùng cùng mô hình và đã so với STF (<a href="fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md">báo cáo sương</a>): khớp phần mất điểm ở xa, nhưng không làm mất điểm trên vật trong 50 m như sương thật.</li>
       <li><b>Tuyết</b>: Hahner, LISA có; tool này không.</li>
       <li><b>Bụi nước</b>: Linnhoff khớp với đo đạc thật; tool này là tham số ước lượng.</li>
       <li><b>Sửa cảnh</b>: neural (UniSim, LiDAR-EDIT, NuRec) xoá được vật và vá nền, vẽ mặt chưa quét của vật, đổi góc nhìn; D-Aug nhất quán theo thời gian.</li>
@@ -1030,7 +1030,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <ul>
   <li><b>"Hợp lệ" đã thống nhất với mentor</b>, nhưng hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn thật chồng nhau).</li>
   <li><b>Chưa có giờ công người</b>: nhóm đã duyệt mù 30 scene (khớp checker 27/30) nhưng không bấm giờ; scene/giờ là giờ máy.</li>
-  <li><b>Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa</b> ở Boston (18/09/2018), không ghi cường độ thật; khoảng tin cậy mức detector rộng. Sương chưa so với sương thật (nuScenes không có sương).</li>
+  <li><b>Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa</b> ở Boston (18/09/2018), không ghi cường độ thật; khoảng tin cậy mức detector rộng. Sương mới đạt 3/5 tiêu chí khi so với sương thật STF: sai số điểm trên vật trong 50 m và đám điểm tán xạ ngược gần xe.</li>
   <li>Ô tô chèn ở 20–50 m: detector tìm ra 68% so với 83% của vật nguồn (10 seed), do bối cảnh scene đích; chưa có cách sửa.</li>
   <li>Vật chèn dồn về gần (96% trong 30 m) vì vật nguồn giữ khoảng cách gốc.</li>
   <li>Hướng làn tính thô (đầu–cuối đường tâm làn); làn cong bị lệch.</li>
@@ -1041,7 +1041,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <h3>Việc tiếp theo</h3>
 <ol>
   <li>Một lượt duyệt có bấm giờ trên <code>out_nusc/review/</code>, chạy <code>tools.py score</code> để có scene hợp lệ trên giờ công người.</li>
-  <li>So mô hình sương với sương thật (Seeing Through Fog / DENSE).</li>
+  <li>Sửa mô hình sương theo kết quả so với STF (mất điểm trên vật, đuôi xa, tán xạ ngược), rồi kiểm lại.</li>
   <li>Thử chèn vào chỗ có bối cảnh giống frame gốc để lấp khoảng hở 20–50 m.</li>
   <li>Lấy mẫu vật nguồn theo khoảng cách để đặt xa hơn.</li>
 </ol>
@@ -1066,7 +1066,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
   <li><b>Từ câu lệnh đến dataset</b>Bản mô tả cảnh, MCP; demo trâu qua đường.</li>
   <li><b>Demo</b>Studio: Đặt tay, Kho mẫu vật, đẩy sang CVAT. Hoặc bản web.</li>
   <li><b>Kiểm chứng: đã có gì, còn nợ gì</b>Bảng 19.1 và 19.7; kế hoạch CPU/GPU ở 19.8.</li>
-  <li><b>Giới hạn và việc tiếp theo</b>Chưa có giờ công người; sương chưa so dữ liệu thật; khoảng hở 20–50 m.</li>
+  <li><b>Giới hạn và việc tiếp theo</b>Chưa có giờ công người; sương mới đạt 3/5 tiêu chí so với sương thật; khoảng hở 20–50 m.</li>
 </ol>
 </section>
 
@@ -1085,7 +1085,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <tr><th>Vật chèn đúng vật lý cảm biến (mật độ, che khuất)</th><td>Detector pretrained tìm ra 74% vật chèn P1 so với 78% vật nguồn; B0 41%. Bẫy dời vào vật cản: detector 83% → 7%</td><td class="good">Mạnh trong 20 m</td><td>Ô tô 20–50 m: 83% → 68% (10 seed), do bối cảnh scene đích</td></tr>
 <tr><th>Checker bắt được lỗi</th><td>235/236 bẫy (98–100%), báo nhầm 1/972</td><td class="good">Mạnh</td><td>Bẫy do chính nhóm sinh; chưa có lỗi "tự nhiên" do người tìm ra</td></tr>
 <tr><th>Mưa mô phỏng giống mưa thật</th><td>56 scene mưa thật: sai lệch đường cong điểm mặt đất 0,080 (bỏ đều 0,413). 24 scene mưa của val: mức tụt mAP do mưa giả nằm trong khoảng tin cậy của mưa thật, cả CenterPoint và PointPillars</td><td class="good">Khá: kiểm ngoài mẫu, nhưng một ngày mưa</td><td>Dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE)</td></tr>
-<tr><th>Sương mù đúng</th><td>Mô hình của Hahner (ICCV 2021), hằng số của code gốc; train thêm sương mô phỏng tăng mAP4 trên sương mô phỏng 30 m 0,602 → 0,637</td><td class="bad">Yếu: chưa so dữ liệu thật</td><td>So với Seeing Through Fog (đăng ký tại light.princeton.edu)</td></tr>
+<tr><th>Sương mù đúng</th><td>Mô hình của Hahner (ICCV 2021), hằng số của code gốc; train thêm sương mô phỏng tăng mAP4 trên sương mô phỏng 30 m 0,602 → 0,637</td><td class="bad">Một phần: so với sương thật STF đạt 3/5 tiêu chí (<a href="fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md">báo cáo sương</a>)</td><td>Sửa mô hình: mất điểm trên vật, đuôi xa, tán xạ ngược; kiểm lại bằng script có sẵn</td></tr>
 <tr><th>Dataset sinh ra giúp train</th><td>Train thêm mưa/sương: mAP4 trên 93 scene mưa thật 0,475 → 0,489, cả 3 seed, trời khô không tụt. Train thêm trẻ em/trâu chèn: trên trẻ em thật bắt được 45% → 55%, chưa đạt tiêu chí; báo nhầm tăng</td><td class="mid">Thời tiết: có, nhỏ. Lớp hiếm: chưa chứng minh trên dữ liệu thật</td><td>Detector lớn hơn; tập thử lớp hiếm thật</td></tr>
 <tr><th>Tiết kiệm công người</th><td>Nhóm đã duyệt mù 30 scene, khớp checker 27/30, nhưng không bấm giờ. Mới có giờ máy</td><td class="bad">Chưa đo</td><td>Một lượt duyệt có bấm giờ, chạy <code>tools.py score</code></td></tr>
 </tbody>
@@ -1158,7 +1158,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
   <li>Kiểm hành vi: <code>test_selfcheck.py</code> khẳng định sương xoá điểm xa nhiều hơn điểm gần (bỏ đều thì không).</li>
   <li>Kiểm bậc độ lớn: V = 50 m cho α = 0,06/m, hệ số truyền ở 50 m là e<sup>−6</sup> ≈ 0,25%; bảng sống sót cho 0% nhãn còn ≥ 5 điểm ở 40–60 m, đúng chiều.</li>
 </ul>
-<p><b>Cách lấp:</b> so với Seeing Through Fog / DENSE (sương thật và buồng sương có tầm nhìn đo được; đăng ký tại light.princeton.edu). Lưu ý cảm biến khác (Velodyne 64 tia), nên chỉ so được xu hướng tương đối. Các núm chỉnh sẵn có: <code>--alpha-scale</code>, <code>RHO_MIN</code>.</p>
+<p><b>Đã so với Seeing Through Fog</b> (<a href="fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md">báo cáo sương</a>). Kết quả đạt 3/5 tiêu chí đặt trước. Đúng phần mất điểm ở xa, và tham số nhất quán giữa HDL-64 và VLP-32. Sai ở số điểm trên vật trong 50 m: sương thật làm xe mất 20–50% điểm, tool gần như không. Tool cũng thêm điểm ở 3–5 m, chỗ sương thật bớt. Thử chỉnh <code>RHO_MIN</code> không sửa được. Cần thêm cơ chế mất điểm cho tiếng vọng yếu. Tầm nhìn V không kiểm được theo mét, vì STF không đo tầm nhìn.</p>
 </details>
 <details><summary>Vì sao không làm đúng như đề (bỏ ngẫu nhiên p% số điểm)?</summary>
 <p>Có làm, và giữ làm baseline (<code>naive</code>). Dữ liệu cho thấy nó sai dạng: mưa thật làm mất điểm mặt đường 55–69% ở xa nhưng vật thể gần như nguyên; bỏ đều làm mất cả hai như nhau và không làm đường tối. Sai lệch so với mưa thật: 0,413 so với 0,080.</p>

@@ -572,7 +572,7 @@ Bản trainval có 165 scene mưa trên 850: 149 scene ở Boston, tất cả th
 | Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 97% | 95% | 96% |
 | Mưa 25 mm/h, hệ số Goodin | 87% | 100% | 77% | 12% | 0% |
 
-Sương 50 m chỉ bỏ 2% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 39% nhãn ở đó và lại làm mất 7% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.149 nhãn còn 0 điểm, mưa làm 133 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương theo mô hình của Hahner et al. (ICCV 2021, hằng số lấy nguyên của code LiDAR_fog_sim) nhưng chưa đối chiếu với sương thật: nuScenes không có scene sương.
+Sương 50 m chỉ bỏ 2% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 39% nhãn ở đó và lại làm mất 7% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.149 nhãn còn 0 điểm, mưa làm 133 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương theo mô hình của Hahner et al. (ICCV 2021, hằng số lấy nguyên của code LiDAR_fog_sim). Đối chiếu với sương thật Seeing Through Fog ([báo cáo sương](docs/fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md)): đạt 3/5 tiêu chí đặt trước. Mô hình khớp phần mất điểm ở xa, nhưng gần như không làm mất điểm trên vật trong 50 m, trong khi sương thật làm xe con mất 20–50% điểm. Nó cũng thêm điểm tán xạ ngược ở 3–5 m, chỗ mà sương thật lại bớt điểm.
 
 ## 4. Kết quả trên dữ liệu VF
 
@@ -719,7 +719,7 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
 
 - **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
 - **Chưa có số giờ công người.** Lượt duyệt mù 30 scene của nhóm (mục 3) khớp checker 27/30 nhưng không bấm giờ. Scene/giờ ở trên là giờ máy; scene hợp lệ trên giờ công người cần một lượt duyệt có bấm giờ rồi chạy `tools.py score`.
-- **Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa** (Boston, 18/09/2018): khớp trên scene train, kiểm tra trên 24 scene mưa của val ([báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); khoảng tin cậy mức detector rộng, cường độ mưa thật không được ghi. **Sương chưa đối chiếu với sương thật**: nuScenes không có sương; bộ có sương thật là Seeing Through Fog (đăng ký tại https://light.princeton.edu/datasets/automated_driving_dataset/). Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
+- **Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa** (Boston, 18/09/2018): khớp trên scene train, kiểm tra trên 24 scene mưa của val ([báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); khoảng tin cậy mức detector rộng, cường độ mưa thật không được ghi. **Sương mới đạt 3/5 tiêu chí khi so với sương thật** (Seeing Through Fog, [báo cáo sương](docs/fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md)). Mô hình đúng phần mất điểm ở xa và tham số nhất quán giữa hai LiDAR. Nó sai ở số điểm trên vật trong 50 m và ở đám điểm tán xạ ngược gần xe. Tầm nhìn V không kiểm được theo mét, vì STF không đo tầm nhìn. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
 - **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
 - **Ô tô chèn ở 20–50 m**: tỉ lệ tìm ra so với vật nguồn 0,81 (83% → 68%, 10 seed), dưới KPI 0,9. Nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (E7, mục 3 `detcheck.py`); chưa có cách sửa.
@@ -731,6 +731,6 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
 ## 6. Việc tiếp theo
 
 1. Một lượt duyệt có bấm giờ trên `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score` để có scene hợp lệ trên giờ công người.
-2. Đối chiếu mô hình sương với sương thật (Seeing Through Fog / DENSE), và mưa với dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE).
+2. Sửa mô hình sương theo kết quả đối chiếu STF (mất điểm trên vật, đuôi xa, tán xạ ngược) rồi chạy lại các script kiểm chứng. Đối chiếu mưa với dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE).
 3. Tách yếu tố bối cảnh làm detector kém tự tin với ô tô chèn ở 20–50 m (E7 đã loại khâu xử lý điểm và góc xoay): ví dụ chỉ chèn vào chỗ có xe đỗ cạnh, hoặc so với chèn vào chỗ trống trong chính scene gốc.
 4. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
