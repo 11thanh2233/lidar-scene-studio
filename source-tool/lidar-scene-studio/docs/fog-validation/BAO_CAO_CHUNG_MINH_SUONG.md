@@ -4,15 +4,69 @@
 
 ## Kết luận ngắn
 
-**Mô hình sương hiện tại chưa qua được phép thử với sương thật: đạt 3/5 tiêu chí đặt trước, trượt hai tiêu chí chính K1 và K4.**
+**Sau khi sửa (bản 2, đang dùng trong `weather.py`), sương của tool đạt 4/5 tiêu chí đặt trước; bản 1 (Hahner nguyên gốc) đạt 3/5. Tiêu chí còn trượt là K4 (số điểm trên vật): tool bản 2 ngang với baseline bỏ điểm ngẫu nhiên nhưng không tốt hơn rõ.**
 
-- **Đúng:** sương của tool làm mất điểm ở xa giống sương thật. So với không làm gì, nó khớp sương thật tốt hơn rõ (khoảng tin cậy không chứa 0). Tham số cũng nhất quán: sương dày cho V nhỏ hơn sương nhẹ, và hai LiDAR cho V gần nhau.
-- **Sai 1, mất điểm trên vật:** trong 50 m, sương thật làm xe con mất khoảng 20–50% điểm (HDL-64, càng xa càng mất nhiều). Sương của tool gần như không làm mất điểm nào trên vật trong 50 m. Baseline "bỏ điểm ngẫu nhiên" khớp phần này tốt hơn tool, và khoảng cách đó có ý nghĩa thống kê.
-- **Sai 2, tán xạ ngược:** tool **thêm** điểm ở 3–5 m (khoảng +7% so với trời quang), trong khi sương thật **bớt** điểm ở đó (khoảng −21%). K5 vẫn "đạt" chỉ vì ngưỡng ×2 quá rộng; hướng tác động là sai.
-- **Sai 3, đuôi xa:** tool làm điểm tụt như vách đá ở 55–80 m. Sương thật giảm dần, bắt đầu từ khoảng 25 m.
-- **Không chứng minh được V đúng theo mét:** STF không đo tầm nhìn từng frame. V khớp ra khoảng 100–125 m chỉ là giá trị tương đối trong mô hình của tool.
+- **Bản 2 đúng:**
+  - Đường cong số điểm theo khoảng cách khớp sương thật tốt hơn rõ so với cả không làm gì lẫn bỏ điểm ngẫu nhiên (K1: CI của naive − tool là 0,23–0,31).
+  - Tầm nhìn khớp theo đúng thứ tự: sương dày < sương nhẹ (K2). Hai LiDAR cùng frame cho V gần nhau, 60 và 75 m (K3).
+  - Không còn đám điểm giả ở 3–5 m.
+- **Bản 2 chưa đạt:**
+  - Trong 20 m, xe con vẫn gần như không mất điểm (10–20 m: 253 điểm so với 193 của sương thật).
+  - Phần mất điểm trên vật ở 20–50 m đã khớp hơn.
+- **Kiểm chứng này không chứng minh được V đúng theo mét:** STF không đo tầm nhìn từng frame.
+- **Thứ tự làm, nói thẳng:**
+  - Bản 2 được thiết kế sau khi đã thấy lỗi của bản 1 trên nửa kiểm tra.
+  - Quy tắc chọn tham số được chốt và commit trước khi khớp ([02_SUA_MO_HINH.md](02_SUA_MO_HINH.md)).
+  - Tham số chỉ chọn trên nửa khớp; nửa kiểm tra chạy đúng một lần.
+  - Dù vậy, đây không phải phép thử mù như bản 1. Kết quả bản 1 giữ nguyên ở mục 2–5.
 
-Dùng sương của tool lúc này: **được** cho bài toán "mất điểm ở xa"; **chưa nên** coi là mô phỏng thực tế của số điểm trên vật hay của nhiễu gần cảm biến. Phần sửa mô hình đề xuất ở mục 7 là việc của một PR riêng, phải kiểm lại trên nửa kiểm tra.
+Dùng sương của tool: **được** cho mất điểm theo khoảng cách và mất nhãn ở xa. Số điểm trên vật trong 20 m có thể **lạc quan hơn** sương thật.
+
+## 0. Bản 2: kết quả sau khi sửa mô hình
+
+- **Ba thay đổi trong `weather.py`, chỉ áp cho sương:**
+  - `FOG_JITTER = 1,5`: biên độ từng điểm dao động log-chuẩn, nên đuôi xa mềm và một phần điểm trên vật bị mất.
+  - `FOG_BACKSCATTER = False`: bỏ đám điểm tán xạ ngược ở khoảng 4,6 m.
+  - `FOG_NOISE = 0`: có trong lưới nhưng khớp ra 0, nên không có tác dụng.
+- **Mưa không đổi:** kết quả mưa trùng từng điểm với bản 1 (đã kiểm trên 3 frame × 3 chế độ).
+- **Cách chọn:** nhỏ nhất M1 + M2 trên nửa khớp HDL-64 sương dày, lưới 672 tổ hợp (`data/v2/31_fit_grid.csv`).
+  - Trên nửa khớp, M1 + M2 giảm từ 0,437 (bản 1) xuống 0,219.
+  - **Lưu ý:** `FOG_JITTER = 1,5` nằm ở mép lưới.
+
+Kết quả trên nửa kiểm tra (`data/v2/prereg_v2/`; `report.py` không sửa; trong file này nhánh `tool_att` chứa tool bản 1 để so). HDL-64, sương dày; 209 frame sương thật, 366 frame trời quang:
+
+| Nhánh | Tham số | M1 | M2 | Điểm 0–5 m / frame |
+|---|---|---|---|---|
+| Sương thật | – | 0 | 0 | 4.786 |
+| none | – | 0,747 | 0,472 | 6.280 |
+| naive | bỏ 15% | 0,586 | **0,311** | 5.337 |
+| tool bản 1 | V = 100 m | 0,545 | 0,451 | 6.694 |
+| **tool bản 2** | V = 75 m | **0,337** | 0,317 | 6.280 |
+| stf | β = 0,01 | 0,459 | 0,436 | 6.403 |
+
+| Tiêu chí | Bản 1 | Bản 2 | Số (bản 2) |
+|---|---|---|---|
+| K1 | không đạt | **đạt** | CI(naive − tool) 0,229–0,311; CI(none − tool) 0,373–0,426 |
+| K2 | đạt | đạt | V dày/nhẹ: HDL-64 75/150, VLP-32 60/75 m |
+| K3 | đạt | đạt | V VLP-32/HDL-64 = 60/75 = 0,80 |
+| K4 | không đạt | **không đạt** | M2 tool 0,317, naive 0,311; CI(naive − tool) −0,026–0,063, chứa 0 |
+| K5 | đạt (hướng sai) | đạt | 0–5 m tool/thật = 1,31 (CI 0,92–1,75); tool không còn thêm điểm gần |
+
+Xe con, HDL-64 sương dày, nửa kiểm tra (số điểm trung bình trong hộp):
+
+| | 0–10 m | 10–20 m | 20–30 m | 30–50 m |
+|---|---|---|---|---|
+| Sương thật | 988 (6 xe) | 193 | 44 | 11 |
+| Trời quang | 1.290 | 255 | 74 | 21 |
+| tool bản 2 | 1.289 | 253 | 69 | 14 |
+| naive | 1.099 | 218 | 63 | 18 |
+
+- **Hệ quả cho các con số khác của tool** (đã chạy lại với bản 2):
+  - Bảng "nhãn còn ≥ 5 điểm" trên bản mini đã cập nhật trong README.
+  - Sương 50 m trên 404 scene P1 bỏ 3.140 nhãn còn 0 điểm; bản 1 bỏ 4.149.
+- **Chưa chạy lại:**
+  - Bảng thời tiết trên VF: không có dữ liệu VF trên máy này.
+  - Các lượt train detector có sương mô phỏng (`docs/train-weather`): những số đó là của bản 1.
 
 ## 1. Dữ liệu và cách làm
 
@@ -34,7 +88,7 @@ Dùng sương của tool lúc này: **được** cho bài toán "mất điểm �
   - 552/572 frame sương dày thuộc cấu hình 40k, nên phía HDL-64 chỉ dùng frame cùng cấu hình đó.
   - Không có bước này, "sương thật làm mất 60% điểm" sẽ là kết luận sai.
 
-## 2. Kết quả theo tiêu chí đặt trước (nửa kiểm tra)
+## 2. Bản 1: kết quả theo tiêu chí đặt trước (nửa kiểm tra)
 
 HDL-64, sương dày: 209 frame sương thật, 366 frame trời quang.
 
@@ -126,7 +180,7 @@ Bộ frame chặt hơn, theo nhãn từng frame của STF (`labeltool_labels_ref
 - **Phân tích sau khi xem dữ liệu:** mục 4–5 là hậu kiểm. Chúng giải thích và soát lại kết quả, không thay kết quả đặt trước.
 - **Không chạy mô phỏng ban đêm:** các tập đêm có trong dữ liệu, nhưng không làm.
 
-## 7. Đề xuất sửa mô hình (PR riêng, chưa làm)
+## 7. Đề xuất sửa mô hình (bản 1; đã làm thành bản 2, xem mục 0)
 
 Theo thứ tự ảnh hưởng, mỗi bước chọn tham số trên nửa khớp và báo lại trên nửa kiểm tra bằng đúng các script này:
 
@@ -175,5 +229,25 @@ python -X utf8 sector.py --out ../data/sector
 ```powershell
 python -X utf8 figures.py
 ```
+
+Bản 2:
+
+```powershell
+python -X utf8 fogv2.py fit --out ../data/v2
+```
+
+```powershell
+python -X utf8 fogv2.py apply --sensor hdl64 --old D:/stf/feat/feat_hdl64.pkl --out D:/stf/feat_v2/feat_hdl64.pkl
+```
+
+```powershell
+python -X utf8 fogv2.py apply --sensor vlp32 --old D:/stf/feat/feat_vlp32.pkl --out D:/stf/feat_v2/feat_vlp32.pkl
+```
+
+```powershell
+python -X utf8 report.py --feat D:/stf/feat_v2 --out ../data/v2/prereg_v2
+```
+
+Các lệnh của bản 1 ở trên, chạy với `weather.py` hiện tại, sẽ cho số của bản 2. Số của bản 1 lấy từ commit `5ac05ea`.
 
 Thời gian trên máy 4 nhân, không GPU: mỗi bước `measure` từ khoảng 8 đến 30 phút; phần báo cáo vài phút.

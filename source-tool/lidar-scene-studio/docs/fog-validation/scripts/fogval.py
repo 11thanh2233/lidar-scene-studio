@@ -100,11 +100,12 @@ def stf_fog(pts, beta, rng, n=0.04, g=0.45, dmin=2.0, frac=0.05):
     return out
 
 
-# ------------------------------------------------------------ mô hình của tool (y như weather.simulate, model="fog")
+# ------------------------------------------------------------ mô hình của tool (y như weather.simulate, model="fog"; bản 1 ở commit 5ac05ea)
 def tool_fog(pts, v, rng, ground, backscatter=True):
     alpha = 3.0 / v
-    beta = weather.FOG_BETA_V / v if backscatter else 0.0
-    return weather.attenuate(pts, alpha, rng, ground, beta=beta)
+    beta = weather.FOG_BETA_V / v if backscatter and weather.FOG_BACKSCATTER else 0.0
+    return weather.attenuate(pts, alpha, rng, ground, beta=beta, jitter=weather.FOG_JITTER,
+                             floor=1 + weather.FOG_NOISE * 100 / v)
 
 
 def naive(pts, p, rng):
