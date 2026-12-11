@@ -586,15 +586,15 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <h3>Sương mù</h3>
 <p class="eq"><var>α</var> = 3 / <var>V</var> &nbsp; (Koschmieder; V = tầm nhìn, m)
 <small>Ví dụ V = 50 m: α = 0,06 /m. V = 100 m: α = 0,03 /m.</small></p>
-<p><b>Tán xạ ngược</b>: 15% số điểm mất biến thành điểm gần cảm biến trên cùng tia, khoảng cách mới r ~ phân bố mũ với trung bình 1/(2α), cắt trong [1,5 m, R], intensity bằng mức thấp nhất.</p>
+<p><b>Tán xạ ngược</b>: theo Hahner et al. (ICCV 2021), hằng số lấy nguyên của code <code>LiDAR_fog_sim</code>. Tiếng vọng của màn sương là tích phân xung × vùng chồng chùm × e<sup>−2αr</sup>/r²; tia nào tiếng vọng sương mạnh hơn vật thì điểm dời về đỉnh tán xạ (khoảng 4,6–4,7 m). Vật càng xa càng dễ thua sương.</p>
 <h3>Mưa</h3>
 <p class="eq"><var>α</var><sub>LISA</sub> = 3,8·10<sup>−4</sup> · <var>I</var><sup>0,6</sup> &nbsp; (mặc định) &nbsp;&nbsp; <var>α</var><sub>Goodin</sub> = 0,01 · <var>I</var><sup>0,6</sup>
-<small>I = cường độ mưa, mm/giờ. Hai nguồn lệch nhau khoảng 26 lần (ở 25 mm/giờ: 0,0026 /m so với 0,069 /m), nên không chọn bằng mắt mà khớp với dữ liệu thật (bảng dưới). Thêm 3·I điểm giọt mưa ở 1,5–8 m quanh cảm biến; mưa không dùng tán xạ ngược.</small></p>
+<small>I = cường độ mưa, mm/giờ. Hai nguồn lệch nhau khoảng 26 lần (ở 25 mm/giờ: 0,0026 /m so với 0,069 /m), nên không chọn bằng mắt mà khớp với dữ liệu thật (bảng dưới). Thêm 4,8·I điểm giọt mưa ở 1,5–4 m quanh cảm biến; mưa không dùng tán xạ ngược.</small></p>
 <h3>Mặt đường ướt (khớp với mưa thật nuScenes)</h3>
 <p>Mặt đường ướt phản xạ gương: tia tới càng sượt (càng xa) càng ít quay về. Điểm mặt đất mất thêm với xác suất:</p>
 <p class="eq"><var>p</var><sub>mất</sub>(<var>r</var>) = <var>L</var><sub>max</sub> · <var>w</var> · ( 1 − e<sup>−max(<var>r</var> − <var>R</var><sub>0</sub>, 0) / <var>S</var></sup> ), &nbsp; <var>L</var><sub>max</sub> = 0,60, &nbsp; <var>R</var><sub>0</sub> = 6 m, &nbsp; <var>S</var> = 8 m
 <br>intensity<sub>đất</sub> × (1 − 0,87 · <var>w</var>)
-<small>w ∈ [0, 1] = độ ướt; w = 1 tái hiện ngày mưa của nuScenes. Thứ tự mất: nửa theo hạng intensity (điểm tối mất trước), nửa ngẫu nhiên. Bốn tham số (L<sub>max</sub>, R<sub>0</sub>, S, 0,87) khớp trên 56 scene mưa so với 29 scene khô ở Boston.</small></p>
+<small>w ∈ [0, 1] = độ ướt, mặc định w = 1 − e<sup>−I/4</sup> theo cường độ mưa; w = 1 tái hiện ngày mưa của nuScenes. Thứ tự mất: nửa theo hạng intensity (điểm tối mất trước), nửa ngẫu nhiên. Bốn tham số (L<sub>max</sub>, R<sub>0</sub>, S, 0,87) khớp trên 56 scene mưa so với 29 scene khô ở Boston.</small></p>
 <h3>Bụi nước sau xe đang chạy</h3>
 <p>Không thêm tia mới. Mỗi xe đang chạy (<code>moving</code> khác false) kéo theo một khối hộp sau đuôi: dài 7 m, cao 1,3 m từ đáy hộp, rộng hơn xe 0,3 m mỗi bên. Tia nào của scene xuyên qua khối (cắt tia với hộp bằng phương pháp slab) thì có xác suất dội lại sớm từ trong khối:</p>
 <p class="eq"><var>p</var> = ( 1 − e<sup>−<var>σ</var> · <var>s</var> · <var>ℓ</var></sup> ) · e<sup>−<var>b</var> / <var>F</var></sup>, &nbsp; <var>σ</var> = 0,35 /m, &nbsp; <var>F</var> = 3 m
@@ -632,23 +632,22 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <caption id="cap-rain">nuScenes trainval06: 56 scene mưa, 29 scene khô, Boston, 3.444 keyframe</caption>
 <thead><tr><th></th><th class="num">Khô</th><th class="num">Mưa thật</th><th class="num">Mưa mô phỏng</th><th class="num">Bỏ đều 30%</th></tr></thead>
 <tbody>
-<tr><th>Tia có phản hồi mỗi lần quét</th><td class="num">24.285</td><td class="num">21.512</td><td class="num">22.419</td><td class="num">17.001</td></tr>
-<tr><th>Intensity trung vị mặt đường 5–15 m</th><td class="num">9,52</td><td class="num">1,23</td><td class="num">1,46</td><td class="num">9,54</td></tr>
-<tr><th>Điểm lạ gần cảm biến 2,5–6 m</th><td class="num">481</td><td class="num">636</td><td class="num">524</td><td class="num">361</td></tr>
-<tr><th>Điểm mặt đất còn lại 15–20 m</th><td class="num">100%</td><td class="num">45%</td><td class="num">41%</td><td class="num">70%</td></tr>
-<tr><th>Điểm mặt đất còn lại 25–30 m</th><td class="num">100%</td><td class="num">31%</td><td class="num">33%</td><td class="num">70%</td></tr>
-<tr><th>Điểm trên vật thể còn lại 15–20 m</th><td class="num">100%</td><td class="num">98%</td><td class="num">100%</td><td class="num">70%</td></tr>
-<tr><th>Sai lệch đường cong điểm mặt đất so với mưa thật</th><td class="num">0,634</td><td class="num">0</td><td class="num good">0,079</td><td class="num bad">0,409</td></tr>
+<tr><th>Tia có phản hồi mỗi lần quét</th><td class="num">24.285</td><td class="num">21.512</td><td class="num">22.470</td><td class="num">17.001</td></tr>
+<tr><th>Intensity trung vị mặt đường 5–15 m</th><td class="num">9,52</td><td class="num">1,23</td><td class="num">1,43</td><td class="num">9,53</td></tr>
+<tr><th>Điểm lạ gần cảm biến 2,5–6 m</th><td class="num">481</td><td class="num">636</td><td class="num">569</td><td class="num">362</td></tr>
+<tr><th>Điểm mặt đất còn lại 15–20 m</th><td class="num">100%</td><td class="num">45%</td><td class="num">41%</td><td class="num">69%</td></tr>
+<tr><th>Điểm mặt đất còn lại 25–30 m</th><td class="num">100%</td><td class="num">31%</td><td class="num">34%</td><td class="num">70%</td></tr>
+<tr><th>Sai lệch đường cong điểm mặt đất so với mưa thật</th><td class="num">0,634</td><td class="num">0</td><td class="num good">0,080</td><td class="num bad">0,413</td></tr>
 </tbody>
 </table>
 </div>
 <ul>
-  <li>Mưa thật: LiDAR mất 11% số tia phản hồi, dồn vào mặt đường (tối đi 87%, mất 39–69% số điểm ở 10–35 m). Điểm trên vật thể gần như không đổi.</li>
+  <li>Mưa thật: LiDAR mất 11% số tia phản hồi, dồn vào mặt đường (tối đi 87%, mất 39–68% số điểm ở 10–35 m).</li>
   <li>Bỏ đều sai dạng: bỏ đường và vật như nhau, không làm đường tối.</li>
   <li>Goodin quá mạnh. LISA đúng bậc độ lớn và ảnh hưởng nhỏ.</li>
   <li>Mô hình đường ướt giải thích khoảng 2/3 mức giảm số tia phản hồi.</li>
 </ul>
-<div class="key"><b>Thông điệp cho slide</b>Mưa thật không làm mất điểm đều: nó làm mặt đường tối và mất điểm theo khoảng cách, còn vật thể gần như nguyên. Mô hình đường ướt 4 tham số đưa sai lệch từ 0,409 (bỏ đều) xuống 0,079.</div>
+<div class="key"><b>Thông điệp cho slide</b>Mưa thật không làm mất điểm đều: nó làm mặt đường tối và mất điểm theo khoảng cách. Mô hình đường ướt 4 tham số đưa sai lệch từ 0,413 (bỏ đều) xuống 0,080; kiểm chứng trên 24 scene mưa của val bằng hai detector (<a href="rain-validation/BAO_CAO_CHUNG_MINH_MUA.md">báo cáo mưa</a>).</div>
 </section>
 
 <!-- 10 -->
@@ -855,7 +854,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 </tbody>
 </table>
 </div>
-<p>Khoảng 95% bằng bootstrap theo vật nguồn. Ô tô 20–50 m còn hở 85% → 60% chưa giải thích (đã loại độ cao mặt đất và điểm sau thân hộp). Kết luận không đổi khi đổi ngưỡng điểm số và khoảng cách khớp.</p>
+<p>Khoảng 95% bằng bootstrap theo vật nguồn. Ô tô 20–50 m còn hở 85% → 60% ở 5 seed; chạy lại 10 seed là 83% → 68% (tỉ lệ 0,81). E7 cho thấy nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (<a href="detcheck-e6-e7/README.md">E6, E7</a>). Kết luận không đổi khi đổi ngưỡng điểm số và khoảng cách khớp.</p>
 <h3>Tiêu chí của đề chặt hơn dữ liệu thật</h3>
 <ul>
   <li>11% nhãn thật nuScenes giao nhau (trailer 71%, rào chắn 33%, người đi bộ 14%, ô tô 0%).</li>
@@ -894,11 +893,11 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <caption id="cap-surv">Điểm còn lại theo khoảng cách, 8.418 nhãn thật nuScenes mini (<code>weather.py stress</code>)</caption>
 <thead><tr><th>Điều kiện</th><th class="num">Tổng</th><th class="num">0–10 m</th><th class="num">20–30 m</th><th class="num">30–40 m</th><th class="num">40–60 m</th></tr></thead>
 <tbody>
-<tr><th>Bỏ đều 30%</th><td class="num">70%</td><td class="num">97%</td><td class="num">80%</td><td class="num">66%</td><td class="num">62%</td></tr>
-<tr><th>Sương, tầm nhìn 100 m</th><td class="num">98%</td><td class="num">100%</td><td class="num">100%</td><td class="num">96%</td><td class="num">77%</td></tr>
-<tr><th>Sương, tầm nhìn 50 m</th><td class="num">93%</td><td class="num">100%</td><td class="num">90%</td><td class="num">32%</td><td class="num">0%</td></tr>
-<tr><th>Mưa đã hiệu chỉnh 25 mm/giờ</th><td class="num">95%</td><td class="num">100%</td><td class="num">97%</td><td class="num">95%</td><td class="num">97%</td></tr>
-<tr><th>Mưa 25 mm/giờ, Goodin</th><td class="num">86%</td><td class="num">100%</td><td class="num">77%</td><td class="num">12%</td><td class="num">0%</td></tr>
+<tr><th>Bỏ đều 30%</th><td class="num">70%</td><td class="num">96%</td><td class="num">81%</td><td class="num">67%</td><td class="num">62%</td></tr>
+<tr><th>Sương, tầm nhìn 100 m</th><td class="num">99%</td><td class="num">100%</td><td class="num">100%</td><td class="num">96%</td><td class="num">77%</td></tr>
+<tr><th>Sương, tầm nhìn 50 m</th><td class="num">98%</td><td class="num">100%</td><td class="num">89%</td><td class="num">31%</td><td class="num">0%</td></tr>
+<tr><th>Mưa đã hiệu chỉnh 25 mm/giờ</th><td class="num">95%</td><td class="num">100%</td><td class="num">97%</td><td class="num">95%</td><td class="num">96%</td></tr>
+<tr><th>Mưa 25 mm/giờ, Goodin</th><td class="num">87%</td><td class="num">100%</td><td class="num">77%</td><td class="num">12%</td><td class="num">0%</td></tr>
 </tbody>
 </table>
 </div>
@@ -964,7 +963,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <tr><th>Bụi nước (Linnhoff, Bijelic 2022)</th><td>Cụm bụi dựng bằng ray casting, theo chuẩn OSI</td><td>Khớp với đo đạc trên đường thử tưới nước, nhiều tốc độ và loại xe</td><td>Mã nguồn mở</td></tr>
 <tr><th>Robo3D, 3D_Corruptions_AD</th><td>5 mức nghiêm trọng mỗi loại (chi tiết mô hình chưa kiểm được)</td><td>Là benchmark độ bền, không tự kiểm chứng</td><td>CC BY-NC-SA / MIT</td></tr>
 <tr><th>CARLA, Isaac Sim</th><td>CARLA chỉ có suy giảm intensity theo mét; Isaac Sim RTX: sương không tác động lên LiDAR (theo báo cáo diễn đàn)</td><td>–</td><td>–</td></tr>
-<tr><th><b>Tool này</b></th><td>Vật cứng e<sup>−2αR</sup> với biên độ dư theo từng điểm; tán xạ ngược là heuristic (15% điểm mất, phân bố mũ); đường ướt 4 tham số; bụi nước hình hộp</td><td>Mưa: so 56 scene mưa thật nuScenes, trong mẫu. Sương, bụi nước: chưa</td><td>?</td></tr>
+<tr><th><b>Tool này</b></th><td>Vật cứng e<sup>−2αR</sup> với biên độ dư theo từng điểm; tán xạ ngược theo Hahner; đường ướt 4 tham số; bụi nước hình hộp</td><td>Mưa: khớp trên 56 scene mưa thật nuScenes, kiểm chứng trên 24 scene mưa của val bằng CenterPoint và PointPillars; train thêm mưa/sương mô phỏng tăng mAP4 trên mưa thật 0,475 → 0,489 (3/3 seed). Sương, bụi nước: chưa so dữ liệu thật</td><td>?</td></tr>
 </tbody>
 </table>
 </div>
@@ -993,8 +992,8 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
   <div class="card">
     <h4>Người khác mạnh hơn</h4>
     <ul>
-      <li><b>Chứng minh tính hữu ích</b>: Real3D-Aug, LiDAR-Aug, Hahner, LISA đều cho thấy AP tăng trên dữ liệu thật. Tool này chưa train. Đây là điểm yếu nhất.</li>
-      <li><b>Sương</b>: Hahner mô hình hoá tán xạ ngược kỹ hơn (tích phân, dời điểm tới đỉnh tán xạ).</li>
+      <li><b>Chứng minh tính hữu ích</b>: Real3D-Aug, LiDAR-Aug, Hahner, LISA cho thấy AP tăng trên dữ liệu thật với detector lớn. Tool này mới train một detector nhỏ: mưa thật tăng 1–2 điểm AP; trẻ em thật chưa tăng có ý nghĩa.</li>
+      <li><b>Sương</b>: Hahner đã kiểm chứng trên sương thật (STF); tool này dùng cùng mô hình nhưng chưa so với sương thật.</li>
       <li><b>Tuyết</b>: Hahner, LISA có; tool này không.</li>
       <li><b>Bụi nước</b>: Linnhoff khớp với đo đạc thật; tool này là tham số ước lượng.</li>
       <li><b>Sửa cảnh</b>: neural (UniSim, LiDAR-EDIT, NuRec) xoá được vật và vá nền, vẽ mặt chưa quét của vật, đổi góc nhìn; D-Aug nhất quán theo thời gian.</li>
@@ -1029,10 +1028,10 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <h2><span class="n">17</span>Giới hạn và việc tiếp theo</h2>
 <h3>Giới hạn (nói trước khi bị hỏi)</h3>
 <ul>
-  <li><b>"Hợp lệ" chưa được chốt</b>: hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật.</li>
-  <li><b>Chưa có người duyệt</b>: scene/giờ là giờ máy; chỉ số cần là scene hợp lệ trên giờ công người.</li>
-  <li><b>Mưa mới khớp, chưa kiểm chứng</b>: một ngày mưa ở Boston (18/09/2018), không ghi cường độ thật. Sương không có dữ liệu thật để đối chiếu.</li>
-  <li>Ô tô chèn ở 20–50 m: detector tìm ra 60% so với 85% của vật nguồn, chưa rõ nguyên nhân.</li>
+  <li><b>"Hợp lệ" đã thống nhất với mentor</b>, nhưng hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn thật chồng nhau).</li>
+  <li><b>Chưa có giờ công người</b>: nhóm đã duyệt mù 30 scene (khớp checker 27/30) nhưng không bấm giờ; scene/giờ là giờ máy.</li>
+  <li><b>Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa</b> ở Boston (18/09/2018), không ghi cường độ thật; khoảng tin cậy mức detector rộng. Sương chưa so với sương thật (nuScenes không có sương).</li>
+  <li>Ô tô chèn ở 20–50 m: detector tìm ra 68% so với 83% của vật nguồn (10 seed), do bối cảnh scene đích; chưa có cách sửa.</li>
   <li>Vật chèn dồn về gần (96% trong 30 m) vì vật nguồn giữ khoảng cách gốc.</li>
   <li>Hướng làn tính thô (đầu–cuối đường tâm làn); làn cong bị lệch.</li>
   <li>Không bản đồ (VF): vùng lái được là ước lượng hình học; checker bắt 65% xe bị dời lên vỉa hè.</li>
@@ -1041,10 +1040,9 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 </ul>
 <h3>Việc tiếp theo</h3>
 <ol>
-  <li>Hai người duyệt <code>out_nusc/review/</code>, nộp CSV, chạy <code>tools.py score</code>.</li>
-  <li>Chốt với mentor cách hiểu "không chồng" và "đúng mặt đường".</li>
-  <li>Kiểm chứng mưa trên 16 scene mưa ở Singapore (gói trainval10).</li>
-  <li>Tìm nguyên nhân khoảng hở 20–50 m của detector.</li>
+  <li>Một lượt duyệt có bấm giờ trên <code>out_nusc/review/</code>, chạy <code>tools.py score</code> để có scene hợp lệ trên giờ công người.</li>
+  <li>So mô hình sương với sương thật (Seeing Through Fog / DENSE).</li>
+  <li>Thử chèn vào chỗ có bối cảnh giống frame gốc để lấp khoảng hở 20–50 m.</li>
   <li>Lấy mẫu vật nguồn theo khoảng cách để đặt xa hơn.</li>
 </ol>
 </section>
@@ -1063,12 +1061,12 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
   <li><b>Kết quả chính</b>3% → 100%; bảng off-road 42% → 0%.</li>
   <li><b>Bằng chứng độc lập</b>Detector: 74% so với 41%.</li>
   <li><b>Thời tiết: vì sao không bỏ đều</b>Phương trình LiDAR, biểu đồ mục 9.</li>
-  <li><b>Hiệu chỉnh mưa</b>Bảng khô / mưa thật / mô phỏng / bỏ đều; 0,409 → 0,079.</li>
+  <li><b>Hiệu chỉnh và kiểm chứng mưa</b>Bảng khô / mưa thật / mô phỏng / bỏ đều; 0,413 → 0,080; 24 scene mưa của val; train thêm mưa/sương: mưa thật 0,475 → 0,489.</li>
   <li><b>Tình huống hiếm</b>Mô hình 3D, quỹ đạo, tai nạn, bụi nước.</li>
   <li><b>Từ câu lệnh đến dataset</b>Bản mô tả cảnh, MCP; demo trâu qua đường.</li>
   <li><b>Demo</b>Studio: Đặt tay, Kho mẫu vật, đẩy sang CVAT. Hoặc bản web.</li>
   <li><b>Kiểm chứng: đã có gì, còn nợ gì</b>Bảng 19.1 và 19.7; kế hoạch CPU/GPU ở 19.8.</li>
-  <li><b>Giới hạn và việc tiếp theo</b>Chưa có người duyệt; mưa chưa kiểm chứng; khoảng hở 20–50 m.</li>
+  <li><b>Giới hạn và việc tiếp theo</b>Chưa có giờ công người; sương chưa so dữ liệu thật; khoảng hở 20–50 m.</li>
 </ol>
 </section>
 
@@ -1084,12 +1082,12 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <thead><tr><th>Khẳng định</th><th>Bằng chứng</th><th>Độ mạnh</th><th>Chỗ hở, cách lấp</th></tr></thead>
 <tbody>
 <tr><th>Vật chèn đúng hình học (trên đường, bám đất, không chồng)</th><td>Bản đồ: 0% tâm vật ngoài đường (thật 20%, B0 42%). <code>verify.py</code> chấm bằng lidarseg: 99% scene đúng theo đáp án</td><td class="good">Mạnh khi có bản đồ hoặc lidarseg</td><td>Không bản đồ: đáp án 95% dù checker báo 99%</td></tr>
-<tr><th>Vật chèn đúng vật lý cảm biến (mật độ, che khuất)</th><td>Detector pretrained tìm ra 74% vật chèn P1 so với 78% vật nguồn; B0 41%. Bẫy dời vào vật cản: detector 83% → 7%</td><td class="good">Mạnh trong 20 m</td><td>Ô tô 20–50 m: 85% → 60%, chưa rõ nguyên nhân</td></tr>
+<tr><th>Vật chèn đúng vật lý cảm biến (mật độ, che khuất)</th><td>Detector pretrained tìm ra 74% vật chèn P1 so với 78% vật nguồn; B0 41%. Bẫy dời vào vật cản: detector 83% → 7%</td><td class="good">Mạnh trong 20 m</td><td>Ô tô 20–50 m: 83% → 68% (10 seed), do bối cảnh scene đích</td></tr>
 <tr><th>Checker bắt được lỗi</th><td>235/236 bẫy (98–100%), báo nhầm 1/972</td><td class="good">Mạnh</td><td>Bẫy do chính nhóm sinh; chưa có lỗi "tự nhiên" do người tìm ra</td></tr>
-<tr><th>Mưa mô phỏng giống mưa thật</th><td>56 scene mưa thật: sai lệch đường cong điểm mặt đất 0,079 (bỏ đều 0,409)</td><td class="mid">Trung bình: khớp trên chính dữ liệu đó</td><td>Kiểm trên 16 scene mưa Singapore chưa dùng; buồng mưa</td></tr>
-<tr><th>Sương mù đúng</th><td>Công thức chuẩn (Beer–Lambert, Koschmieder), như các mô hình sương đã công bố</td><td class="bad">Yếu: chưa so dữ liệu thật</td><td>So với dữ liệu sương thật hoặc buồng sương</td></tr>
-<tr><th>Dataset sinh ra giúp train</th><td>Chưa có. Mới có: vật chèn "trông thật" với detector; cân bằng lớp 95× → 47×</td><td class="bad">Chưa chứng minh</td><td>Train có/không có dữ liệu chèn, đo AP lớp hiếm; cần GPU</td></tr>
-<tr><th>Tiết kiệm công người</th><td>Chưa có. Mới có giờ máy</td><td class="bad">Chưa đo</td><td>Hai người duyệt <code>out_nusc/review/</code>, chạy <code>tools.py score</code></td></tr>
+<tr><th>Mưa mô phỏng giống mưa thật</th><td>56 scene mưa thật: sai lệch đường cong điểm mặt đất 0,080 (bỏ đều 0,413). 24 scene mưa của val: mức tụt mAP do mưa giả nằm trong khoảng tin cậy của mưa thật, cả CenterPoint và PointPillars</td><td class="good">Khá: kiểm ngoài mẫu, nhưng một ngày mưa</td><td>Dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE)</td></tr>
+<tr><th>Sương mù đúng</th><td>Mô hình của Hahner (ICCV 2021), hằng số của code gốc; train thêm sương mô phỏng tăng mAP4 trên sương mô phỏng 30 m 0,602 → 0,637</td><td class="bad">Yếu: chưa so dữ liệu thật</td><td>So với Seeing Through Fog (đăng ký tại light.princeton.edu)</td></tr>
+<tr><th>Dataset sinh ra giúp train</th><td>Train thêm mưa/sương: mAP4 trên 93 scene mưa thật 0,475 → 0,489, cả 3 seed, trời khô không tụt. Train thêm trẻ em/trâu chèn: trên trẻ em thật bắt được 45% → 55%, chưa đạt tiêu chí; báo nhầm tăng</td><td class="mid">Thời tiết: có, nhỏ. Lớp hiếm: chưa chứng minh trên dữ liệu thật</td><td>Detector lớn hơn; tập thử lớp hiếm thật</td></tr>
+<tr><th>Tiết kiệm công người</th><td>Nhóm đã duyệt mù 30 scene, khớp checker 27/30, nhưng không bấm giờ. Mới có giờ máy</td><td class="bad">Chưa đo</td><td>Một lượt duyệt có bấm giờ, chạy <code>tools.py score</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -1123,7 +1121,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <p>Kho vật lấy từ chính bộ dữ liệu đích (nuScenes vào nuScenes, VF vào VF), nên cùng cảm biến, cùng kiểu vòng quét. Tool không trộn vật giữa hai cảm biến. Vật từ mô hình 3D thì bắn đúng chùm tia của scene đích. Intensity của vật mô hình 3D là ước lượng.</p>
 </details>
 <details><summary>Sao ô tô ở 20–50 m bị detector tìm kém hơn vật nguồn?</summary>
-<p>Chưa rõ, và README ghi là chưa rõ. Đã loại hai nguyên nhân bằng phép đo riêng: độ cao mặt đất tại chỗ đặt lệch trung vị 1 cm so với lidarseg; xoá thêm điểm scene sau thân hộp không đổi kết quả. Giả thuyết còn lại: detector dựa vào bối cảnh với vật thưa điểm (xe đỗ thành hàng ở frame gốc, đứng một mình sau khi chèn). Chỉ có 105 cặp, khoảng tin cậy rộng (−35 … −14 điểm).</p>
+<p>Do bối cảnh của scene đích (E7, 10 seed, 220 cặp: 83% → 68%, tỉ lệ 0,81): chèn lại đúng chỗ cũ trong frame gốc giữ nguyên tỉ lệ 1,00, còn cùng toạ độ, không xoay mà sang scene khác cho 0,82, bằng P1. Trước đó đã loại hai nguyên nhân bằng phép đo riêng: độ cao mặt đất tại chỗ đặt lệch trung vị 1 cm so với lidarseg; xoá thêm điểm scene sau thân hộp không đổi kết quả. Giả thuyết còn lại: detector dựa vào bối cảnh với vật thưa điểm (xe đỗ thành hàng ở frame gốc, đứng một mình sau khi chèn). Chưa có cách sửa đưa tỉ lệ lên 0,9 (E6 thử bốn cách).</p>
 </details>
 <details><summary>Ước lượng mặt đất sai thì sao?</summary>
 <p>Trong 20 m: sai số trung vị 3 cm (chỉ hình học) hoặc 1 cm (lidarseg). Ở 20–40 m không có lidarseg: P95 trên 1 m, nên 11% vật đặt đúng bị E3 oan. Tool phản ứng bằng cách thận trọng: ngoài 20 m chỉ 6–9% chỗ trống thật được cho qua. Lỗi ở đây là bỏ lỡ chỗ đặt, không phải đặt sai. Có bản đồ thì 55% chỗ ở 50 m được nhận.</p>
@@ -1141,32 +1139,32 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 </ul>
 <p>Áp từng cấu hình lên frame khô, so đường cong với mưa thật bằng</p>
 <p class="eq">sai lệch = trung bình<sub>bin</sub> | ln( <var>N</var><sub>mô phỏng</sub>(bin) / <var>N</var><sub>mưa thật</sub>(bin) ) |
-<small>0,079 nghĩa là trung bình lệch khoảng 8% mỗi bin; 0,409 là khoảng 50%; frame khô không làm gì: 0,634.</small></p>
-<p><b>Kết quả:</b> mô phỏng khớp ở ba chỗ mà bỏ đều sai: mặt đường tối đi (intensity 1,46 so với thật 1,23, khô 9,52), mặt đất mất theo khoảng cách (41% so với 45% ở 15–20 m; 33% so với 31% ở 25–30 m), vật thể gần như nguyên (100% so với 98%).</p>
+<small>0,080 nghĩa là trung bình lệch khoảng 8% mỗi bin; 0,413 là khoảng 50%; frame khô không làm gì: 0,634.</small></p>
+<p><b>Kết quả:</b> mô phỏng khớp ở ba chỗ mà bỏ đều sai: mặt đường tối đi (intensity 1,43 so với thật 1,23, khô 9,52), mặt đất mất theo khoảng cách (41% so với 45% ở 15–20 m; 34% so với 31% ở 25–30 m).</p>
 <p><b>Còn thiếu, nói thẳng:</b></p>
 <ul>
-  <li>Bốn tham số của đường ướt được khớp trên chính 85 scene này (trong mẫu). Cần kiểm ngoài mẫu: 16 scene mưa ở Singapore (gói trainval10, ngày khác, thành phố khác).</li>
+  <li>Đã kiểm ngoài mẫu: chọn tham số trên scene train, kiểm tra trên 24 scene mưa của val (12 scene chưa từng dùng). 16 scene mưa đêm ở Singapore quá nhẹ, không phân biệt được với trời khô, nên không dùng được.</li>
   <li>Mọi scene mưa ở Boston thu cùng ngày 18/09/2018, không ghi cường độ mưa. Nên kết luận là "giống mưa trong nuScenes", không phải "đúng ở X mm/giờ". Muốn nói theo mm/giờ cần dữ liệu buồng mưa có cường độ đo được.</li>
-  <li>Điểm lạ gần cảm biến tăng +32% nhưng chưa vượt sai số giữa các scene.</li>
+  <li>Khoảng tin cậy mức detector còn rộng (25–37 điểm %), nên "không phát hiện khác biệt" chưa phải "giống hệt".</li>
 </ul>
 </details>
 <details><summary>Nhãn "mưa" của nuScenes chỉ là ghi chú, không có cường độ mưa. Khớp vào đó có nghĩa gì?</summary>
 <p>Đúng: nuScenes gắn nhãn mưa theo mô tả scene, không đo lượng mưa (theo khảo sát Dreissig, chưa bộ dữ liệu lái xe công khai nào ghi tầm nhìn hay cường độ mưa theo từng frame). Vì vậy phép hiệu chỉnh đo đúng thứ đã thấy trong point cloud (số tia, mặt đất mất theo khoảng cách, intensity), không gán nó cho một mức mm/giờ. README ghi rõ kết luận là "giống mưa trong nuScenes". Muốn nói theo mm/giờ cần buồng mưa: một nghiên cứu buồng mưa (Sensors 2023) dùng cùng dạng công thức và đo sai số suy giảm 16–32%.</p>
 </details>
 <details><summary>Chứng minh sương mù hoạt động chính xác.</summary>
-<p><b>Trả lời ngắn.</b> Chưa chứng minh được bằng dữ liệu, vì nuScenes không có sương. Những gì có:</p>
+<p><b>Trả lời ngắn.</b> Chưa chứng minh được bằng dữ liệu thật, vì nuScenes không có sương. Những gì có:</p>
 <ul>
-  <li>Cơ sở vật lý chuẩn: suy giảm hai chiều e<sup>−2αR</sup> (Beer–Lambert), α = 3/V (Koschmieder), ngưỡng phát hiện theo biên độ dư của từng điểm. Đây cũng là khung của các mô hình sương LiDAR đã công bố.</li>
+  <li>Mô hình đã công bố và đã kiểm trên sương thật: Hahner et al. (ICCV 2021), dùng nguyên hằng số của code <code>LiDAR_fog_sim</code>; suy giảm hai chiều e<sup>−2αR</sup>, α = 3/V (Koschmieder).</li>
   <li>Kiểm hành vi: <code>test_selfcheck.py</code> khẳng định sương xoá điểm xa nhiều hơn điểm gần (bỏ đều thì không).</li>
   <li>Kiểm bậc độ lớn: V = 50 m cho α = 0,06/m, hệ số truyền ở 50 m là e<sup>−6</sup> ≈ 0,25%; bảng sống sót cho 0% nhãn còn ≥ 5 điểm ở 40–60 m, đúng chiều.</li>
 </ul>
-<p><b>Cách lấp:</b> so với bộ dữ liệu có sương thật và tầm nhìn ghi lại, hoặc dữ liệu buồng sương (số điểm và tầm phát hiện tối đa theo tầm nhìn). Các núm chỉnh sẵn có: <code>--alpha-scale</code>, <code>RHO_MIN</code>.</p>
+<p><b>Cách lấp:</b> so với Seeing Through Fog / DENSE (sương thật và buồng sương có tầm nhìn đo được; đăng ký tại light.princeton.edu). Lưu ý cảm biến khác (Velodyne 64 tia), nên chỉ so được xu hướng tương đối. Các núm chỉnh sẵn có: <code>--alpha-scale</code>, <code>RHO_MIN</code>.</p>
 </details>
 <details><summary>Vì sao không làm đúng như đề (bỏ ngẫu nhiên p% số điểm)?</summary>
-<p>Có làm, và giữ làm baseline (<code>naive</code>). Dữ liệu cho thấy nó sai dạng: mưa thật làm mất điểm mặt đường 55–69% ở xa nhưng vật thể gần như nguyên; bỏ đều làm mất cả hai như nhau và không làm đường tối. Sai lệch so với mưa thật: 0,409 so với 0,079.</p>
+<p>Có làm, và giữ làm baseline (<code>naive</code>). Dữ liệu cho thấy nó sai dạng: mưa thật làm mất điểm mặt đường 55–69% ở xa nhưng vật thể gần như nguyên; bỏ đều làm mất cả hai như nhau và không làm đường tối. Sai lệch so với mưa thật: 0,413 so với 0,080.</p>
 </details>
 <details><summary>Thanh "mm/giờ" có ý nghĩa gì nếu α của LISA nhỏ như vậy?</summary>
-<p>Ảnh hưởng của cường độ lên suy giảm trong không khí là nhỏ (ở 25 mm/giờ: α ≈ 0,0026/m), và đổi từ 2 lên 50 mm/giờ gần như không đổi kết quả hiệu chỉnh. Cường độ chủ yếu điều khiển số điểm giọt mưa (3·I điểm ở 1,5–8 m). Phần mất lớn đến từ mặt đường ướt (thanh "độ ướt"). Trên 30 mm/giờ là ngoại suy. Hệ số Goodin (mạnh hơn khoảng 26 lần) có sẵn để so, nhưng làm sai lệch tệ hơn không làm gì.</p>
+<p>Ảnh hưởng của cường độ lên suy giảm trong không khí là nhỏ (ở 25 mm/giờ: α ≈ 0,0026/m), và đổi từ 2 lên 50 mm/giờ gần như không đổi kết quả hiệu chỉnh. Cường độ chủ yếu điều khiển số điểm giọt mưa (4,8·I điểm ở 1,5–4 m) và độ ướt mặt đường (1 − e<sup>−I/4</sup>). Phần mất lớn đến từ mặt đường ướt (thanh "độ ướt"). Trên 30 mm/giờ là ngoại suy. Hệ số Goodin (mạnh hơn khoảng 26 lần) có sẵn để so, nhưng làm sai lệch tệ hơn không làm gì.</p>
 </details>
 <details><summary>Bụi nước và tuyết?</summary>
 <p>Bụi nước: mô hình hình hộp với tham số ước lượng, chưa khớp dữ liệu thật. Bộ dữ liệu để khớp: SemanticSpray (gán nhãn bụi nước, VLP-32C). Tuyết: chưa hỗ trợ.</p>
@@ -1174,8 +1172,8 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 
 <h3>19.4 Dataset tạo ra có ích không?</h3>
 <details open><summary>Làm thế nào để biết các tệp dataset tạo ra có ích?</summary>
-<p><b>Trả lời ngắn.</b> Có ích cho việc train thì chưa chứng minh, vì chưa train. Đã chứng minh được điều kiện cần: vật chèn trông như vật thật với một detector đã train trên dữ liệu thật, và scene đúng hình học theo dữ liệu độc lập. Vật mà detector không nhận ra thì gần như chắc chắn không giúp detector học tốt hơn; điều ngược lại chưa chắc.</p>
-<p><b>Thí nghiệm cần chạy</b> (giao thức chuẩn của các bài về tăng cường dữ liệu LiDAR):</p>
+<p><b>Trả lời ngắn.</b> Thời tiết: có, mức nhỏ. Train thêm mưa/sương mô phỏng làm mAP4 trên 93 scene mưa thật tăng 0,475 → 0,489, cả 3 seed, trời khô không tụt (<a href="train-weather/BAO_CAO_TRAIN_THOI_TIET.md">báo cáo</a>). Lớp hiếm: chưa chứng minh trên dữ liệu thật (trẻ em thật 45% → 55%, các seed chồng nhau; báo nhầm tăng). Điều kiện cần cũng đã có: vật chèn trông như vật thật với một detector đã train trên dữ liệu thật, và scene đúng hình học theo dữ liệu độc lập. Vật mà detector không nhận ra thì gần như chắc chắn không giúp detector học tốt hơn; điều ngược lại chưa chắc.</p>
+<p><b>Giao thức</b> (chuẩn của các bài về tăng cường dữ liệu LiDAR; mục 1 và 3 đã làm với detector nhỏ, xem README):</p>
 <ol>
   <li><b>Train A/B</b>: cùng detector, cùng số epoch. A = dữ liệu thật; B = thật + scene P1; C = thật + scene B0. Đo AP trên tập val thật, từng lớp, nhất là lớp hiếm (trailer, construction_vehicle, bicycle). Nếu B &gt; A và B ≥ C thì dữ liệu có ích và P1 tốt hơn GT-sampling.</li>
   <li><b>Đường cong hiệu quả dữ liệu</b>: train trên 10%, 25%, 50% dữ liệu thật, có và không có scene chèn.</li>
@@ -1236,11 +1234,11 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
 <tr><td>Chèn lại đúng chỗ cũ, cho detector đã train chấm cả hai bản (LiDAR-EDIT; LiDARsim gọi là κ<sub>det</sub>)</td><td>LiDAR-EDIT: mAP 0,340 bản tổng hợp so với 0,361 bản thật. LiDARsim: AP 90,2 so với 91,5, κ<sub>det</sub> = 94,7%</td><td class="good">Đã làm, cùng kiểu: 74% so với 78% (P1), 41% (B0)</td></tr>
 <tr><td>Thước đo phân bố: FPD/FSVD, JSD và MMD trên lưới chiếm chỗ BEV</td><td>LiDAR-EDIT JSD 0,584 so với 0,615 baseline (không so được giữa các bài)</td><td>Chưa làm; chạy được trên CPU</td></tr>
 <tr><td>Bộ phân loại thật/giả</td><td>Không tìm thấy bài chèn vật nào dùng</td><td>Chưa làm; là đóng góp nhỏ nhưng mới</td></tr>
-<tr><th rowspan="4">Mưa, sương đúng?</th><td>Train trên mô phỏng, đo trên thời tiết thật (Hahner, LISA)</td><td>Sương dày STF: PointPillars 27,95 → 30,68. Mưa Waymo: SECOND +5,73 mAP</td><td>Chưa làm</td></tr>
-<tr><td>"Mức sụt tương đương": detector trời quang chạy trên mưa mô phỏng và mưa thật, so mức sụt AP (LISA)</td><td>SECOND: mưa thật 58,37 → 39,97; LISA → 28,87 (quá mạnh); Goodin → 10,61</td><td>Chưa làm; chỉ cần suy luận, không cần train</td></tr>
+<tr><th rowspan="4">Mưa, sương đúng?</th><td>Train trên mô phỏng, đo trên thời tiết thật (Hahner, LISA)</td><td>Sương dày STF: PointPillars 27,95 → 30,68. Mưa Waymo: SECOND +5,73 mAP</td><td>Mưa: đã làm, mAP4 0,475 → 0,489 trên mưa thật nuScenes. Sương: chỉ đo trên sương mô phỏng</td></tr>
+<tr><td>"Mức sụt tương đương": detector trời quang chạy trên mưa mô phỏng và mưa thật, so mức sụt AP (LISA)</td><td>SECOND: mưa thật 58,37 → 39,97; LISA → 28,87 (quá mạnh); Goodin → 10,61</td><td class="good">Đã làm: CenterPoint, PointPillars trên 24 scene mưa của val</td></tr>
 <tr><td>Buồng mưa, buồng sương: so suy giảm, tỉ lệ phát hiện, điểm giả với đo đạc (Sensors 2023, cùng dạng e<sup>−2Rσ</sup>, σ<sub>sương</sub> = 3/V)</td><td>Sai số trung bình: suy giảm mưa 16–32%, sương 14%; tỉ lệ phát hiện 2–8%; điểm giả 15–48%</td><td>Dẫn làm căn cứ cho công thức; chưa có dữ liệu buồng</td></tr>
 <tr><td>Định luật từ buồng sương CEREMA (Bijelic 2019)</td><td>Tầm nhìn dưới 40 m thì chỉ thấy được dưới 25 m</td><td>Chưa kiểm; chạy được trên CPU</td></tr>
-<tr><th rowspan="3">Dataset có ích?</th><td>Train có/không có tăng cường, AP từng lớp</td><td>D-Aug +0,2 đến +0,7 mAP nuScenes; LiDAR-EDIT +0,7 mAP (toàn ở lớp không phải ô tô)</td><td>Chưa làm, cần GPU</td></tr>
+<tr><th rowspan="3">Dataset có ích?</th><td>Train có/không có tăng cường, AP từng lớp</td><td>D-Aug +0,2 đến +0,7 mAP nuScenes; LiDAR-EDIT +0,7 mAP (toàn ở lớp không phải ô tô)</td><td>Đã làm với detector nhỏ (trẻ em, trâu bò; mưa/sương)</td></tr>
 <tr><td>Đường cong hiệu quả dữ liệu</td><td>LiDARsim: 10k thật = 60,0 AP; 10k thật + 100k mô phỏng = 73,5; 100k thật = 75,2</td><td>Chưa làm</td></tr>
 <tr><td>Benchmark độ bền (Robo3D nuScenes-C: mCE, mRR)</td><td>CenterPoint mCE 100, mRR 76,68</td><td>Chưa làm</td></tr>
 </tbody>
@@ -1256,7 +1254,7 @@ keep_scene(q) ⇔ ¬( sil[pixel(q)] ∧ r_q &gt; near[pixel(q)] + ε )</code></p
       <li>Số điểm theo khoảng cách: vật chèn so với vật thật cùng lớp, kiểm định KS và JSD.</li>
       <li>JSD/MMD trên lưới chiếm chỗ BEV (phương vị × khoảng cách) giữa scan thật và scan đã chèn.</li>
       <li>Bộ phân loại thật/giả trên khoảng 2.000 vật (đặc trưng tay hoặc PointNet nhỏ); AUC gần 0,5 là tốt.</li>
-      <li>Mưa ngoài mẫu: khớp tham số trên một nửa scene mưa, so trên nửa còn lại; thêm 16 scene Singapore.</li>
+      <li>Mưa ngoài mẫu: đã làm (chọn trên train, kiểm trên 24 scene mưa của val).</li>
       <li>Sương: tái hiện "V &lt; 40 m thì thấy &lt; 25 m"; so với bộ mô phỏng sương mã nguồn mở của Hahner và <code>fog_sim</code> của 3D_Corruptions_AD trên cùng scan.</li>
     </ol>
   </div>

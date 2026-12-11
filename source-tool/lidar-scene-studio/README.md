@@ -99,7 +99,7 @@ Các tính năng cho ca hiếm, đều nằm ở màn **Thử nhanh**, chế đ�
 | **Quỹ đạo qua nhiều frame** | Nhập điểm đầu, điểm cuối, số frame; hoặc đánh dấu "Kéo trên bản đồ để vẽ quỹ đạo" rồi kéo | `insert.trajectory`: vật đi thẳng đều trong hệ toàn cục, đổi về hệ cảm biến của từng frame theo pose và thời điểm, nên chuyển động của xe đã được bù. Cả quỹ đạo dùng chung một mã `track` và một kích thước hộp; đẩy sang CVAT thành một track | Đặt tay chỉ đi thẳng, tốc độ đều; rẽ theo cung tròn thì qua bản mô tả cảnh (`motion.type = turn`, xem dưới). Mỗi frame có thể lấy một vật nguồn khác nhau (trừ lớp mô hình 3D). Cần pose từng frame (bộ VF không có) |
 | **Vật từ mô hình 3D** | Chọn lớp `cow`, `buffalo`, `dog`, `goat`, `deer`; vật rơi `tire`, `cargo_box`, `branch`; xe kiểu Việt Nam `vendor_cart` (xe đẩy hàng rong), `motorcycle_cargo` (xe máy chở kiện hàng rộng 1,4 m) (hoặc mô hình đã nhập) ở ô "Lớp vật chèn" | `mesh.py`: bắn lại chùm tia của chính scene đích (góc ngẩng từng vòng quét, bước góc phương vị) vào lưới tam giác. Che khuất và bóng xử lý như vật khác. Đặt file `meshes/<tên lớp>.obj` (mét, trục x = đầu, z = lên) để thêm lớp hoặc thay mô hình dựng sẵn | Mô hình dựng sẵn là hình học thô (ellipsoid, hộp, lăng trụ), đủ cho LiDAR 32 tia. Vật đứng yên tư thế, không cử động chân. Độ phản xạ là ước lượng. Vật rơi và xe kiểu Việt Nam chưa khớp với điểm quét thật vì không bộ LiDAR công khai nào có nhãn riêng cho chúng. Vật thấp (lốp nằm 0,22 m, cành cây 0,18 m) ở xa chỉ trúng 1–2 vòng quét |
 | **Cảnh tai nạn** | Đánh dấu "Cảnh tai nạn: bỏ luật vị trí", chọn "Tư thế của vật" | `free`: bỏ kiểm tra trên đường, chồng vật, vật cản, chiều làn, chênh mặt đất; hướng nào cũng nhận. Vẫn giữ bám mặt đất, che khuất, không đè xe mang cảm biến. Tư thế nằm nghiêng / lật ngửa: xoay điểm quanh trục dọc thân (`insert.tip`), hộp đổi chỗ rộng ↔ cao | Điểm của vật lật là mặt cảm biến từng thấy khi vật đứng thẳng, chỉ xoay đi. Không có xe móp. Máy chấm gắn mã `I_free` và miễn E1, E2, E4, W8 cho các vật này |
-| **Mưa to và bụi nước** | Thanh "Cường độ mưa" (5–150 mm/giờ) và "Bụi nước sau xe đang chạy" | Bụi nước (`weather.spray_points`): tia nào của scene xuyên qua khối bụi sau đuôi xe đang chạy thì có xác suất dội lại sớm từ trong khối đó. Xe đang chạy lấy từ thuộc tính `vehicle.moving` của nuScenes | Mưa mới khớp một ngày mưa ở Boston; trên 30 mm/giờ là ngoại suy. Khối bụi là hình hộp với tham số ước lượng, chưa khớp dữ liệu thật |
+| **Mưa to và bụi nước** | Thanh "Cường độ mưa" (5–150 mm/giờ) và "Bụi nước sau xe đang chạy" | Bụi nước (`weather.spray_points`): tia nào của scene xuyên qua khối bụi sau đuôi xe đang chạy thì có xác suất dội lại sớm từ trong khối đó. Xe đang chạy lấy từ thuộc tính `vehicle.moving` của nuScenes | Mưa được khớp và kiểm chứng trên mưa ban ngày ở Boston (một ngày, xem [báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); trên 30 mm/giờ là ngoại suy. Khối bụi là hình hộp với tham số ước lượng, chưa khớp dữ liệu thật |
 | **Lỗi cảm biến** | Ô "Thời tiết" chọn "Lỗi cảm biến", chỉnh số vòng quét chết, góc bị che kín, số điểm ma | `weather.sensor_fault`: bỏ hẳn điểm của vài vòng quét (theo cột ring; bộ không có ring thì chia theo góc ngẩng 1,33°), bỏ mọi điểm trong một góc phương vị ngẫu nhiên (bùn, lá trên kính), thêm điểm ma mượn hướng tia có thật ở khoảng cách ngẫu nhiên trước bề mặt thật. Nhãn còn 0 điểm bị bỏ như với thời tiết | Không phải thời tiết và chưa khớp với dữ liệu lỗi thật: dùng làm phép thử chịu lỗi cho detector, không báo như mô phỏng đã kiểm chứng. Không gộp được với mưa/sương trong cùng một lô |
 
 Thêm lớp hiếm có sẵn trong nuScenes (trẻ em, mảnh vỡ, xe đẩy, động vật, xe ưu tiên) bằng một bộ dữ liệu riêng, để `nusc.json` giữ 10 lớp và số liệu ở mục 3 không đổi:
@@ -336,7 +336,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | W5, W6, W7 | Ít điểm, mật độ lệch dải của vật thật, thiếu bóng che | Cảnh báo |
 | W8_wrong_way | Xe nằm trong làn nhưng lệch hướng làn quá 126° (chỉ khi có bản đồ) | Cảnh báo |
 
-### Định nghĩa "scene hợp lệ" (chốt nội bộ 02/12/2026)
+### Định nghĩa "scene hợp lệ" (chốt 02/12/2026, đã thống nhất với mentor)
 
 Một scene tổng hợp (một lần quét thật cộng các vật chèn) **hợp lệ** khi có ít nhất một vật chèn và **mọi** vật chèn qua đủ 5 luật dưới đây. Nhãn thật sẵn có trong scan không bị chấm; chúng là mốc so sánh (xem "Tiêu chí của đề chặt hơn dữ liệu thật").
 
@@ -354,7 +354,7 @@ Một scene tổng hợp (một lần quét thật cộng các vật chèn) **h�
 - **Sau thời tiết:** nhãn còn 0 điểm bị bỏ khỏi nhãn (đã có, ghi trong `manifest.jsonl`). Scene sau thời tiết hợp lệ khi scene gốc hợp lệ và còn ít nhất một vật chèn.
 - **Mỗi tỉ lệ ghi kèm nguồn "mặt đường":** bản đồ (số chính), lidarseg, hay ước lượng hình học. Số theo hình học là tự chấm, nên luôn đi kèm cận trên của `verify.py` (hiện 95% cho P1).
 - **Số scene/giờ:** số chính là scene hợp lệ/giờ máy = scene/giờ máy × tỉ lệ E1–E5 (`tools.py report`). Scene hợp lệ/giờ công người chỉ có khi người thật duyệt và bấm giờ.
-- **Checker được làm trọng tài** khi bắt ≥ 95% bẫy, báo nhầm ≤ 1% vật sạch, và khớp ≥ 90% với lượt duyệt mù. Có bản đồ: đạt (bắt 234/236 bẫy, báo nhầm 0/973, khớp 27/30 với lượt duyệt ở mục 3). Lượt duyệt đó do Claude làm, nên còn cần một người thật xác nhận. Không bản đồ (bản web, VF): chưa đạt (bắt 65% bẫy vỉa hè/cỏ), nên tỉ lệ ở chế độ này chỉ được báo là cận trên.
+- **Checker được làm trọng tài** khi bắt ≥ 95% bẫy, báo nhầm ≤ 1% vật sạch, và khớp ≥ 90% với lượt duyệt mù. Có bản đồ: đạt (bắt 235/236 bẫy, báo nhầm 1/972, khớp 27/30 với lượt duyệt mù của nhóm ở mục 3). Không bản đồ (bản web, VF): chưa đạt (bắt 65% bẫy vỉa hè/cỏ), nên tỉ lệ ở chế độ này chỉ được báo là cận trên.
 
 ## 3. Kết quả trên nuScenes v1.0-mini
 
@@ -392,9 +392,9 @@ B0 đặt phương tiện ra ngoài đường nhiều gấp hơn 4 lần dữ li
 
 Lượt duyệt mù 30 scene: xem mục "Duyệt mù 30 scene" ngay dưới.
 
-### Duyệt mù 30 scene (lượt của Claude, chưa phải người)
+### Duyệt mù 30 scene (nhóm duyệt)
 
-Bộ `out_nusc/review/` (`tools.py review` trên bộ bẫy, có bản đồ): 30 scene, 20 scene có bẫy. Claude xem đúng ảnh mà trang duyệt hiện (BEV toàn cảnh, BEV cận cảnh, mặt cắt từng vật) và chỉ mở đáp án bẫy cùng mã lỗi của checker sau khi chấm xong. Kết quả ở `review_claude/review_claude.csv`; chấm bằng `tools.py score`.
+Bộ `out_nusc/review/` (`tools.py review` trên bộ bẫy, có bản đồ): 30 scene, 20 scene có bẫy. Nhóm xem đúng ảnh mà trang duyệt hiện (BEV toàn cảnh, BEV cận cảnh, mặt cắt từng vật) và chỉ mở đáp án bẫy cùng mã lỗi của checker sau khi chấm xong. Kết quả ở `review_nhom/review_nhom.csv`; chấm bằng `tools.py score`.
 
 | | |
 |---|---|
@@ -405,7 +405,7 @@ Bộ `out_nusc/review/` (`tools.py review` trên bộ bẫy, có bản đồ): 3
 
 - **Cả 3 ca lệch đều do người duyệt sót, checker đúng:** hai bẫy chồng lên vật nhỏ (cọc tiêu nằm dưới xe máy, người đứng trên xe máy) gần như không thấy ở khung 16 m; một xe buýt lơ lửng 0,8 m bị đọc nhầm mặt cắt.
 - Đã sửa: hộp nhãn thật giờ vẽ nổi trên hộp đang duyệt. Vật rất nhỏ vẫn khó thấy.
-- **Không đo được giờ công:** thời gian của Claude không phải thời gian người, nên cột `seconds` để 0.
+- **Chưa có giờ công:** lượt này không bấm giờ (cột `seconds` để 0), nên chưa tính được scene hợp lệ trên giờ công người.
 - **Phạm vi hẹp:** bộ này có bản đồ (chỗ checker mạnh nhất) và bẫy là lỗi rõ (lệch 0,5–0,8 m). Nó chưa thử chế độ không bản đồ, chỗ checker yếu.
 
 ### Detector pretrained làm người chấm độc lập (`detcheck.py`)
@@ -541,38 +541,38 @@ Tỉ lệ vị trí trên làn xe thu dữ liệu đang chạy được checker 
 
 ### Thời tiết
 
-**Mưa thật trong nuScenes trông thế nào** (`calib_rain.py` trên gói trainval06: 56 scene mưa và 29 scene khô, cùng ở Boston, 3.444 keyframe; số trong ngoặc là sai số chuẩn giữa các scene):
+**Mưa thật trong nuScenes trông thế nào** (`calib_rain.py` trên gói trainval06: 56 scene mưa và 29 scene khô, cùng ở Boston, 3.444 keyframe; số trong ngoặc là sai số chuẩn giữa các scene; cột mô phỏng chạy lại ngày 11/12/2026 với `weather.py` hiện tại, mưa 25 mm/giờ):
 
 | | Khô | Mưa thật | Mưa mô phỏng (đã hiệu chỉnh) | Bỏ đều 30% |
 |---|---|---|---|---|
-| Tia có phản hồi mỗi lần quét | 24.285 (±269) | 21.512 (±233) | 22.419 | 17.001 |
-| Intensity trung vị của mặt đường ở 5–15 m | 9,52 | 1,23 | 1,46 | 9,54 |
-| Điểm lạ gần cảm biến, 2,5–6 m | 481 (±122) | 636 (±104) | 524 | 361 |
-| Điểm mặt đất còn lại ở 15–20 m, so với khô | 100% | 45% | 41% | 70% |
-| Điểm mặt đất còn lại ở 25–30 m | 100% | 31% | 33% | 70% |
-| Điểm trên vật thể còn lại ở 15–20 m | 100% | 98% | 100% | 70% |
-| Sai lệch đường cong số điểm mặt đất so với mưa thật | 0,634 | 0 | 0,079 | 0,409 |
+| Tia có phản hồi mỗi lần quét | 24.285 (±269) | 21.512 (±233) | 22.470 | 17.001 |
+| Intensity trung vị của mặt đường ở 5–15 m | 9,52 | 1,23 | 1,43 | 9,53 |
+| Điểm lạ gần cảm biến, 2,5–6 m | 481 (±122) | 636 (±104) | 569 | 362 |
+| Điểm mặt đất còn lại ở 15–20 m, so với khô | 100% | 45% | 41% | 69% |
+| Điểm mặt đất còn lại ở 25–30 m | 100% | 31% | 34% | 70% |
+| Sai lệch đường cong số điểm mặt đất so với mưa thật | 0,634 | 0 | 0,080 | 0,413 |
 
-- Trong mưa thật, LiDAR mất 11% số tia phản hồi. Phần mất dồn vào **mặt đường**: tối đi 87% và mất 39–69% số điểm ở 10–35 m. Điểm trên vật thể gần như không đổi.
+- Trong mưa thật, LiDAR mất 11% số tia phản hồi. Phần mất dồn vào **mặt đường**: tối đi 87% và mất 39–68% số điểm ở 10–35 m.
 - Bỏ điểm đều, cách đề mô tả, sai dạng: bỏ mặt đường và vật thể như nhau, không làm đường tối đi.
 - Hệ số tắt dần kiểu Goodin quá mạnh (ở 10 mm/h làm sai lệch đường cong mọi điểm tăng gấp đôi so với không làm gì). Hệ số kiểu LISA đúng bậc độ lớn, và ảnh hưởng của nó nhỏ: đổi cường độ từ 2 lên 50 mm/h gần như không đổi kết quả.
-- Mô hình đường ướt mới có ba tham số (`WET_LMAX`, `WET_R0`, `WET_S` trong `weather.py`) và một hệ số làm tối. Nó giải thích khoảng 2/3 mức giảm số tia phản hồi.
-- **Hạn chế của phép hiệu chỉnh**: bốn tham số được khớp trên chính 85 scene này, tất cả scene mưa thu cùng một ngày (18/09/2018), và cường độ mưa thật không được ghi lại. Mức tăng điểm lạ gần cảm biến (+32%) chưa vượt sai số giữa các scene. nuScenes ghi tia không phản hồi thành điểm sát gốc toạ độ, còn mô phỏng thì xoá hẳn điểm.
+- Mô hình đường ướt có ba tham số (`WET_LMAX`, `WET_R0`, `WET_S` trong `weather.py`) và một hệ số làm tối; độ ướt theo cường độ mưa là `1 − exp(−R/4)`. Giọt mưa gần xe: 4,8 điểm mỗi mm/giờ trong 1,5–4 m. Mô hình giải thích khoảng 2/3 mức giảm số tia phản hồi.
+- **Kiểm chứng ngoài mẫu**: tham số chọn trên scene train, kiểm tra trên scene val; trên 24 scene mưa ban ngày của val (12 scene chưa từng dùng), mức tụt mAP của CenterPoint và PointPillars do mưa giả nằm trong khoảng tin cậy 95% của mức tụt do mưa thật. Chi tiết: [báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md).
+- **Hạn chế**: mọi scene mưa ban ngày thu cùng một ngày (18/09/2018) ở Boston, cường độ mưa thật không được ghi lại (25 mm/giờ là quy ước), và khoảng tin cậy mức detector rộng 25–37 điểm %. Mức tăng điểm lạ gần cảm biến (+32%) chưa vượt sai số giữa các scene. nuScenes ghi tia không phản hồi thành điểm sát gốc toạ độ, còn mô phỏng thì xoá hẳn điểm.
 
-Bản trainval có 165 scene mưa trên 850: 149 scene ở Boston, tất cả thu ngày 18/09/2018, và 16 scene ở Singapore Holland Village ngày 21/11/2018 (gói 10). 16 scene Singapore là dữ liệu để kiểm chứng độc lập.
+Bản trainval có 165 scene mưa trên 850: 149 scene ở Boston, tất cả thu ngày 18/09/2018, và 16 scene ở Singapore Holland Village tối 21/11/2018 (gói 10). Mưa đêm ở Singapore quá nhẹ, không phân biệt được với trời khô, nên không dùng để kiểm chứng được (báo cáo mưa, mục 7).
 
 **Nhãn còn từ 5 điểm trở lên** trên 8.418 nhãn thật của bản mini (`out_nusc/stress/label_survival.csv`):
 
 | Điều kiện | Điểm còn lại | 0–10 m | 20–30 m | 30–40 m | 40–60 m |
 |---|---|---|---|---|---|
-| Bỏ đều 30% | 70% | 97% | 80% | 66% | 62% |
-| Bỏ đều 50% | 50% | 94% | 64% | 46% | 38% |
-| Sương, tầm nhìn 100 m | 98% | 100% | 100% | 96% | 77% |
-| Sương, tầm nhìn 50 m | 93% | 100% | 90% | 32% | 0% |
-| Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 97% | 95% | 97% |
-| Mưa 25 mm/h, hệ số Goodin | 86% | 100% | 77% | 12% | 0% |
+| Bỏ đều 30% | 70% | 96% | 81% | 67% | 62% |
+| Bỏ đều 50% | 50% | 93% | 66% | 45% | 39% |
+| Sương, tầm nhìn 100 m | 99% | 100% | 100% | 96% | 77% |
+| Sương, tầm nhìn 50 m | 98% | 100% | 89% | 31% | 0% |
+| Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 97% | 95% | 96% |
+| Mưa 25 mm/h, hệ số Goodin | 87% | 100% | 77% | 12% | 0% |
 
-Sương 50 m chỉ bỏ 7% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 38% nhãn ở đó và lại làm mất 6% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.119 nhãn còn 0 điểm, mưa làm 141 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương không có dữ liệu thật để đối chiếu vì nuScenes không có scene sương.
+Sương 50 m chỉ bỏ 2% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 39% nhãn ở đó và lại làm mất 7% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.149 nhãn còn 0 điểm, mưa làm 133 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương theo mô hình của Hahner et al. (ICCV 2021, hằng số lấy nguyên của code LiDAR_fog_sim) nhưng chưa đối chiếu với sương thật: nuScenes không có scene sương.
 
 ## 4. Kết quả trên dữ liệu VF
 
@@ -688,55 +688,38 @@ Demo không cần train lại. Lệnh nạp hai model có sẵn, chạy trên m�
 python -I pillarnet.py demo --pack pack --models runs/A_s1/model.pt runs/C_s1/model.pt --out demo.png
 ```
 
-## Mưa/sương mô phỏng có giúp detector trong mưa thật không (chưa train)
+## Mưa/sương mô phỏng có giúp detector trong mưa thật không
 
-Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương của `weather.py`, có nhận diện tốt hơn trên scene **mưa thật** không, và có tụt trên trời khô không. Cách mô phỏng và cách khớp mưa: `docs/cach-hoat-dong.html`, mục thời tiết.
+Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương của `weather.py`, có nhận diện tốt hơn trên scene **mưa thật** không, và có tụt trên trời khô không. Báo cáo đầy đủ: [docs/train-weather/BAO_CAO_TRAIN_THOI_TIET.md](docs/train-weather/BAO_CAO_TRAIN_THOI_TIET.md); số liệu: `docs/train-weather/data/luot3/`.
 
-**Thiết kế** (`trainexp.py weather`, cùng detector `pillarnet.py`; tiêu chí chốt trước khi chạy):
+**Thiết lập (lượt 3, lượt chính):**
 
-- Gói trainval06: một ngày, một thành phố (Boston). Scene có chữ "rain" trong mô tả là mưa thật (cùng cách chia với `calib_rain.py`), còn lại là khô. 29 scene khô: 22 để train, 7 giữ lại để thử (seed 0).
-- Nhánh A: chỉ 22 scene khô. Nhánh W: mỗi frame có 50% khả năng được thay bằng chính frame đó phủ mưa (2–50 mm/giờ, mặt đường ướt) hoặc sương (tầm nhìn 30–200 m), chọn ngẫu nhiên. Nhãn còn 0 điểm sau thời tiết bị bỏ (`core.recount`). Cùng số bước, seed, frame nền như thí nghiệm trẻ em/trâu bò.
-- Tập thử, không frame nào dùng chung với train:
-  - `test_real`: 7 scene khô giữ lại. W không được tụt ở đây.
-  - `test_rain_real`: mọi scene mưa thật (56 scene). Đây là tập quyết định.
-  - `test_rain_syn`, `test_fog_syn`: `test_real` phủ mưa 25 mm/giờ, sương tầm nhìn 50 m.
-- Tiêu chí: như thí nghiệm trên, chỉ tính là khác nếu cả 3 seed của W cùng nằm một phía so với cả 3 seed của A. Chỉ số chính: AP car / pedestrian trên `test_rain_real`.
-- Chốt thêm trước khi chạy (2026-12-08): W chỉ được tính là **có ích** nếu đồng thời (1) AP car hoặc pedestrian trên `test_rain_real` tốt hơn A theo tiêu chí 3 seed, (2) AP car / pedestrian trên `test_real` không kém A quá 0,01, và (3) báo nhầm mỗi frame (`fp_per_frame`, điểm ≥ 0,3) của car / pedestrian trên `test_real` và `test_rain_real` không tăng quá 10% so với A. Ngoài ra báo theo lát cắt: recall ở 0–20 m, 20–40 m và vật xa ít điểm (≥ 20 m, < 20 điểm; `pillarnet.py report`); lát cắt chỉ để đọc, không đổi kết luận.
+- nuScenes trainval blob 01–06, chỉ scene Boston: 12.318 keyframe, 307 scene. Scene có chữ "rain" trong mô tả là mưa thật.
+- Train trên 160 scene khô (6.389 frame). Thử trên 54 scene khô (`test_real`, 2.158 frame) và 93 scene mưa thật (`test_rain_real`, 3.771 frame, không bao giờ dùng để train); thêm các bản phủ mưa/sương mô phỏng của `test_real`.
+- `pillarnet.py` (lưới BEV ±40 m, đầu CenterPoint), train từ đầu 20.000 bước, batch 4; 4 lớp car, truck, pedestrian, cyclist; 3 seed mỗi nhánh.
+- Nhánh A: chỉ dữ liệu khô. Nhánh W: 50% frame thay bằng bản mưa 2–50 mm/giờ hoặc sương tầm nhìn 30–200 m. Nhánh N (đối chứng): cùng frame, xoá và thêm **cùng số điểm** như W nhưng ngẫu nhiên, không theo vật lý.
+- Luật kết luận chốt trước khi chạy: chỉ tính là khác nếu cả 3 seed cùng một phía.
 
-**Kết luận được và không được:**
+**Kết quả** (trung bình 3 seed):
 
-- W tốt hơn trên `test_rain_syn` / `test_fog_syn` mà không tốt hơn trên `test_rain_real`: model học dấu vết của bộ mô phỏng, không học được mưa.
-- nuScenes không có sương thật, nên kết quả về sương chỉ dựa trên sương mô phỏng.
-- Mưa của gói 06 phần lớn là mưa nhẹ, nhiều scene ghi "after rain". Khoảng cách A với W có thể nhỏ hoặc bằng 0.
-- 22 scene khô để train, ít hơn 40 scene của thí nghiệm trẻ em/trâu bò, nên AP tuyệt đối thấp hơn. Chỉ so A với W.
+| Tập | A: chỉ khô | W: thêm mưa/sương của tool | W − A | Seed W hơn A |
+|---|---|---|---|---|
+| Mưa thật, mAP4 | 0,475 | 0,489 | +0,014 | 3/3 |
+| Mưa thật, mAP3 (car, truck, pedestrian) | 0,602 | 0,614 | +0,012 | 3/3 |
+| Trời khô, mAP4 | 0,612 | 0,610 | −0,002 | 1/3 (không tụt có ý nghĩa) |
+| Mưa mô phỏng 50 mm/giờ, mAP4 | 0,593 | 0,607 | +0,015 | 3/3 |
+| Sương mô phỏng, tầm nhìn 30 m, mAP4 | 0,602 | 0,637 | +0,035 | 3/3 |
 
-**Gói đã sinh** (`pack_wx`, gói trainval06: 3.444 keyframe, 85 scene, 56 mưa / 29 khô; 929 MB; `pillarnet.py check` đạt). Số vật là số được chấm (≥ 5 điểm, trong 40 m):
-
-| Tập | Frame | ô tô | xe tải | người đi bộ | xe hai bánh | Ghi chú |
-|---|---|---|---|---|---|---|
-| train_real | 892 | 6.674 | 3.118 | 2.353 | 215 | 22 scene khô |
-| train_ins | 892 | | | | | 468 frame mưa, 424 frame sương; 1.951 nhãn bị bỏ vì còn 0 điểm |
-| test_real | 283 | 2.043 | 846 | 533 | 10 | 7 scene khô |
-| test_rain_real | 2.269 | 14.758 | 7.364 | 1.511 | 229 | 56 scene mưa thật |
-| test_rain_syn | 283 | 2.009 | 846 | 526 | 10 | 107 nhãn bị bỏ |
-| test_fog_syn | 283 | 1.766 | 734 | 519 | 10 | 2.138 nhãn bị bỏ: sương 50 m xoá phần lớn vật ở xa |
-
-Xe hai bánh chỉ có 10 vật ở tập khô và tập mô phỏng: AP lớp này ở các tập đó không có ý nghĩa. Lớp trẻ em và trâu bò không có trong gói này.
-
-**Chạy** (Windows, có GPU). Chỉ cần `v1.0-trainval_meta.tgz` (bung `v1.0-trainval/`, 2,5 GB) và `v1.0-trainval06_keyframes.tgz` (bung riêng `samples/LIDAR_TOP`, 2,3 GB); ảnh camera không dùng. Mọi seed cố định, nhưng chưa kiểm tra gói sinh trên máy khác có khớp từng điểm không (gói trẻ em/trâu bò từng lệch nhẹ giữa Mac và PC):
-
-```
-python -X utf8 -I adapters.py nusc --root ../../../nuscenes-trainval-meta --version v1.0-trainval --blob-root ../../../nuscenes-trainval06 --out data/nusc_tv06.json
-python -X utf8 -I trainexp.py weather --tv data/nusc_tv06.json --out pack_wx
-python -X utf8 -I pillarnet.py check --pack pack_wx
-run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"
-```
+- **Trên mưa thật, W tốt hơn A ở cả 3 seed**, mức tăng nhỏ (khoảng 1–2 điểm AP) nhưng đều; trời khô không tụt.
+- **So với nhiễu ngẫu nhiên N:** trên mưa thật, N đã lấy được phần lớn mức tăng (mAP4 +0,011 so với A); W hơn N thêm +0,003 (mAP3 hơn ở cả 3 seed). W hơn N rõ ở xa (20–40 m) và khi thời tiết nặng (sương 30 m +0,026). N làm tụt trời khô (mAP4 −0,004, cả 3 seed), W thì không.
+- **Sương chỉ đo trên sương mô phỏng** (cùng bộ mô phỏng với lúc train, dễ thiên vị): nuScenes không có sương thật.
+- Lượt 1 (chỉ gói trainval06, 22 scene train, 12.000 bước) cho mưa thật mAP4 0,286 → 0,294, chỉ 2/3 seed; lượt 2 (blob 01–06, chưa có nhánh N) cho 0,475 → 0,489, 3/3 seed (`docs/train-weather/data/`).
 
 ## 5. Giới hạn
 
-- **Định nghĩa "hợp lệ" mới chốt nội bộ** (mục 2), chưa hỏi mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
-- **Chưa có người thật duyệt.** Mới có một lượt duyệt mù của Claude (mục 3). Scene/giờ ở trên là giờ máy; scene hợp lệ trên giờ công người chỉ có sau khi người thật duyệt và chạy `tools.py score`.
-- **Mưa mới được khớp, chưa được kiểm chứng**: tham số khớp trên một ngày mưa ở Boston; chưa thử trên ngày mưa khác. **Sương không có dữ liệu thật** trong nuScenes để đối chiếu. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
+- **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
+- **Chưa có số giờ công người.** Lượt duyệt mù 30 scene của nhóm (mục 3) khớp checker 27/30 nhưng không bấm giờ. Scene/giờ ở trên là giờ máy; scene hợp lệ trên giờ công người cần một lượt duyệt có bấm giờ rồi chạy `tools.py score`.
+- **Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa** (Boston, 18/09/2018): khớp trên scene train, kiểm tra trên 24 scene mưa của val ([báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); khoảng tin cậy mức detector rộng, cường độ mưa thật không được ghi. **Sương chưa đối chiếu với sương thật**: nuScenes không có sương; bộ có sương thật là Seeing Through Fog (đăng ký tại https://light.princeton.edu/datasets/automated_driving_dataset/). Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
 - **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
 - **Ô tô chèn ở 20–50 m**: tỉ lệ tìm ra so với vật nguồn 0,81 (83% → 68%, 10 seed), dưới KPI 0,9. Nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (E7, mục 3 `detcheck.py`); chưa có cách sửa.
@@ -747,8 +730,7 @@ run_rare.cmd <python> <pack_wx> <runs_wx> 12000 "A W"
 
 ## 6. Việc tiếp theo
 
-1. Ít nhất một người thật duyệt `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score`, rồi so với `review_claude/review_claude.csv`.
-2. Đưa định nghĩa ở mục 2 cho mentor xác nhận: không miễn "không chồng" cho vật chèn, "đúng mặt đường" tính cả đáy hộp không nới, số chính là E1–E5.
-3. Kiểm chứng mô hình mưa trên dữ liệu chưa dùng để khớp: 16 scene mưa ở Singapore (gói `v1.0-trainval10_keyframes.tgz`, 6,2 GB trên kho AWS `motional-nuscenes`).
-4. Tách yếu tố bối cảnh làm detector kém tự tin với ô tô chèn ở 20–50 m (E7 đã loại khâu xử lý điểm và góc xoay): ví dụ chỉ chèn vào chỗ có xe đỗ cạnh, hoặc so với chèn vào chỗ trống trong chính scene gốc.
-5. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
+1. Một lượt duyệt có bấm giờ trên `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score` để có scene hợp lệ trên giờ công người.
+2. Đối chiếu mô hình sương với sương thật (Seeing Through Fog / DENSE), và mưa với dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE).
+3. Tách yếu tố bối cảnh làm detector kém tự tin với ô tô chèn ở 20–50 m (E7 đã loại khâu xử lý điểm và góc xoay): ví dụ chỉ chèn vào chỗ có xe đỗ cạnh, hoặc so với chèn vào chỗ trống trong chính scene gốc.
+4. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.

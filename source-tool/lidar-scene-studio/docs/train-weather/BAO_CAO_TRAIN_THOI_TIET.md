@@ -1,6 +1,6 @@
 # Báo cáo train detector LiDAR với mưa + sương mô phỏng
 
-*Cập nhật 09/12/2026 · Code mô phỏng: nhánh `khai/rain-clutter-calib` @ `f3609eb` (mưa đã hiệu chỉnh, sương theo LiDAR_fog_sim)*
+*Cập nhật 09/12/2026 · Code mô phỏng: nhánh `khai/rain-clutter-calib` @ `f3609eb`, đã gộp vào `main` (mưa đã hiệu chỉnh, sương theo LiDAR_fog_sim)*
 
 Báo cáo này nối tiếp [báo cáo kiểm chứng mô hình mưa](../rain-validation/BAO_CAO_CHUNG_MINH_MUA.md). Báo cáo đó chứng minh mưa giả **giống** mưa thật. Báo cáo này trả lời câu hỏi tiếp theo: **train thêm bằng dữ liệu mưa/sương do tool của nhóm sinh ra có làm detector tốt hơn khi gặp mưa thật không?**
 
