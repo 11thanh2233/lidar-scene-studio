@@ -3,7 +3,7 @@ Uses the real project data and GLB bank; changes no file of the project.
 Run: <project-python> test_lidar_first.py --project <project> --bank-dir <bank> [--blender <Blender>]
 """
 from pathlib import Path
-import argparse, hashlib, json, os, sys
+import argparse, hashlib, json, sys
 
 
 def main():
@@ -11,7 +11,7 @@ def main():
     ap.add_argument("--blender", type=Path, default=Path("/Applications/Blender.app/Contents/MacOS/Blender"))
     ap.add_argument("--dataset", default="nusc_plus.json"); ap.add_argument("--scene", default="9fcdc52b791045e99c623c5fc643331f")
     a = ap.parse_args(); project = a.project.resolve()
-    sys.path.insert(0, str(project)); os.environ.setdefault("P1P2_ASSETS", str(project / "data/assets"))
+    sys.path.insert(0, str(project))
     import app, p1p2
     from manual_mesh import CAMERAS, play
     bridge = p1p2.Bridge(app, project, a.bank_dir, Path(sys.executable).resolve(), 4, a.blender); mesh = bridge.mesh_review

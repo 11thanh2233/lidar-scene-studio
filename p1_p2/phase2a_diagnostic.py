@@ -122,7 +122,7 @@ class Scene:
         self.centers = np.asarray([[b["x"], b["y"]] for b in self.boxes])
         self.radii = np.asarray([math.hypot(b["length"], b["width"])/2 for b in self.boxes])
         self.road = self.model.road_polygons
-        self.dividers = maps.load(str(MAP_ROOT), self.frame["location"])["marks"]
+        self.dividers = maps.load(str(core._abs(ds, ds["map_root"]) if ds.get("map_root") else MAP_ROOT), self.frame["location"])["marks"]
         self.lines = np.concatenate([sample for _, _, sample, _ in self.lanes.lanes])
         self.line_tree = cKDTree(self.lines)
 
