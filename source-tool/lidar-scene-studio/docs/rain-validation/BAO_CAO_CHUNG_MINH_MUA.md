@@ -1,6 +1,6 @@
 # Báo cáo kiểm chứng mô hình mưa LiDAR
 
-*Cập nhật 09/12/2026 (thêm mục 4.2b: so với nhiễu Gauss) · Code: nhánh `khai/rain-clutter-calib`*
+*Cập nhật 09/12/2026 (thêm mục 4.2b: so với nhiễu Gauss) · Code: nhánh `khai/rain-clutter-calib`, đã gộp vào `main` (PR #1)*
 
 ## 0. Tóm tắt
 
@@ -49,7 +49,7 @@ Ký hiệu: R là cường độ mưa (mm/h), r là khoảng cách tới cảm b
 | Giọt mưa gần xe (clutter) | 4,8 · R điểm, khoảng cách 1,5–4 m, intensity thấp | 120 điểm / frame | Hiệu chỉnh 200 cấu hình, chọn trên train (mục 3). Bản cũ là 3 · R điểm trong 1,5–8 m |
 | `RHO_MIN`, rung khoảng cách, spray | Giữ nguyên của lead | — | Hiệu chỉnh không tìm được giá trị tốt hơn |
 
-Code nằm trên nhánh `khai/rain-clutter-calib` gồm 5 file: `weather.py`, `web/py/weather.py`, `web/app.js`, `app.html`, `calib_rain.py`. Trên giao diện web, kéo thanh mm/h thì độ ướt tự cập nhật theo công thức trên, nhưng vẫn chỉnh tay được.
+Code (nhánh `khai/rain-clutter-calib`, đã gộp vào `main`) gồm 5 file: `weather.py`, `web/py/weather.py`, `web/app.js`, `app.html`, `calib_rain.py`. Trên giao diện web, kéo thanh mm/h thì độ ướt tự cập nhật theo công thức trên, nhưng vẫn chỉnh tay được.
 
 ---
 

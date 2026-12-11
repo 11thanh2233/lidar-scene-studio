@@ -46,4 +46,4 @@ Train thêm bằng mưa + sương mô phỏng từ tool của nhóm làm detecto
 - Chỉ có một địa điểm (Boston seaport). Mưa thật trong nuScenes phần lớn là mưa nhẹ. **Không có sương thật** để kiểm, nên phần sương chỉ được kiểm trên sương mô phỏng (cùng simulator với lúc train, dễ thiên vị).
 - Ở tập khô, cyclist −0,010 (chỉ 1/3 seed W hơn, n = 679). Lớp ít mẫu nên dao động lớn, chưa thấy là tụt thật.
 - Ô "pillarnet check" báo assert vì pedestrian AP@0.5 = 0.9997 thay vì 1 (frame quá đông, nhãn chồng nhau). Đây là kiểm tra tự khớp nhãn, không ảnh hưởng kết quả.
-- Lỗi crash lượt 2 (chỉ số ô = 200 do làm tròn float32 ở mép ±40 m) được vá ngay trong notebook bằng cách kẹp về 199. Code repo (pillarnet.py) vẫn còn lỗi này và nên được sửa ở upstream.
+- Lỗi crash lượt 2 (chỉ số ô = 200 do làm tròn float32 ở mép ±40 m) được vá ngay trong notebook bằng cách kẹp về 199. Đã sửa trong repo (`pillarnet.py`, commit 1dec913).
