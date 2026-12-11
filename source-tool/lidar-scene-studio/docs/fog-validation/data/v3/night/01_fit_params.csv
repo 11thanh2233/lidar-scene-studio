@@ -1,0 +1,5 @@
+sensor,fog,clear_set,n_fit_real,n_fit_clear,V_tool,V_tool_boot95,V_tool_att,beta_stf,p_naive_total,p_naive_m1
+hdl64,dense,clear,103,180,150,125–200,150,0.01,0.4,0.45
+hdl64,light,clear,46,180,1000,200–1000,1000,0.005,0.05,0.05
+vlp32,dense,clear,181,450,150,125–300,150,0.005,0.25,0.2
+vlp32,light,clear,263,450,1000,200–1000,1000,0.005,0.1,0.05

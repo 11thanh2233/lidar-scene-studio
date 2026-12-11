@@ -2,6 +2,8 @@
 
 Bộ công cụ cho bài tập lớn của nhóm Labelking: lấy điểm LiDAR của vật thể đã gán nhãn chèn vào scene khác kèm cuboid, mô phỏng mưa/sương, và đo hai chỉ số của đề: **tỉ lệ scene hợp lệ** và **số scene/giờ**.
 
+Báo cáo tổng quan mọi kết quả: [docs/BAO_CAO_TONG_QUAN.md](docs/BAO_CAO_TONG_QUAN.md).
+
 ## Một nhân, hai bản
 
 | Phần | File | Chạy |
@@ -565,14 +567,14 @@ Bản trainval có 165 scene mưa trên 850: 149 scene ở Boston, tất cả th
 
 | Điều kiện | Điểm còn lại | 0–10 m | 20–30 m | 30–40 m | 40–60 m |
 |---|---|---|---|---|---|
-| Bỏ đều 30% | 70% | 96% | 81% | 67% | 62% |
-| Bỏ đều 50% | 50% | 93% | 66% | 45% | 39% |
-| Sương, tầm nhìn 100 m | 99% | 100% | 100% | 96% | 77% |
-| Sương, tầm nhìn 50 m | 98% | 100% | 89% | 31% | 0% |
-| Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 97% | 95% | 96% |
-| Mưa 25 mm/h, hệ số Goodin | 87% | 100% | 77% | 12% | 0% |
+| Bỏ đều 30% | 70% | 97% | 81% | 68% | 64% |
+| Bỏ đều 50% | 50% | 94% | 64% | 44% | 39% |
+| Sương, tầm nhìn 100 m | 97% | 100% | 96% | 81% | 52% |
+| Sương, tầm nhìn 50 m | 91% | 100% | 80% | 35% | 6% |
+| Mưa đã hiệu chỉnh, 25 mm/h | 95% | 100% | 98% | 95% | 97% |
+| Mưa 25 mm/h, hệ số Goodin | 87% | 100% | 78% | 12% | 0% |
 
-Sương 50 m chỉ bỏ 2% số điểm nhưng xoá sạch nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 39% nhãn ở đó và lại làm mất 7% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 4.149 nhãn còn 0 điểm, mưa làm 133 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương theo mô hình của Hahner et al. (ICCV 2021, hằng số lấy nguyên của code LiDAR_fog_sim) nhưng chưa đối chiếu với sương thật: nuScenes không có scene sương.
+Bảng chạy lại ngày 12/12/2026 với sương bản 2. Sương 50 m bỏ 9% số điểm nhưng xoá 94% nhãn ngoài 40 m; bỏ đều 50% số điểm thì vẫn giữ 39% nhãn ở đó và lại làm mất 7% nhãn ngay trong 10 m. Mưa đã hiệu chỉnh bỏ 5% số điểm, hầu hết là mặt đường, nên chỉ mất 3–5% nhãn. Áp lên 404 scene P1: sương 50 m làm 3.140 nhãn còn 0 điểm, mưa làm 133 nhãn; chúng bị bỏ và ghi trong `manifest.jsonl`. Sương dựa trên mô hình của Hahner et al. (ICCV 2021), đã sửa theo sương thật Seeing Through Fog ([báo cáo sương](docs/fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md)). Bản 2 thêm dao động biên độ từng điểm và bỏ đám điểm tán xạ ngược. Kết quả: đạt 4/5 tiêu chí đặt trước (bản 1 đạt 3/5). Tiêu chí còn trượt là số điểm trên vật: tool chỉ ngang với bỏ điểm ngẫu nhiên, và trong 20 m vẫn giữ nhiều điểm trên xe hơn sương thật.
 
 ## 4. Kết quả trên dữ liệu VF
 
@@ -600,12 +602,12 @@ Lỗi của B0 trên 72 vật: 47 ngoài vùng lái được, 15 lơ lửng ho�
 | Điều kiện | Điểm còn lại | Nhãn còn ≥ 5 điểm ở 30–40 m | Ở 40–60 m |
 |---|---|---|---|
 | Bỏ đều 50% | 50% | 100% | 100% |
-| Sương, tầm nhìn 100 m | 95% | 100% | 100% |
-| Sương, tầm nhìn 50 m | 88% | 90% | 36% |
+| Sương bản 1, tầm nhìn 100 m | 95% | 100% | 100% |
+| Sương bản 1, tầm nhìn 50 m | 88% | 90% | 36% |
 | Mưa đã hiệu chỉnh, 25 mm/h | 92% | 100% | 100% |
 | Mưa 25 mm/h, hệ số Goodin | 77% | 82% | 3% |
 
-Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà gần như không làm mất nhãn nào; sương phụ thuộc khoảng cách thì xoá nhãn ở xa. Mô hình mưa được hiệu chỉnh trên LiDAR 32 tia của nuScenes; áp sang cảm biến 40 tia của VF là ngoại suy. Áp sương 50 m lên 24 scene P1 làm 20 nhãn còn 0 điểm; chúng bị bỏ và ghi trong `manifest.jsonl`.
+Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà gần như không làm mất nhãn nào; sương phụ thuộc khoảng cách thì xoá nhãn ở xa. Mô hình mưa được hiệu chỉnh trên LiDAR 32 tia của nuScenes; áp sang cảm biến 40 tia của VF là ngoại suy. Các dòng sương của bảng này là bản 1 (chưa chạy lại vì máy không có dữ liệu VF). Áp sương 50 m lên 24 scene P1 làm 20 nhãn còn 0 điểm; chúng bị bỏ và ghi trong `manifest.jsonl`.
 
 ## Dữ liệu chèn có giúp train detector không (trẻ em, trâu bò)
 
@@ -712,14 +714,14 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
 
 - **Trên mưa thật, W tốt hơn A ở cả 3 seed**, mức tăng nhỏ (khoảng 1–2 điểm AP) nhưng đều; trời khô không tụt.
 - **So với nhiễu ngẫu nhiên N:** trên mưa thật, N đã lấy được phần lớn mức tăng (mAP4 +0,011 so với A); W hơn N thêm +0,003 (mAP3 hơn ở cả 3 seed). W hơn N rõ ở xa (20–40 m) và khi thời tiết nặng (sương 30 m +0,026). N làm tụt trời khô (mAP4 −0,004, cả 3 seed), W thì không.
-- **Sương chỉ đo trên sương mô phỏng** (cùng bộ mô phỏng với lúc train, dễ thiên vị): nuScenes không có sương thật.
+- **Sương chỉ đo trên sương mô phỏng** (cùng bộ mô phỏng với lúc train, dễ thiên vị): nuScenes không có sương thật. Các lượt này dùng sương bản 1.
 - Lượt 1 (chỉ gói trainval06, 22 scene train, 12.000 bước) cho mưa thật mAP4 0,286 → 0,294, chỉ 2/3 seed; lượt 2 (blob 01–06, chưa có nhánh N) cho 0,475 → 0,489, 3/3 seed (`docs/train-weather/data/`).
 
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
 - **Chưa có số giờ công người.** Lượt duyệt mù 30 scene của nhóm (mục 3) khớp checker 27/30 nhưng không bấm giờ. Scene/giờ ở trên là giờ máy; scene hợp lệ trên giờ công người cần một lượt duyệt có bấm giờ rồi chạy `tools.py score`.
-- **Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa** (Boston, 18/09/2018): khớp trên scene train, kiểm tra trên 24 scene mưa của val ([báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); khoảng tin cậy mức detector rộng, cường độ mưa thật không được ghi. **Sương chưa đối chiếu với sương thật**: nuScenes không có sương; bộ có sương thật là Seeing Through Fog (đăng ký tại https://light.princeton.edu/datasets/automated_driving_dataset/). Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
+- **Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa** (Boston, 18/09/2018): khớp trên scene train, kiểm tra trên 24 scene mưa của val ([báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); khoảng tin cậy mức detector rộng, cường độ mưa thật không được ghi. **Sương đạt 4/5 tiêu chí khi so với sương thật** (Seeing Through Fog, [báo cáo sương](docs/fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md)). Đó là kết quả của mô hình bản 2; mô hình gốc của Hahner đạt 3/5. Đúng: đường cong số điểm theo khoảng cách, và tham số nhất quán giữa hai LiDAR. Chưa đạt: số điểm trên vật, nơi tool chỉ ngang với bỏ điểm ngẫu nhiên. Tầm nhìn V không kiểm được theo mét, vì STF không đo tầm nhìn. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
 - **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
 - **Ô tô chèn ở 20–50 m**: tỉ lệ tìm ra so với vật nguồn 0,81 (83% → 68%, 10 seed), dưới KPI 0,9. Nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (E7, mục 3 `detcheck.py`); chưa có cách sửa.
@@ -731,6 +733,6 @@ Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương
 ## 6. Việc tiếp theo
 
 1. Một lượt duyệt có bấm giờ trên `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score` để có scene hợp lệ trên giờ công người.
-2. Đối chiếu mô hình sương với sương thật (Seeing Through Fog / DENSE), và mưa với dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE).
+2. Sương: làm mất điểm trên vật trong 20 m cho khớp sương thật (tiêu chí K4 còn trượt). Đối chiếu mưa với dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE).
 3. Tách yếu tố bối cảnh làm detector kém tự tin với ô tô chèn ở 20–50 m (E7 đã loại khâu xử lý điểm và góc xoay): ví dụ chỉ chèn vào chỗ có xe đỗ cạnh, hoặc so với chèn vào chỗ trống trong chính scene gốc.
 4. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
