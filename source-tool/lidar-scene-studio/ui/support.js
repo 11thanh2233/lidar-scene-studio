@@ -288,7 +288,7 @@ function cvatSetup() {
 
 /* ---------- màn chào lần đầu: ngôn ngữ, giao diện, rồi hướng dẫn nhanh ---------- */
 function welcomeSetup() {
-  const done = (tourToo) => { store.set("n3.welcome", "1"); $("welcome").close(); if (tourToo) startTour(); else store.set("n3.tour", "done"); };
+  const done = (tourToo) => { store.set("n3.welcome", "1"); $("welcome").close(); if (tourToo) startTour(); else { store.set("n3.tour", "done"); compsAuto(); } };
   $("wl-" + LANG).checked = true;
   for (const r of document.querySelectorAll("[name=wl-theme]")) r.checked = r.value === store.get("n3.theme", "system");
   $("welcome").addEventListener("change", (e) => {
@@ -300,6 +300,66 @@ function welcomeSetup() {
   $("welcome").addEventListener("cancel", () => store.set("n3.welcome", "1"));
   if (!store.get("n3.welcome", "")) { $("welcome").showModal(); return true; }
   return false;
+}
+
+/* ---------- thành phần bổ sung của P1–P2 (components.py): Blender, asset 3D, kho ảnh mẫu ---------- */
+const COMPS = {
+  blender: ["Blender 5.3.1", "Dựng vật 3D và ảnh camera (bản chính chủ từ blender.org)"],
+  assets: ["Asset 3D", "73 mô hình GLB: xe, người, động vật, vật cản"],
+  bank: ["Kho ảnh mẫu", "Mask xe cắt từ ảnh nuScenes để ghép ảnh thật; chỉ dùng trong nhóm (CC BY-NC-SA)"],
+};
+let cp = null, cpTimer = 0, cpWant = new Set();
+function cpRender() {
+  const busy = Object.values(cp.jobs).some((j) => j.busy);
+  $("cp-rows").replaceChildren(...Object.entries(COMPS).map(([k, [name, what]]) => {
+    const c = cp[k], j = cp.jobs[k], id = "cp-" + k;
+    const box = el("input", { type: "checkbox", id, checked: !c.ok && cpWant.has(k), disabled: c.ok || !c.auto || busy });
+    box.addEventListener("change", () => { box.checked ? cpWant.add(k) : cpWant.delete(k); cpRender(); });
+    const state = j && j.busy ? [el("progress", { max: j.total || 1, value: j.done, ariaLabel: t("Đang tải {n}", { n: t(name) }) }),
+      " " + (j.done < j.total ? t("Đã tải {a} / {b} MB", { a: mb(j.done), b: mb(j.total) }) : say(j.stage, j.stage_en))]
+      : j && j.error ? say(j.error, j.error_en)
+      : c.ok ? t("Đã có: {p}", { p: c.path }) : c.auto ? t("Chưa có") : t("Chưa có: tự cài từ blender.org");
+    return el("tr", {}, el("td", {}, box), el("td", {}, el("label", { htmlFor: id }, el("b", { textContent: t(name) }), el("br"), el("span", { className: "muted", textContent: t(what) }))),
+      el("td", { className: "n", textContent: mb(c.size) + " MB" }), el("td", {}, ...[state].flat()));
+  }));
+  const need = [...cpWant].filter((k) => !cp[k].ok && cp[k].auto);
+  $("cp-tok-f").hidden = cp.token || !need.some((k) => k !== "blender");
+  $("cp-go").disabled = busy || !need.length;
+  $("cp-restart").hidden = busy || !Object.values(cp.jobs).some((j) => j.ok);
+  if (!busy && $("cp-restart").hidden === false) $("cp-msg").textContent = t("Đã cài xong. Mở lại app để bật P1–P2 với thành phần mới.");
+}
+async function cpLoad() {
+  clearTimeout(cpTimer);
+  try { cp = await api("components"); } catch (err) { $("cp-msg").textContent = err.message; return; }
+  cpRender();
+  if ($("comps").open && Object.values(cp.jobs).some((j) => j.busy)) cpTimer = setTimeout(cpLoad, 700);
+}
+function openComps(want) {
+  cpWant = new Set(want || ["blender", "assets", "bank"]);
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  $("cp-msg").textContent = ""; $("comps").showModal(); cpLoad();
+}
+function compsSetup() {
+  if (!settings.p1p2) return;   // chỉ bản cài (desktop.py) mới có P1–P2
+  $("set-comps").addEventListener("click", () => openComps());
+  $("comps").addEventListener("close", () => clearTimeout(cpTimer));
+  $("cp-tok-save").addEventListener("click", async () => {
+    try { await api("settings", { gh_token: $("cp-tok").value.trim() }); $("cp-tok").value = ""; settings.gh_token = true; cpLoad(); }
+    catch (err) { $("cp-msg").textContent = err.message; }
+  });
+  $("cp-go").addEventListener("click", async () => {
+    $("cp-msg").textContent = "";
+    for (const k of cpWant) if (!cp[k].ok && cp[k].auto) {
+      try { await api("components/" + k, {}); } catch (err) { $("cp-msg").textContent = err.message; break; }
+    }
+    cpLoad();
+  });
+  $("cp-restart").addEventListener("click", () => { if (inApp()) window.pywebview.api.restart(); else $("cp-msg").textContent = t("Đóng rồi mở lại app."); });
+}
+function compsAuto() {   // lần mở đầu sau khi cài: mở bảng tải với các mục đã tích trong bộ cài
+  const want = settings.install_components.join();   // cài lại với lựa chọn khác thì hỏi lại
+  if (!settings.p1p2 || !want || store.get("n3.comps", "") === want) return;
+  store.set("n3.comps", want); openComps(settings.install_components);
 }
 
 /* ---------- chú giải gập được ---------- */
@@ -315,11 +375,11 @@ async function supportInit() {
   legendSet(store.get("n3.legend", "1") === "1");
   $("btn-about").addEventListener("click", openAbout);
   $("offline-retry").addEventListener("click", () => location.reload());
-  errSetup(); updSetup(); cvatSetup();
+  errSetup(); updSetup(); cvatSetup(); compsSetup();
   const seen = store.get("n3.version", "");   // vừa cài đè bản mới: cảm ơn một lần
   if (seen && seen !== settings.version) toast(t("Đã lên bản {v}. Cảm ơn bạn đã tiếp tục dùng LiDAR Scene Studio!", { v: settings.version }), "thanks", 8000);
   store.set("n3.version", settings.version);
   errBadge();
-  if (!welcomeSetup() && store.get("n3.tour", "") !== "done") startTour();
+  if (!welcomeSetup()) { if (store.get("n3.tour", "") !== "done") startTour(); else compsAuto(); }
   if (settings.update_check && settings.gh_token) checkUpdate(false);
 }

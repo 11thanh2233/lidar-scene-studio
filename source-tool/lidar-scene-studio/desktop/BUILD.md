@@ -107,17 +107,25 @@ Windows `%LOCALAPPDATA%\LiDAR Scene Studio\`, macOS `~/Library/Application Suppo
 | `matplotlib/` | bộ đệm font của matplotlib, dựng ở lần mở đầu tiên |
 | `app.log` | lỗi và thông báo của server, đọc khi app báo lỗi |
 | `runs/p1p2_state/`, `p1p2_bank/` | P1–P2: ảnh camera, snapshot duyệt vật 3D |
+| `blender/`, `assets/`, `p1p2_source/` | Thành phần bổ sung tải về (xem P1–P2 trong bản cài) |
 
 Bộ dữ liệu lưu đường dẫn tuyệt đối tới thư mục nuScenes, nên đừng đổi chỗ thư mục nuScenes sau khi thêm.
 
 ## P1–P2 trong bản cài
 
-Bộ cài có sẵn mã P1–P2 (`p1_p2/`) nhưng không kèm Blender và kho asset 3D (khoảng 1 GB và 4,5 GB), máy dùng phải tự có:
+Bộ cài có sẵn mã P1–P2 (`p1_p2/`) nhưng không kèm ba thành phần nặng (`components.py`):
 
-- Blender (thử với 5.3): để trống ô trong Cài đặt thì app tự tìm ở `C:\Program Files\Blender Foundation\Blender*`, `blender` trên PATH hoặc `/Applications/Blender.app`.
-- Thư mục asset 3D: thư mục có các thư mục con `truck`, `car`, … như `assets/` ở gốc repo. Mặc định `<thư mục dữ liệu>/assets`, đổi ở Cài đặt > Chung.
+| Thành phần | Dung lượng | Nguồn tải | Đặt vào (thư mục dữ liệu) |
+|---|---|---|---|
+| Blender 5.3.1 (bản zip, chỉ Windows) | 406 MB | download.blender.org | `blender/` |
+| Asset 3D: 73 GLB mà P1–P2 dùng, kèm file giấy phép | 1,8 GB | bản phát hành `p1p2-data-v1` của repo | `assets/` |
+| Kho ảnh mẫu (mask xe cắt từ nuScenes, CC BY-NC-SA: chỉ dùng trong nhóm) | 14 MB | bản phát hành `p1p2-data-v1` | `p1p2_source/` |
 
-Có đủ hai thứ thì lần mở app sau P1–P2 tự bật (ảnh camera dựng từ mô hình 3D, đặt vật GLB, mưa trên ảnh); thiếu thì app chạy như Studio cũ. Ảnh ghép từ ảnh thật (cần torch) chỉ có khi chạy P1–P2 từ mã nguồn.
+- Bộ cài có trang "Thành phần bổ sung": mục được tích ghi vào `studio.ini` (`components=`), lần mở đầu app mở bảng tải với các mục đó.
+- Tải lại lúc nào cũng được ở Cài đặt > Chung > Thành phần bổ sung. File kiểm SHA-256 rồi mới giải nén; asset và kho ảnh mẫu cần token GitHub đọc được repo (cùng token với mục Cập nhật).
+- Máy đã có Blender (`C:\Program Files\Blender Foundation\Blender*`, PATH) hoặc thư mục asset riêng: chỉ chỗ ở Cài đặt > Chung, không cần tải.
+- Tải xong bấm "Mở lại app": Blender + asset 3D bật vật 3D từ GLB và ảnh camera dựng bằng Blender; kho ảnh mẫu bật ảnh ghép từ ảnh thật. Ảnh ghép chạy ngay trong file .exe (`--p2-render`), không cần torch: torch chỉ dùng khi tạo kho ảnh mẫu mới (`p1_p2/generate_source_bank.py`, chạy từ mã nguồn).
+- Đổi asset hay kho ảnh mẫu: đóng gói lại zip, đăng bản phát hành dữ liệu mới, sửa `DATA_TAG` và mã SHA-256 trong `components.py`.
 
 ## Lưu ý
 

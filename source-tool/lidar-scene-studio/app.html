@@ -440,6 +440,7 @@
         <div class="field"><label class="top-l" for="set-assets">Thư mục asset 3D (GLB)</label>
           <div class="row"><input type="text" id="set-assets" spellcheck="false" aria-describedby="set-p1p2"><button type="button" data-pick="set-assets"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-folder"/></svg>Chọn thư mục</button></div>
           <p class="muted" id="set-p1p2" role="status"></p></div>
+        <div class="row"><button type="button" id="set-comps"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-download"/></svg>Thành phần bổ sung</button></div>
       </div>
       <div class="row"><button type="button" id="set-tour"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-help"/></svg>Xem lại hướng dẫn nhanh</button><button type="button" id="set-start"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-check"/></svg>Hiện lại danh sách bắt đầu</button></div>
     </div>
@@ -539,6 +540,21 @@
     <p class="muted" id="up-msg" role="status"></p>
     <div class="dlg-foot"><button type="button" id="up-later">Để sau</button><button type="button" id="up-web"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-external"/></svg>Xem trên GitHub</button>
       <button type="button" class="primary" id="up-go"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-download"/></svg>Tải và cài</button></div>
+  </div>
+</dialog>
+
+<dialog id="comps" class="wide" aria-labelledby="cp-title">
+  <div class="dlg-head"><h1 id="cp-title">Thành phần bổ sung cho P1–P2</h1><form method="dialog"><button class="ghost icon" aria-label="Đóng"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-x"/></svg></button></form></div>
+  <div class="dlg-body">
+    <p class="muted">Bộ cài không kèm các phần nặng này. Blender cùng asset 3D cho phép chèn vật dựng từ mô hình GLB và dựng ảnh camera; kho ảnh mẫu cho phép ghép xe từ ảnh thật vào ảnh camera. File tải về nằm trong thư mục dữ liệu của Studio.</p>
+    <div class="card"><div class="tablewrap"><table>
+      <thead><tr><th>Chọn</th><th>Thành phần</th><th class="n">Dung lượng</th><th>Trạng thái</th></tr></thead>
+      <tbody id="cp-rows"></tbody></table></div></div>
+    <div class="field" id="cp-tok-f" hidden><label class="top-l" for="cp-tok">Token GitHub: asset 3D và kho ảnh mẫu nằm trong repo riêng của nhóm (cần quyền Contents: Read-only)</label>
+      <div class="row"><input type="password" id="cp-tok" spellcheck="false" autocomplete="off"><button type="button" id="cp-tok-save">Lưu token</button></div></div>
+    <p class="muted" id="cp-msg" role="status"></p>
+    <div class="dlg-foot"><button type="button" id="cp-restart" hidden><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-refresh"/></svg>Mở lại app</button>
+      <button type="button" class="primary" id="cp-go"><svg class="i" aria-hidden="true"><use href="ui/brand/icons.svg#i-download"/></svg>Tải mục đã chọn</button></div>
   </div>
 </dialog>
 
@@ -2013,10 +2029,9 @@ async function loadSettings() {
   aiFields(); $("set-ai-eff").value = a.effort || ""; $("set-ai-mmsg").textContent = ""; prEngine();
   const pp = settings.p1p2; $("set-p1p2-f").hidden = !pp;   // chỉ bản cài (desktop.py) mới có P1–P2
   if (pp) {
-    $("set-blender").value = settings.blender; $("set-assets").value = settings.assets; $("set-assets").placeholder = pp.assets;
-    $("set-p1p2").textContent = pp.on ? t("P1–P2 đang bật với Blender {b}.", { b: pp.blender }) : pp.error ? t("P1–P2 không khởi động được: xem Nhật ký lỗi.") :
-      [pp.blender ? "" : t("Chưa thấy Blender."), pp.assets_ok ? "" : t("Chưa thấy thư mục asset 3D (cần các thư mục con như truck, car)."),
-       t("Lưu rồi đóng và mở lại app để bật P1–P2.")].filter(Boolean).join(" ");
+    $("set-blender").value = settings.blender; $("set-assets").value = settings.assets;
+    $("set-p1p2").textContent = pp.error ? t("P1–P2 không khởi động được: xem Nhật ký lỗi.") : !pp.on ? t("P1–P2 đang tắt: máy chưa có thành phần bổ sung. Tải ở nút bên dưới, hoặc chỉ chỗ Blender và asset 3D đã có rồi lưu và mở lại app.") :
+      [pp.mesh ? t("Vật 3D từ GLB: bật.") : t("Vật 3D từ GLB: tắt (thiếu Blender hoặc asset 3D)."), pp.photo ? t("Ảnh ghép từ ảnh thật: bật.") : t("Ảnh ghép từ ảnh thật: tắt (thiếu kho ảnh mẫu).")].join(" ");
   }
 }
 let setTabs = null;
@@ -2167,7 +2182,7 @@ function startTour() {
     { target: "#btn-settings", title: "Cài đặt", text: "Ngôn ngữ, giao diện sáng hoặc tối, khoá Claude API, địa chỉ CVAT, token để kiểm tra bản mới." },
     { target: "#btn-errors", title: "Nhật ký lỗi và Thông tin", text: "Studio ghi lại mọi lỗi; sao chép hoặc xuất file để gửi nhóm phát triển. Thông tin cho biết phiên bản và máy còn thiếu gì." },
     { target: "#btn-keys", title: "Phím tắt", text: "Bấm ? bất cứ lúc nào để xem phím tắt. F1 mở lại hướng dẫn này." },
-  ], () => store.set("n3.tour", "done"));
+  ], () => { store.set("n3.tour", "done"); compsAuto(); });
 }
 $("btn-tour").addEventListener("click", () => { location.hash = "#prompter"; startTour(); });
 

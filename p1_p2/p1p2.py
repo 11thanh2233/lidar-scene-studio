@@ -933,8 +933,8 @@ class Bridge:
                 snap['busy']=True
             job=snap['job']
             try:
-                require(not getattr(sys,'frozen',False),'Bản cài chỉ dựng ảnh camera từ mô hình 3D (Blender); ảnh ghép từ ảnh thật cần chạy P1–P2 từ mã nguồn.')
-                cmd=[str(self.ai),'-u',str(HERE/'p2_render.py'),'--project',str(self.project),'--bank-dir',str(self.bank),'--job',str(job),'--threads',str(self.threads)]
+                # bản cài: chính file .exe chạy p2_render (desktop.py --p2-render)
+                cmd=([str(self.ai),'--p2-render'] if getattr(sys,'frozen',False) else [str(self.ai),'-u',str(HERE/'p2_render.py')])+['--project',str(self.project),'--bank-dir',str(self.bank),'--job',str(job),'--threads',str(self.threads)]
                 env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUNBUFFERED='1')
                 with (job/'worker.log').open('w',encoding='utf-8') as f:
                     proc=subprocess.run(cmd,cwd=self.project,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=600)
