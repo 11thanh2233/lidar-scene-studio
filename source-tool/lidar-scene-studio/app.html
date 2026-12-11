@@ -692,10 +692,10 @@ for (const P of ["p-", "rv-", "pr-"]) {   // load/error không nổi bọt: nghe
   $(P + "cam-grid").addEventListener("load", () => { $(P + "cam-msg").textContent = "Minh hoạ: vật chèn chỉ có trong LiDAR, ảnh là ảnh gốc. Asset 3D: vật dựng từ mô hình 3D hiện thành khối tô bóng; vật lấy từ scene khác hiện bằng chính các điểm LiDAR của nó."; }, true);
   $(P + "cam-grid").addEventListener("error", () => { $(P + "cam-msg").textContent = "Không vẽ được ảnh camera."; }, true);
 }
-async function api(path, body) {
+async function api(path, body, signal) {
   let r;
   const headers = { "X-Lang": LANG };   // server trả lời lỗi theo ngôn ngữ giao diện
-  try { r = await fetch("/api/" + path, body === undefined ? { headers } : { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  try { r = await fetch("/api/" + path, body === undefined ? { headers, signal } : { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
   catch { $("offline").hidden = false; throw new Error(t("Mất kết nối tới phần xử lý của Studio. Đóng hẳn ứng dụng rồi mở lại; nếu vẫn lỗi, xem Nhật ký lỗi.")); }
   $("offline").hidden = true;
   const data = await r.json().catch(() => ({ error: t("Server trả lời không đọc được.") }));
@@ -901,17 +901,26 @@ function draw(canvas, pts, boxes, dashed, view, pins, zones) {
     ctx.stroke();
   });
   const o = to(0, 0, 0);   // xe: tam giác nằm trên mặt đất, mũi chỉ về phía trên của bản đồ 2D
-  if (o) { const m = 7 * dpr / o[2]; ctx.beginPath(); path([[0, f * m, 0], [f * 0.7 * m, -f * 0.85 * m, 0], [-f * 0.7 * m, -f * 0.85 * m, 0]], true); ctx.fill(); }
+  if (o) {
+    const m = 7 * dpr / o[2], yaw = view.forwardYaw ?? (f * Math.PI / 2);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    ctx.beginPath();
+    path([[m,0],[-0.85*m,0.7*m],[-0.85*m,-0.7*m]].map(([x,y])=>[c*x-s*y,s*x+c*y,0]), true);
+    ctx.fill();
+  }
 }
 /* Một "khung xem": hai canvas + danh sách vật, dùng chung cho Duyệt và Thử nhanh. */
 function viewer(c0, c1, list) {
   const v = { data: null, focus: -1, onpick: null, oncam: null, pins: [], zones: null, drag: null, cam: { three: false, az: 0, pitch: 0.7, dist: 70, tx: 0, ty: 0, half: 60 } };   // tx, ty: tâm nhìn (m, hệ cảm biến); half: nửa bề rộng 2D
   const view = () => {
     const b = v.data ? v.data.boxes.filter((x) => x.syn)[v.focus] : null, f = flip ? -1 : 1;
+    const forwardYaw = v.data?.forward_yaw;
     return { ...(b ? { cx: f * b.x, cy: f * b.y, half: 14 } : { cx: f * v.cam.tx, cy: f * v.cam.ty, half: v.cam.half }), three: v.cam.three,
-      solid: v.cam.solid, blocks: v.blocks, marks: v.marks, az: -f * Math.PI / 2 + v.cam.az, pitch: v.cam.pitch, dist: b ? Math.min(v.cam.dist, 30) : v.cam.dist };   // mặc định: camera sau xe, nhìn về phía trước
+      solid: v.cam.solid, blocks: v.blocks, marks: v.marks, forwardYaw,
+      az: (forwardYaw == null ? -f * Math.PI / 2 : forwardYaw + Math.PI) + v.cam.az, pitch: v.cam.pitch,
+      dist: b ? Math.min(v.cam.dist, 30) : v.cam.dist };
   };
-  v.render = () => { if (!v.data) return; const pins = v.drag && v.drag.pin ? [...v.pins, v.drag.pin] : v.pins; const zones = v.onpick || (v.cam.three && v.cam.solid) ? v.zones : null; draw(c0, v.data.before, v.data.real_before.map((b) => ({ ...b, syn: false })), [], view(), pins, zones); draw(c1, v.data.after, v.data.boxes, v.data.dropped, view(), pins, zones); };
+  v.render = () => { if (!v.data) return; const pins = v.drag && v.drag.pin ? [...v.pins, v.drag.pin] : v.pins; const zones = v.data.forward_yaw != null || v.onpick || (v.cam.three && v.cam.solid) ? v.zones : null; draw(c0, v.data.before, v.data.real_before.map((b) => ({ ...b, syn: false })), [], view(), pins, zones); draw(c1, v.data.after, v.data.boxes, v.data.dropped, view(), pins, zones); };
   v.zoom = (k, p) => {   // k < 1 phóng to, k > 1 thu nhỏ; p: điểm trên mặt đất giữ yên dưới con trỏ (không có thì phóng quanh tâm)
     const c = v.cam, lim = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
     if (c.three) { const d = lim(c.dist * k, 8, 150); if (p && k < 1) { const t = 1 - d / c.dist; c.tx += (p[0] - c.tx) * t; c.ty += (p[1] - c.ty) * t; } c.dist = d; }
@@ -1025,7 +1034,7 @@ function renderDatasets() {
   const [top, low] = [d.classes[0], d.classes[d.classes.length - 1]];
   $("ds-note").textContent = `Lớp nhiều nhất (${top[0]}) gấp ${Math.round(top[1] / low[1])} lần lớp ít nhất (${low[0]}). Bật "Ưu tiên lớp hiếm" khi tạo lô để giảm chênh lệch này.`;
 }
-function pickDataset(name) { current = name; store.set("n3.dataset", name); renderDatasets(); playLoaded = ""; if (location.hash === "#thu-nhanh") initPlay(); warmBank(); }
+function pickDataset(name) { current = name; store.set("n3.dataset", name); renderDatasets(); playLoaded = ""; window.dispatchEvent(new Event("studio-dataset-change")); if (location.hash === "#thu-nhanh") initPlay(); warmBank(); }
 const warmBank = () => { if (current) api("datasets/brief?dataset=" + encodeURIComponent(current)).catch(() => {}); };   // dựng sẵn kho vật lúc rảnh: câu lệnh đầu tiên khỏi chờ
 $("dataset").addEventListener("change", (e) => pickDataset(e.target.value));
 $("pr-ds").addEventListener("change", (e) => {
@@ -1241,7 +1250,7 @@ async function showReview() {
   $("rv-jump").replaceChildren(...rvScenes.map((x, i) => new Option(`Scene ${i + 1}/${rvScenes.length} · ${x.review ? VERDICT[x.review.verdict] || x.review.verdict : "chưa duyệt"}`, i)));
   $("rv-jump").value = rvI;
   $("rv-msg").textContent = "Đang tải scene…"; busy("rv-views", true);
-  try { const res = await api(`runs/${rvRun}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`); rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res); $("rv-msg").textContent = "";
+  try { const run = rvRun; const res = await api(`runs/${run}/scene?sid=${encodeURIComponent(s.id)}&blind=${$("rv-blind").checked ? 1 : 0}`); if (run !== rvRun || rvScenes[rvI]?.id !== s.id) return; rv.focus = -1; rv.blocks = res.blocks ? atob(res.blocks) : ""; rv.marks = res.marks; rv.zones = res.zones ? atob(res.zones) : null; rv.show(res); $("rv-msg").textContent = "";
     camImage("rv-", res.cams, `runs/${rvRun}/camera?sid=${encodeURIComponent(s.id)}`);
     rvCams(res, s, rvI); }
   catch (e) { $("rv-msg").textContent = "Không tải được scene: " + e.message; }
@@ -1424,6 +1433,7 @@ async function runPlay() {
     $("p-cap").textContent = (mode === "none" ? "Scene gốc" : manual ? "Sau khi đặt tay" : "Sau khi chèn kiểu " + mode.toUpperCase()) + (st.weather ? ", " + WX[st.weather.model].toLowerCase() : "");
     const rej = Object.entries(st.rejects).map(([k, v]) => `${k} ${v}`).join(", "), lostSyn = res.dropped.filter((b) => b.syn).length;
     $("p-stats").textContent = [`Điểm: ${fmt(st.points_before)} → ${fmt(st.points_after)}.`, syn.length ? `Vật chèn: ${syn.length}, trong đó ${syn.filter(bad).length} vật có lỗi E.` : "",
+      st.weather?.wet_points_removed != null ? `Đường ướt làm mất ${fmt(st.weather.wet_points_removed)} điểm · Bụi nước đổi ${fmt(st.weather.spray_points)} điểm trên tia.` : "",
       res.dropped.length ? `Nhãn bị bỏ vì hết điểm: ${res.dropped.length - lostSyn} nhãn thật, ${lostSyn} vật chèn.` : "", rej ? `Số lần thử bị loại khi đặt: ${rej}.` : "",
       st.desc ? `Mô tả scene: ${st.desc}.` : "", `Thời gian chạy: ${st.ms} ms.`].filter(Boolean).join(" ");
     $("p-status").textContent = ""; store.set("n3.tried", "1");

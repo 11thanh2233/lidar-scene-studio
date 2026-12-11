@@ -26,7 +26,7 @@
 .rain-fault-buffers figcaption { margin: .35rem 0; }
 .rain-fault-pixel { color: #ff6977; }
 .p1p2-rgb-stage { position: relative; line-height: 0; }
-#p1p2-after { display: block; width: 100%; height: auto; object-fit: contain; object-position: center; }
+#p1p2-after:not([hidden]), #p1p2-diagnostic-rgb:not([hidden]) { display: block; width: 100%; height: auto; object-fit: contain; object-position: center; }
 #p1p2-rain-overlay { position: absolute; pointer-events: none; z-index: 1; }
 .p1p2-rain-marker { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px #0a1014; }
 #p1p2-rain-expected { width: 22px; height: 22px; border: 2px solid #51e4f6; }
@@ -109,9 +109,10 @@
   <div class="views" id="p1p2-images" hidden>
     <figure><figcaption>RGB gốc</figcaption><img id="p1p2-before" alt="Ảnh camera gốc" style="width:100%;height:auto"></figure>
     <figure>
-      <figcaption>RGB sau P1 + P2<span id="p1p2-rain-rgb-note" hidden></span></figcaption>
+      <figcaption><span id="p1p2-after-caption">RGB sau P1 + P2</span><span id="p1p2-diagnostic-caption" hidden>RGB kiểm chứng mưa</span><span id="p1p2-rain-rgb-note" hidden></span></figcaption>
       <div id="p1p2-rgb-stage" class="p1p2-rgb-stage">
         <img id="p1p2-after" alt="Ảnh camera sau chèn">
+        <img id="p1p2-diagnostic-rgb" alt="Ảnh camera từ snapshot kiểm chứng mưa" hidden>
         <span id="p1p2-proof-marker" hidden aria-hidden="true" style="position:absolute;width:18px;height:18px;border:2px solid #ffe357;border-radius:50%;box-shadow:0 0 0 1px #222;transform:translate(-50%,-50%);pointer-events:none"></span>
         <div id="p1p2-rain-overlay" hidden>
           <span id="p1p2-rain-expected" class="p1p2-rain-marker" aria-hidden="true"></span>
@@ -124,5 +125,5 @@
   <div style="display:flex;gap:12px;flex-wrap:wrap"><button type="button" id="p1p2-reject">Loại toàn bộ xe vừa chèn</button><button type="button" id="p1p2-approve" disabled>Duyệt tất cả camera (review only)</button></div><p id="p1p2-visual-status" class="muted">Chỉ xuất sau khi kiểm tra thực tế không còn xe mất thân hoặc lơ lửng.</p>
   <div id="p1p2-object-summary" aria-label="Kết quả RGB theo vật thể"></div>
   <div id="p1p2-details" class="muted" style="overflow-wrap:anywhere"></div>
-  <p class="muted">Khung xanh lá có RGB. Cam nét đứt là che khuất. Khung xanh dương “LiDAR only” chỉ là hình chiếu cuboid để tìm vị trí trên ảnh. Ảnh ghép được duyệt trước khi xuất CVAT.</p>
+  <p class="muted" id="p1p2-insertion-legend">Khung xanh lá có RGB. Cam nét đứt là che khuất. Khung xanh dương “LiDAR only” chỉ là hình chiếu cuboid để tìm vị trí trên ảnh. Ảnh ghép được duyệt trước khi xuất CVAT.</p>
 </section>

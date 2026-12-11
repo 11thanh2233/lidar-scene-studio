@@ -81,6 +81,17 @@ def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
     return m
 
 
+def wet_ground_loss(intensity, ground, horizontal_range, wet, rng):
+    ground_intensity = intensity[ground]
+    rank = np.argsort(np.argsort(ground_intensity)) / max(len(ground_intensity) - 1, 1)
+    mix = .5 * rank + .5 * rng.random(len(ground_intensity))
+    chance = np.argsort(np.argsort(mix)) / max(len(mix) - 1, 1)
+    probability = WET_LMAX * wet * (1 - np.exp(-np.maximum(horizontal_range[ground] - WET_R0, 0) / WET_S))
+    lost = np.zeros(len(intensity), dtype=bool)
+    lost[ground] = chance < probability
+    return lost
+
+
 # Sương: tán xạ ngược của màn sương (soft target), theo Hahner et al., "Fog Simulation on Real LiDAR Point Clouds"
 # (ICCV 2021, code LiDAR_fog_sim). Công suất sương nhận được ở khoảng cách R:
 #   P_soft(R) ∝ β · ∫ w(R − r) · ξ(r) · exp(−2αr) / r² dr
@@ -118,13 +129,7 @@ def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, bet
     lost = snr < 1
     if ground is not None and wet > 0 and ground.any():
         rxy = np.hypot(pts[:, 0], pts[:, 1])
-        p_lose = WET_LMAX * wet * (1 - np.exp(-np.maximum(rxy - WET_R0, 0) / WET_S))
-        # ponytail: thứ tự mất = nửa theo hạng intensity trong các điểm mặt đất, nửa ngẫu nhiên
-        gi = pts[ground, 3]
-        u = np.ones(len(pts))
-        mix = 0.5 * np.argsort(np.argsort(gi)) / max(len(gi) - 1, 1) + 0.5 * rng.random(len(gi))
-        u[ground] = np.argsort(np.argsort(mix)) / max(len(gi) - 1, 1)  # xếp hạng lại để u phân bố đều trên [0, 1]
-        lost |= ground & (u < p_lose)
+        lost |= wet_ground_loss(pts[:, 3], ground, rxy, wet, rng)
     # nhiễu khoảng cách tăng khi SNR giảm (LISA: σ ∝ 1/sqrt(SNR)), bão hoà 2 cm
     pts[:, :3] *= (1 + rng.normal(0, 0.02, len(pts)) / np.sqrt(np.maximum(snr, 1)) / R)[:, None]
     pts[:, 3] *= t
@@ -161,7 +166,7 @@ SPRAY_LEN, SPRAY_H, SPRAY_SIDE = 7.0, 1.3, 0.3   # dài sau đuôi xe, cao từ 
 SPRAY_SIGMA, SPRAY_FADE = 0.35, 3.0              # hệ số tán xạ (1/m) khi spray = 1; độ dài giảm mật độ sau đuôi xe (m)
 
 
-def spray_points(pts, boxes, rng, strength: float):
+def spray_points(pts, boxes, rng, strength: float, *, origins=None, directions=None, susceptible=None):
     """Bụi nước sau xe đang chạy trên đường ướt. Trả (points, số điểm bụi).
 
     Không thêm tia mới: tia nào của scene xuyên qua khối bụi sau đuôi xe thì có xác suất dội lại sớm từ trong khối đó
@@ -169,8 +174,10 @@ def spray_points(pts, boxes, rng, strength: float):
     Xe có cờ moving = False (đang đỗ) thì không có bụi; thiếu cờ thì coi như đang chạy.
     """
     pts = pts.copy()
-    R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1e-6)
-    dirs, n_spray, dim = pts[:, :3] / R[:, None], 0, pts[:, 3].min() if len(pts) else 0.0
+    relative = pts[:, :3] if origins is None else pts[:, :3] - origins
+    R = np.maximum(np.linalg.norm(relative, axis=1), 1e-6)
+    dirs = relative / R[:, None] if directions is None else directions
+    n_spray, dim = 0, pts[:, 3].min() if len(pts) else 0.0
     for b in boxes:
         if b["label"].lower() not in VEHICLES or not b.get("moving", True):
             continue
@@ -179,17 +186,26 @@ def spray_points(pts, boxes, rng, strength: float):
         back = b["length"] / 2 + SPRAY_LEN / 2  # tâm khối bụi lùi sau tâm xe
         centre = np.array([b["x"] - back * c, b["y"] - back * s, b["z"] - b["height"] / 2 + SPRAY_H / 2])
         # tia trong hệ của khối bụi (trục x = hướng đầu xe), rồi cắt tia với hộp bằng phương pháp slab
-        o = np.array([-centre[0] * c - centre[1] * s, centre[0] * s - centre[1] * c, -centre[2]])
+        if origins is None:
+            o = np.array([-centre[0] * c - centre[1] * s, centre[0] * s - centre[1] * c, -centre[2]])
+        else:
+            origin = origins - centre
+            o = np.column_stack((origin[:,0]*c+origin[:,1]*s, -origin[:,0]*s+origin[:,1]*c, origin[:,2]))
         d = np.column_stack([dirs[:, 0] * c + dirs[:, 1] * s, -dirs[:, 0] * s + dirs[:, 1] * c, dirs[:, 2]])
         d = np.where(np.abs(d) < 1e-9, 1e-9, d)
         t1, t2 = (-half - o) / d, (half - o) / d
         tn, tf = np.maximum(np.minimum(t1, t2).max(1), 0), np.minimum(np.maximum(t1, t2).min(1), R)
         path = tf - tn  # đoạn tia nằm trong khối bụi, trước khi chạm điểm đang có
         r_new = tn + rng.random(len(pts)) * np.maximum(path, 0)
-        behind = half[0] - (o[0] + d[:, 0] * r_new)  # khoảng cách từ điểm bụi tới đuôi xe
+        behind = half[0] - (o[...,0] + d[:, 0] * r_new)  # khoảng cách từ điểm bụi tới đuôi xe
         p = (1 - np.exp(-SPRAY_SIGMA * strength * np.maximum(path, 0))) * np.exp(-np.maximum(behind, 0) / SPRAY_FADE)
         take = (path > 0) & (rng.random(len(pts)) < p)
-        pts[take, :3], pts[take, 3], R[take] = dirs[take] * r_new[take, None], dim, r_new[take]
+        if susceptible is not None:
+            take &= susceptible
+        shifted = dirs[take] * r_new[take, None]
+        if origins is not None:
+            shifted += origins[take]
+        pts[take, :3], pts[take, 3], R[take] = shifted, dim, r_new[take]
         n_spray += int(take.sum())
     return pts, n_spray
 

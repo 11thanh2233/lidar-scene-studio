@@ -12,36 +12,15 @@ import numpy as np
 from animal_donors import CONTACTS, SOURCES, animal_asset
 from mesh_weather import RENDER_VERSION, weather_scan
 from p1p2 import CAMERAS, array_hash, clean, require
-from p2_classes import LANE_VEHICLES, STATIC
+from p2_classes import DEMO_MESH_CLASSES, EXTRA_MESH_CLASSES, MESH_LANE_VEHICLES, STATIC
 from phase2a_diagnostic import Scene, lane_pose_hypotheses
 from phase2b_validate import raycast_scene
 from phase2c_benchmark import revalidate
 from sensor_proof import calibration, physical_rain_returns, rain_field
 
 
-def catalog(service, dataset):
-    import mesh
-
-    services = service.bridge.mesh_reviews
-    labels = set(dict(service.app.ds_summary(dataset)["classes"])) | set(services) | set(mesh.names()) | set(SOURCES)
-    output = {}
-    for label in sorted(labels):
-        assets = {name: dict(row) for name, row in services[label].bank.items()} if label in services else {}
-        if label in SOURCES:
-            name = SOURCES[label][0]
-            try:
-                asset = animal_asset(label)
-                require(len(asset.contacts) == CONTACTS[asset.policy["contact_method"]], "ANIMAL_HOOF_CONTACTS_UNVERIFIED")
-                require(not asset.rejected, ", ".join(asset.rejected))
-                assets[name] = dict(status="REVIEW_ONLY", sha256=asset.sha256, source_class=label,
-                                    dimensions_m=asset.size, reasons=[])
-            except (OSError, ValueError, KeyError) as exc:
-                assets[name] = dict(status="BLOCKED", reasons=[str(exc)])
-        for row in assets.values():
-            if row.get("source_class") not in (label, None) or row.get("source_class") is None and row["status"] != "BLOCKED":
-                row.update(status="BLOCKED", reasons=["INCOMPATIBLE_CLASS_MAPPING"])
-        output[label] = assets
-    return clean(output)
+def catalog(service, dataset=None):
+    return clean(service.bridge.synthetic_assets.catalog)
 
 
 def placements(app, dataset, raw):
@@ -64,7 +43,7 @@ def exact_pose(scene, pick, asset, index, loose=False):
     across the lane, and the ground checks use the loose limits of GroundContact.lim. The box is marked loose."""
     label = pick["label"]
     x,y,yaw = pick["x"],pick["y"],pick["yaw"]
-    if label in LANE_VEHICLES:
+    if label in MESH_LANE_VEHICLES:
         headings = scene.lanes.headings(x,y)
         require(len(headings) > 0 or loose and yaw is not None, "LANE_HEADING_UNVERIFIED")
         if yaw is None:
@@ -76,7 +55,9 @@ def exact_pose(scene, pick, asset, index, loose=False):
         yaw = 0.
     # Static objects and animal scenarios may use pedestrian-area ground
     # evidence. Keep the semantic label on the actual mesh cuboid.
-    support_label = "pedestrian" if label in SOURCES or label in STATIC else label
+    support_label = label
+    if label not in MESH_LANE_VEHICLES and (label in SOURCES or label in STATIC or label in EXTRA_MESH_CLASSES):
+        support_label = "pedestrian"
     source = dict(x=x,y=y,yaw=yaw,label=support_label)
     scene.model.loose = loose
     try:
@@ -97,7 +78,8 @@ def random_picks(scene, bank, seed, count, selected_class=""):
     labels = [label for label, assets in bank.items()
               if (not selected_class or selected_class==label)
               and any(row["status"]=="SYNC_REVIEW_AVAILABLE" or
-                      label in SOURCES and row["status"]=="REVIEW_ONLY" for row in assets.values())]
+                      (label in SOURCES or (selected_class==label and label in DEMO_MESH_CLASSES))
+                      and row["status"]=="REVIEW_ONLY" for row in assets.values())]
     pools = {}
     for kind in ("truck", "pedestrian"):
         points = list(lane_pose_hypotheses(scene, kind))
@@ -108,10 +90,13 @@ def random_picks(scene, bank, seed, count, selected_class=""):
         if index % len(labels) == 0:
             rng.shuffle(labels)
         label = labels[index % len(labels)]
-        points, order = pools["truck" if label in LANE_VEHICLES else "pedestrian"]
+        points, order = pools["truck" if label in MESH_LANE_VEHICLES else "pedestrian"]
         candidate = next(order, None)
         if candidate is not None:
-            yield dict(points[candidate], label=label, asset="", id=index+1, unsupported_pose=False)
+            position = dict(points[candidate])
+            if label in EXTRA_MESH_CLASSES and label not in MESH_LANE_VEHICLES:
+                position["yaw"] = float(rng.uniform(-np.pi,np.pi))
+            yield dict(position, label=label, asset="", id=index+1, unsupported_pose=False)
 
 
 def play(service, q, *, random_mixed=False, weather_from=None):
@@ -124,7 +109,17 @@ def play(service, q, *, random_mixed=False, weather_from=None):
     fid,dataset,weather,seed = (sig[k] for k in ("scene","dataset","weather","seed"))
     picks = [] if random_mixed else placements(app,dataset,json.loads(q.get("picks",["[]"])[0]))
     requested = sig["k"] if random_mixed else len(picks)
-    bank = catalog(service,dataset)
+    bank = bridge.synthetic_assets.catalog
+    selected_asset = q.get("p2_mesh_asset",[""])[0] if random_mixed else ""
+    if selected_asset:
+        bank = {label:{selected_asset: rows[selected_asset]} for label,rows in bank.items() if selected_asset in rows}
+        require(len(bank)==1, "ASSET_NOT_REGISTERED_FOR_SYNTHETIC_CLASS")
+        selected_label = next(iter(bank))
+        row = bank[selected_label][selected_asset]
+        require(row["status"] in ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY"),
+                ", ".join(row.get("reasons",[])) or "ASSET_NOT_AVAILABLE_FOR_SYNTHETIC_CLASS")
+        # Explicit review-only selection uses the same mesh, never a fallback.
+        bank = {selected_label:{selected_asset:dict(row,status="SYNC_REVIEW_AVAILABLE")}}
     selected_class = sig["random_mesh_label"]
     rng = np.random.default_rng(seed)
     # The Studio asks twice for one hand placement: p2_stage=lidar answers with the point cloud alone (no camera render,
@@ -132,6 +127,7 @@ def play(service, q, *, random_mixed=False, weather_from=None):
     lidar_only = q.get("p2_stage",[""])[0] == "lidar" and not random_mixed and not weather_from
     draft_key = json.dumps(sig,sort_keys=True)
     with service.lock, app.COMPUTE:
+        bridge.check_preview()
         if getattr(service,"manual_scene", (None,None))[0] != (dataset,fid):
             service.manual_scene = (dataset,fid),Scene(core,app.insert,maps,app.get_ds(dataset),fid)
         scene = service.manual_scene[1]
@@ -182,7 +178,9 @@ def play(service, q, *, random_mixed=False, weather_from=None):
                 index = len(logs)
                 label,name = pick["label"],pick["asset"]
                 candidates = bank.get(label,{})
-                statuses = ("SYNC_REVIEW_AVAILABLE",) if random_mixed and label not in SOURCES else ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY")
+                allow_review = not random_mixed or label in SOURCES or (
+                    selected_class==label and label in DEMO_MESH_CLASSES)
+                statuses = ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY") if allow_review else ("SYNC_REVIEW_AVAILABLE",)
                 valid_names = [n for n,row in candidates.items() if row["status"] in statuses]
                 if random_mixed:
                     rng.shuffle(valid_names)
@@ -212,7 +210,7 @@ def play(service, q, *, random_mixed=False, weather_from=None):
                 for loose in ((False,) if random_mixed else (False,True)):
                     gap = scene.insert.LOOSE_GAP if loose else scene.insert.GAP
                     for candidate in ([name] if name else sorted(valid_names,key=lambda n:used[n])):
-                        asset = animal_asset(label) if label in SOURCES else bridge.mesh_reviews[label].assets[candidate]
+                        asset = bridge.synthetic_assets.asset(label, candidate)
                         assets[candidate] = asset
                         log["tried"] += 1
                         try:
@@ -282,6 +280,12 @@ def play(service, q, *, random_mixed=False, weather_from=None):
         boxes,dropped = app.recount(cloud,scene.frame["boxes"])
         for pose, stats in zip(poses,lidar):
             pose["box"]["n_pts"] = stats["accepted_returns"]
+            asset = assets[pose["asset"]]
+            pose.update(source_glb=str(asset.source), pitch=pose["box"].get("pitch",0.),
+                        roll=pose["box"].get("roll",0.), scale=1., source_scale=asset.uniform_scale)
+            from synthetic_assets import annotate_pose, mesh_sources
+            annotate_pose(pose,pose["box"]["label"],dataset,fid,scene.frame.get("group"),
+                          sensors[0]["world"] if sensors else None,**mesh_sources(asset))
             boxes.append(pose["box"])
         reasons = sum((p["why"] for p in logs if not p["placed"]), Counter())
 

@@ -50,6 +50,7 @@ def _abs(ds, p) -> Path:
 
 
 READERS = {}  # tiền tố "tên:" của đường dẫn -> hàm(phần còn lại, frame) trả mảng N×dim. Bản web đăng ký "web:" để đọc PCD, file trong zip.
+GROUND_READERS = {}
 
 
 def read_pts(ds, fr, key="bin") -> np.ndarray:
@@ -331,6 +332,8 @@ WRONG_WAY = math.radians(126)  # lệch hướng làn quá mức này thì coi l
 
 def ground(ds, fr, pts, boxes, parent=False, use_map=True, **kw) -> "Ground":
     """Dựng Ground với mọi nguồn có sẵn của frame: lidarseg (seg) và bản đồ (pose + location + map_root)."""
+    if use_map and ds.get("adapter") in GROUND_READERS:
+        return GROUND_READERS[ds["adapter"]](fr, pts, boxes, **kw)
     has_map = use_map and ds.get("map_root") and fr.get("pose")
     masks = None
     if has_map:

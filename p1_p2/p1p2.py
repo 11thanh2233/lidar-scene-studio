@@ -7,7 +7,7 @@ from collections import OrderedDict, Counter
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs,urlparse
-from p2_classes import LANE_VEHICLES, PHOTO_CLASSES, canonical_class
+from p2_classes import DEMO_MESH_CLASSES, EXTRA_MESH_CLASSES, LANE_VEHICLES, PHOTO_CLASSES, canonical_class
 from mesh_cvat_annotations import object_occlusion, write_cvat
 import numpy as np
 from PIL import Image
@@ -26,8 +26,6 @@ def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def array_hash(a):return hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
 
 def patch_page(page, mesh_review=False):
-    from phase2c_layouts import BLOCKED_TRUCKS, mesh_configs
-    configs = mesh_configs(read(HERE/'runs/phase2c/asset_manifest.json')) if mesh_review else {}
     def rep(old,new):
         nonlocal page
         require(page.count(old)==1,'P1 app.html version mismatch at: '+old[:80]);page=page.replace(old,new,1)
@@ -45,12 +43,8 @@ def patch_page(page, mesh_review=False):
         ('<option value="mesh_review">Mesh 3D · chỉ xem xét</option>' if mesh_review else '') +
         '</select></div>' +
         ('<input type="hidden" id="p2-mesh-delete" name="p2_mesh_delete" value="0" disabled>'
-         '<div id="p2-mesh-asset-field" hidden><label class="top-l" for="p2-mesh-asset">Mẫu xe mesh</label>'
+         '<div id="p2-mesh-asset-field" hidden><label class="top-l" for="p2-mesh-asset">Mẫu GLB</label>'
          '<select id="p2-mesh-asset" name="p2_mesh_asset" disabled><option value="">Tự chọn, ưu tiên đa dạng</option>'
-         + ''.join(f'<option value="{name}" data-label="{label}">{name}</option>'
-                   for label,config in configs.items() for name in config.assets)
-         + ''.join(f'<option data-label="truck" disabled title="{", ".join(reasons)}">{name} · chờ kiểm định</option>'
-                   for name,reasons in BLOCKED_TRUCKS.items())
          + '</select><label><input type="checkbox" id="p2-find-frame" name="p2_find_frame" value="1" disabled>'
          ' Tìm khung khác trong cùng scene nếu chèn thiếu</label></div>' if mesh_review else ''))
     rep('  const mode = playMode(), manual = mode === "manual";',
@@ -59,6 +53,10 @@ def patch_page(page, mesh_review=False):
     rep('  $("f-traj").hidden = !sequence;', '  $("f-traj").hidden = !sequence;\n  manualPlacementFields(manual);')
     rep('function setPicks(list) {','function setPicks(list, record = true) {\n  list = manualTrackHistory(list, record);')
     rep('function addPick(x, y, yaw, end) {','function addPick(x, y, yaw, end) {\n  if (addManualMeshPick(x, y, yaw)) return;')
+    rep('a, b, n, label: $("p-label").value, free:', 'a, b, n, label: $("p-label").value || $("manual-object-class")?.value, '
+        'asset: $("manual-object-asset")?.value, existing_ids: Object.values(picks).flat().map(p=>p.id).filter(Number.isInteger), free:')
+    rep('const o = { label, count: Math.min(room, Number($("z-count").value)), where:',
+        'const o = { label, asset: $("manual-object-asset")?.value, count: Math.min(room, Number($("z-count").value)), where:')
     rep('onclick: turn(-15) }),','onclick: turn(-15) }), manualEditControls(p, i),')
     rep('    const turn = (deg) => () => setPicks',
         '    const turn = (deg) => () => {\n'
@@ -91,11 +89,12 @@ def patch_page(page, mesh_review=False):
     # An awaited export can finish after a different scene is selected.
     rep('    msg.textContent = out.message;\n    $("p-x-links").replaceChildren','    if (body.p1p2_token && body.p1p2_token !== p1p2Token) { for (const b of btns) b.removeAttribute("aria-disabled"); return; }\n    msg.textContent = out.message;\n    $("p-x-links").replaceChildren')
     rep('href: `/api/quick/file/${f}?t=${Date.now()}`','href: out.file_base ? `${out.file_base}/${f}` : `/api/quick/file/${f}?t=${Date.now()}`')
-    rep('async function runPlay() {\n','async function runPlay(randomScene = false, meshEdit = null) {\n  clearTimeout(playTimer); p1p2Reset();\n')
+    rep('async function runPlay() {\n','const previewClient = crypto.randomUUID();\nlet previewRequest = null;\nasync function runPlay(randomScene = false, meshEdit = null) {\n  previewRequest?.abort();\n  const request = previewRequest = new AbortController();\n  clearTimeout(playTimer); p1p2Reset();\n')
     rep('  const manual = playMode() === "manual";\n  if (manual) q.set("picks", JSON.stringify(myPicks()));',
         '  const manual = playMode() === "manual";\n  if (manual) q.set("picks", JSON.stringify(myPicks()));\n  if (randomScene) q.set("random_scene", "1");\n  const replay = weatherLayoutKeys();\n  if (!randomScene && !meshEdit && weatherLayout?.layout === replay.layout && weatherLayout.weather !== replay.weather) q.set("p2_weather_from", weatherLayout.token);\n  if (meshEdit) for (const [key, value] of Object.entries(meshEdit)) q.set(key, value);')
     rep('    const res = await api("play?" + q); if (my !== playTicket) return;',
-        '    const res = await api("play?" + q); if (my !== playTicket) return;\n'
+        '    q.set("preview_client", previewClient);\n'
+        '    const res = await api("play?" + q, undefined, request.signal); if (my !== playTicket) return;\n'
         '    if (manual && manualMeshesEnabled()) rememberManualAssets(res.picks);\n'
         '    $("p-c1").style.visibility = $("p-list").style.visibility = "";\n'
         '    if (res.p1p2_scene) $("p-scene").value = res.p1p2_scene;')
@@ -112,7 +111,7 @@ def patch_page(page, mesh_review=False):
         '      p1p2Start(meshEdit.p2_mesh_from, my);\n'
         '    }\n'
         '    if (my === playTicket)')
-    rep('const schedulePlay = () => { clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };','const schedulePlay = () => { ++playTicket; p1p2Reset(); clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };')
+    rep('const schedulePlay = () => { clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };','const schedulePlay = () => { ++playTicket; previewRequest?.abort(); p1p2Reset(); clearTimeout(playTimer); playTimer = setTimeout(runPlay, 150); };')
     rep('$("f-play").addEventListener("input", playFields);',
         '$("f-play").addEventListener("input", (e) => {\n'
         '  if (e.target.id !== "p-label" || playMode() !== "manual") { ++playTicket; p1p2Reset(); }\n'
@@ -127,8 +126,9 @@ def patch_page(page, mesh_review=False):
     rep('/* ---------- điều hướng ---------- */', photo_classes + ui + '\n/* ---------- điều hướng ---------- */')
     # The original P1 UI remains; only its default class is set to car when
     # a new dataset with that class is loaded. Other classes are not silently converted.
-    rep('      for (const o of $("p-label").options) if (r.meshes.includes(o.value)) o.dataset.mesh = "1";',
-        '      for (const o of $("p-label").options) if (r.meshes.includes(o.value)) o.dataset.mesh = "1";\n      if (playMode() === "p1" && [...$("p-label").options].some(o => o.value === "car")) $("p-label").value = "car";')
+    start = page.index('      $("p-label").replaceChildren')
+    end = page.index('      sequence = r.sequence;', start)
+    rep(page[start:end], '      await loadSyntheticMenus();\n')
     rep('  $("p-status").textContent = "Đang chạy… (lần đầu phải dựng kho vật, mất khoảng 15 giây)";',
         '  $("p-status").textContent = randomScene ? "Đang thử các scene ngẫu nhiên…" : p1p2Expected() ? "Đang kiểm tra vị trí và đồng bộ RGB…" : "Đang chạy…";')
     return page
@@ -563,14 +563,24 @@ class DiverseRGBEligibility:
         }
 
 
+class PreviewSuperseded(Exception):
+    pass
+
+
 class Bridge:
-    def __init__(self,app,project,bank,ai_python,threads,cycles_blender=None):
+    def check_preview(self):
+        preview = getattr(self.local, 'preview', None)
+        if preview and self.preview_requests.get(preview[0]) is not preview[1]:
+            raise PreviewSuperseded
+
+    def __init__(self,app,project,bank,ai_python,threads,cycles_blender=None, *, state_dir=None):
         self.app=app;self.project=project;self.bank=bank;self.ai=ai_python;self.threads=threads
+        app.GLTF_PREVIEW_CLASSES.update(DEMO_MESH_CLASSES | EXTRA_MESH_CLASSES)
         self.page=patch_page((project/'app.html').read_text(encoding='utf-8'),cycles_blender is not None);self.lock=threading.RLock();self.render_lock=threading.Lock();self.export_lock=threading.Lock();self.local=threading.local();self.snapshots=OrderedDict()
         # A synchronized session owns its outputs. The installed P1 project
         # can be read-only independently of this integration folder.
-        state = HERE / 'runs'
-        state.mkdir(exist_ok=True)
+        state = state_dir if state_dir is not None else HERE / 'runs'
+        state.mkdir(parents=True, exist_ok=True)
         self.tmp = tempfile.TemporaryDirectory(prefix='p1p2_', dir=state)
         self.root = Path(self.tmp.name)
         self.export_root = state / 'p1p2_review'
@@ -615,6 +625,7 @@ class Bridge:
             if getattr(self.local,'capture',False):self.local.result=r
             return r
         app.play_compute=capture
+        self.preview_requests = OrderedDict()
         self.mesh_review = None
         self.mesh_reviews = {}
         if cycles_blender is not None:
@@ -623,6 +634,8 @@ class Bridge:
             self.mesh_reviews = {label:MeshReview(self,cycles_blender,config) for label,config in
                                  mesh_configs(read(HERE/'runs/phase2c/asset_manifest.json')).items()}
             self.mesh_review = self.mesh_reviews["truck"]
+        from synthetic_assets import SyntheticAssets
+        self.synthetic_assets = SyntheticAssets(self)
 
     def mesh_for_token(self, token):
         # Token ownership survives switching class in the UI.
@@ -797,6 +810,7 @@ class Bridge:
         app=self.app
         started = time.perf_counter()
         with app.COMPUTE:
+            self.check_preview()
             self.local.capture=True;self.local.result=None;self.local.policy=None
             try:
                 sig=self.signature(q);ds=app.get_ds(sig['dataset']);fr=ds['frames'][sig['scene']]
@@ -1134,15 +1148,30 @@ def handler(app,bridge):
                 if method=='GET' and u.path=='/api/p1p2/version':
                     from mesh_weather import RENDER_VERSION
                     return self.send(200,{'version':RENDER_VERSION})
+                if method == 'GET' and u.path == '/api/play':
+                    client = param('preview_client')
+                    bridge.local.preview = None
+                    if len(client) == 36:
+                        ticket = object()
+                        with bridge.lock:
+                            bridge.preview_requests[client] = ticket
+                            bridge.preview_requests.move_to_end(client)
+                            while len(bridge.preview_requests)>64:
+                                bridge.preview_requests.popitem(last=False)
+                        bridge.local.preview = (client,ticket)
                 if method=='GET' and u.path=='/api/p1p2/manual-catalog':
-                    from manual_mesh import catalog
-                    require(mesh is not None,'Fast Preview GLB registry unavailable')
-                    return self.send(200,catalog(mesh,param('dataset')))
+                    return self.send(200,clean(bridge.synthetic_assets.catalog))
                 if method=='GET' and u.path=='/api/p1p2/manual-evidence':
                     from manual_mesh import evidence
                     require(mesh is not None and mesh_token,'Manual mesh snapshot required')
                     return self.send(200,evidence(mesh,param('token')),'application/zip',
                                      [('Content-Disposition','attachment; filename="manual-mesh-evidence.zip"')])
+                if method=='GET' and u.path=='/api/play' and param('mode')=='b0' and mesh and (
+                        param('p2_mesh_asset') or param('labels') in EXTRA_MESH_CLASSES):
+                    from manual_mesh import play
+                    if param('labels') in EXTRA_MESH_CLASSES:
+                        q['p2_random_label'] = q.pop('labels')
+                    return self.send(200,play(mesh,q,random_mixed=True))
                 if method == 'GET' and u.path == '/api/play' and q.get('mode', ['p1'])[0] in ('p1', 'manual'):
                     if 'labels' in q:
                         q['labels'] = list(dict.fromkeys(canonical_class(label) for label in q['labels']))
@@ -1154,10 +1183,15 @@ def handler(app,bridge):
                                     pick['label'] = canonical_class(pick['label'])
                             q['picks'] = [json.dumps(picks)]
                     random_p1 = param('mode') in ('','p1')
+                    if random_p1 and mesh is not None and param('p2_mesh_asset') and not param('labels'):
+                        selected = [label for label,rows in bridge.synthetic_assets.catalog.items()
+                                    if param('p2_mesh_asset') in rows]
+                        require(len(selected)==1,'ASSET_NOT_REGISTERED_FOR_SYNTHETIC_CLASS')
+                        q['labels'] = selected
                     q.pop('p2_random_label', None)
                     if random_p1 and mesh is not None:
                         from animal_donors import SOURCES
-                        if q.get('labels') == [param('labels')] and param('labels') in SOURCES:
+                        if q.get('labels') == [param('labels')] and (param('labels') in SOURCES or param('labels') in EXTRA_MESH_CLASSES):
                             q['p2_random_label'] = q.pop('labels')
                     if param('p2_weather_from'):
                         from manual_mesh import play
@@ -1240,7 +1274,7 @@ def handler(app,bridge):
                               else app.quick_export(body, self.headers.get('Cookie')))
                     return self.send(200,result)
                 return super().route(method)
-            except (BrokenPipeError,ConnectionResetError):return
+            except (PreviewSuperseded,BrokenPipeError,ConnectionResetError,ConnectionAbortedError):return
             except Exception as e:
                 traceback.print_exc();return self.send(400,{'error':str(e)})
     return H
@@ -1327,7 +1361,8 @@ def main():
     print(f'Studio batches: {app.RUNS}', flush=True)
     configure_batch_metadata(app)
     bridge=Bridge(app,project,a.bank_dir.resolve(),a.ai_python.resolve(),a.threads,
-                  a.cycles_blender.resolve() if a.cycles_blender else None)
+                  a.cycles_blender.resolve() if a.cycles_blender else None,
+                  state_dir=app.RUNS / 'p1p2_state' if runs_dir is not None else None)
     server=ThreadingHTTPServer((a.host,a.port),handler(app,bridge));server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

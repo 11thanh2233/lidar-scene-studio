@@ -1,5 +1,6 @@
 """Bounded geometry-only proposals for synchronized mesh placement."""
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
@@ -102,6 +103,17 @@ def best_layouts(pool, count, seed, overlap, gap, budget=8, prefer_variety=False
                 remaining -= 1
                 if not remaining:
                     return
+    boxes = [p["box"] for p in pool]
+    indices = {id(p): i for i,p in enumerate(pool)}
+
+    @lru_cache(maxsize=65536)
+    def conflicts(first, second):
+        return overlap(boxes[first], boxes[second], gap)
+
+    def fits(pose, selected):
+        index = indices[id(pose)]
+        return all(not conflicts(index, indices[id(other)]) for other in selected)
+
     for candidates in (*banks.values(),pool):
         for attempt in range(40):
             if attempt==0:
@@ -112,7 +124,7 @@ def best_layouts(pool, count, seed, overlap, gap, budget=8, prefer_variety=False
                 order = [candidates[i] for i in rng.permutation(len(candidates))]
             selected = []
             for pose in order:
-                if all(not overlap(pose["box"],other["box"],gap) for other in selected):
+                if fits(pose, selected):
                     selected.append(pose)
                     # Layouts are only ever used up to `count` poses (layout[:count]); packing the whole pool
                     # cost millions of overlap tests (about 60 s for 6 car models) for poses that were discarded.
@@ -132,7 +144,7 @@ def best_layouts(pool, count, seed, overlap, gap, budget=8, prefer_variety=False
             for pose in shuffled:
                 if unique and pose["asset"] in used:
                     continue
-                if all(not overlap(pose["box"],p["box"],gap) for p in selected):
+                if fits(pose, selected):
                     used.add(pose["asset"])
                     selected.append(pose)
                     if len(selected)>=count:
