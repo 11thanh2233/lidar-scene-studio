@@ -106,8 +106,8 @@ Thử ngẫu nhiên 200 cấu hình gồm hệ số suy hao (×1–26), `RHO_MIN
 | Mặc định cũ của lead | 0,93 | 1,28 |
 | **Chốt: giọt mưa 120 điểm trong 1,5–4 m** | **0,90** | **1,25** |
 
-- Mưa giả giảm khoảng cách tới mưa thật **3,2 lần trên train và 2,2 lần trên val**. Kết quả trên val không bị đảo chiều nên không phải khớp quá đà.
-- Trong 200 cấu hình chỉ có 1 cấu hình tốt hơn bản cũ. Những thay đổi lớn đều làm **kém** đi: tăng suy hao kiểu Goodin (×26) hay làm tối vật 35%.
+- Mưa giả giảm khoảng cách tới mưa thật 3,2 lần trên train và 2,2 lần trên val. Kết quả trên val không bị đảo chiều nên không phải khớp quá đà.
+- Trong 200 cấu hình chỉ có 1 cấu hình tốt hơn bản cũ. Những thay đổi lớn đều làm kém đi: tăng suy hao kiểu Goodin (×26) hay làm tối vật 35%.
 
 ### 4.2 Ablation mức điểm: tắt từng thành phần (`data/01_ablation_points_blob06.csv`)
 
@@ -122,13 +122,13 @@ Thử ngẫu nhiên 200 cấu hình gồm hệ số suy hao (×1–26), `RHO_MIN
 | Chỉ giọt mưa | 2,80 | 2,76 |
 | Chỉ α | 2,77 | 2,71 |
 
-- **Đường ướt là thành phần chính.** Bỏ nó đi thì mưa giả gần như trùng với trời khô (2,71 so với 2,85).
-- **Giọt mưa có đóng góp nhỏ nhưng nhất quán**, ở cả train lẫn val.
-- **α gần như không có tác dụng.** Bỏ α còn khớp nhỉnh hơn 0,02–0,03. Thành phần này vẫn được giữ vì có cơ sở vật lý và vì ảnh hưởng nhỏ chính là điều vật lý dự đoán cho laser 905 nm. Báo cáo ghi rõ điểm này.
+- Đường ướt là thành phần chính: bỏ nó đi thì mưa giả gần như trùng với trời khô (2,71 so với 2,85).
+- Giọt mưa đóng góp nhỏ nhưng nhất quán ở cả train lẫn val.
+- α gần như không có tác dụng; bỏ α còn khớp nhỉnh hơn 0,02–0,03. Thành phần này vẫn được giữ vì có cơ sở vật lý, và ảnh hưởng nhỏ đúng là điều vật lý dự đoán cho laser 905 nm.
 
 ### 4.2b So với nhiễu ngẫu nhiên (`data/09_e3_gaussian_blob06.csv`)
 
-Phép so ở 4.1–4.2 chỉ cho thấy mưa giả hơn **không mưa**. Câu hỏi khó hơn: mưa giả có hơn **nhiễu ngẫu nhiên** không? Nếu chỉ cần làm bẩn point cloud là khoảng cách đã giảm thì mô hình vật lý không có giá trị riêng. Detail plan cũng hứa bảng E3 "so với nhiễu Gauss". Nhiễu Gauss chính là cách đề bài mô tả mưa (model `naive` trong `weather.py`).
+Phép so ở 4.1–4.2 chỉ cho thấy mưa giả hơn không mưa. Còn phải kiểm mưa giả có hơn nhiễu ngẫu nhiên không: nếu chỉ cần làm bẩn point cloud là khoảng cách đã giảm thì mô hình vật lý không có giá trị riêng. Detail plan cũng hứa bảng E3 "so với nhiễu Gauss". Nhiễu Gauss chính là cách đề bài mô tả mưa (model `naive` trong `weather.py`).
 
 Cùng thước đo, cùng 200 frame khô / 600 (train) và 483 (val) frame mưa, cùng seed với 4.1–4.2. Có hai đối thủ:
 - **Nhiễu Gauss theo đề:** bỏ đều ngẫu nhiên p số điểm và cộng nhiễu vị trí N(0; 2 cm). p được chọn trên **train** trong lưới 0,02–0,5, như cách mưa giả được hiệu chỉnh trên train.
@@ -153,10 +153,10 @@ Theo từng thành phần trên val (nhỏ hơn = giống mưa thật hơn):
 | int_o (Wasserstein, intensity trên vật) | 0,134 | 0,137 | 0,133 | 0,180 |
 | clutter (điểm lạ gần xe) | 0,374 | 0,409 | 0,399 | **0,296** |
 
-- **Nhiễu ngẫu nhiên gần như không làm point cloud giống mưa thật hơn**, kể cả khi được cho đúng số điểm bớt/thêm như mưa giả. Lý do: mưa thật làm **mặt đường ướt**, nên mặt đường mất điểm và intensity mặt đất giảm mạnh. Bỏ điểm đều ngẫu nhiên không tạo ra được hiệu ứng có cấu trúc này (int_g 2,93–2,99 so với 0,74 của mưa giả).
-- Mưa giả cũng là cách duy nhất làm **điểm lạ gần xe** giống mưa thật hơn (0,30). Nhiễu Gauss còn làm thành phần này kém đi (0,41).
-- **Điểm yếu nhỏ:** int_o (intensity trên vật) của mưa giả kém hơn không mưa (0,18 so với 0,13). Đây là thành phần có trọng số 0,5 và giá trị nhỏ. Ở 4.1, thêm "làm tối vật" cũng không cải thiện (xem `data/00_…`).
-- **Tái lập:** lần chạy này cho không mưa đúng bằng 2,782 như 04/12. Mưa giả ra 1,262 so với 1,255 trước đây (lệch 0,6%). Khả năng cao là do khác phiên bản numpy (1.26 so với 2.x) khi làm tròn float32 trong phần suy hao, nhưng chưa kiểm tra trực tiếp. Mọi cấu hình trong bảng trên chạy cùng một môi trường nên so sánh với nhau vẫn công bằng.
+- Nhiễu ngẫu nhiên gần như không làm point cloud giống mưa thật hơn, kể cả khi được cho đúng số điểm bớt/thêm như mưa giả. Mưa thật làm mặt đường ướt, nên mặt đường mất điểm và intensity mặt đất giảm mạnh. Bỏ điểm đều ngẫu nhiên không tạo ra được hiệu ứng có cấu trúc này (int_g 2,93–2,99 so với 0,74 của mưa giả).
+- Mưa giả cũng là cách duy nhất làm điểm lạ gần xe giống mưa thật hơn (0,30). Nhiễu Gauss còn làm thành phần này kém đi (0,41).
+- Điểm yếu: int_o (intensity trên vật) của mưa giả kém hơn không mưa (0,18 so với 0,13). Đây là thành phần có trọng số 0,5 và giá trị nhỏ. Ở 4.1, thêm "làm tối vật" cũng không cải thiện (xem `data/00_…`).
+- Về tái lập, lần chạy này cho không mưa đúng bằng 2,782 như 04/12. Mưa giả ra 1,262 so với 1,255 trước đây (lệch 0,6%). Khả năng cao là do khác phiên bản numpy (1.26 so với 2.x) khi làm tròn float32 trong phần suy hao, nhưng chưa kiểm tra trực tiếp. Mọi cấu hình trong bảng trên chạy cùng một môi trường nên so sánh với nhau vẫn công bằng.
 
 ### 4.3 Ablation mức detector, 25 mm/h, trên 14 scene khô (`data/02_map_ablation_mmh_blob06.csv`)
 
@@ -165,7 +165,7 @@ Theo từng thành phần trên val (nhỏ hơn = giống mưa thật hơn):
 | CenterPoint | 4,9 | **0,5** | 4,6 | 5,3 | 1,1 |
 | PointPillars | 3,1 | 3,1 | **−0,1** | 3,0 | 0,1 |
 
-**Hai detector nhạy với hai hiệu ứng khác nhau.** CenterPoint tụt gần như hoàn toàn do đường ướt, còn PointPillars tụt gần như hoàn toàn do giọt mưa gần xe. Một mô hình chỉ có một trong hai thành phần sẽ đánh giá sai một trong hai detector. Đây là lý do giữ cả hai.
+CenterPoint tụt gần như hoàn toàn do đường ướt, còn PointPillars tụt gần như hoàn toàn do giọt mưa gần xe. Một mô hình chỉ có một trong hai thành phần sẽ đánh giá sai một trong hai detector, nên cả hai thành phần được giữ.
 
 ### 4.4 Đường cong theo cường độ mưa (% mAP tụt, 14 scene khô)
 
@@ -199,14 +199,14 @@ Dùng 24 scene mưa và 30 scene khô ban ngày, tổng 2170 keyframe (`data/04_
 | P(hiệu số ≤ 0) | 0,74 | 0,19 |
 
 - mAP đầy đủ 10 lớp trên 30 scene khô: CenterPoint 0,5506 → 0,5309 (−3,6%), PointPillars 0,3663 → 0,3570 (−2,5%). Mưa giả giữ lại 96,0% số điểm.
-- **Tiêu chí detector đạt với cả hai model.** So với 12 scene, khoảng tin cậy của Δ thật hẹp lại: CenterPoint từ 30 xuống 25 điểm %, PointPillars từ 45 xuống 37. Khoảng chênh của PointPillars giảm từ 14,9 xuống 6,3 điểm %.
-- Với CenterPoint, cảnh mưa thật còn cho điểm **cao** hơn cảnh khô. Lý do là Δ thật so sánh **các đoạn đường khác nhau**, nên độ khó của từng cảnh lẫn vào kết quả. Ngược lại, Δ giả được đo trên **đúng các frame khô đó**, nên là phép so sánh sạch hơn.
+- Tiêu chí detector đạt với cả hai model. So với 12 scene, khoảng tin cậy của Δ thật hẹp lại: CenterPoint từ 30 xuống 25 điểm %, PointPillars từ 45 xuống 37. Khoảng chênh của PointPillars giảm từ 14,9 xuống 6,3 điểm %.
+- Với CenterPoint, cảnh mưa thật còn cho điểm cao hơn cảnh khô, vì Δ thật so sánh các đoạn đường khác nhau và độ khó của từng cảnh lẫn vào kết quả. Δ giả được đo trên đúng các frame khô đó, nên là phép so sánh sạch hơn.
 
 ---
 
 ## 6. Phép thử mức detector mạnh đến đâu (tự phản biện)
 
-Bootstrap trên 12 scene cho thấy **mọi cấu hình đều lọt** vào khoảng tin cậy của Δ thật (`data/03_…`):
+Bootstrap trên 12 scene cho thấy mọi cấu hình đều lọt vào khoảng tin cậy của Δ thật (`data/03_…`):
 
 | Cấu hình | Hiệu số CenterPoint [CI 95%] | Hiệu số PointPillars [CI 95%] |
 |---|---|---|
@@ -214,12 +214,9 @@ Bootstrap trên 12 scene cho thấy **mọi cấu hình đều lọt** vào kho�
 | Bỏ đường ướt | 5,0 [−10,4; 19,0] | 14,9 [−10,7; 35,1] |
 | Chỉ α (gần như không mưa) | 5,3 [−10,0; 19,4] | 18,3 [−7,1; 37,8] |
 
-Như vậy, **riêng KPI mAP không phân biệt được mô hình tốt với mô hình gần như không làm gì**, vì dữ liệu mưa thật quá ít và các cảnh quá khác nhau.
+Như vậy riêng KPI mAP không phân biệt được mô hình tốt với mô hình gần như không làm gì, vì dữ liệu mưa thật quá ít và các cảnh quá khác nhau.
 
-Cách đọc đúng như sau:
-- KPI mAP là **điều kiện cần**: mưa giả không làm detector kém đi quá mức mưa thật, và cũng không thể bác bỏ nó.
-- **Bằng chứng phân biệt** được các mô hình nằm ở mức điểm (mục 4.1–4.2). Ở mức này, "không mưa" cho 2,78 còn "đầy đủ" cho 1,25 trên val, và mỗi thành phần đều thay đổi kết quả theo đúng chiều dự đoán.
-- Hai mức bổ sung cho nhau. Mức điểm cho biết **point cloud giống thật**. Mức detector cho biết **tác động lên mô hình nằm trong vùng hợp lý** và **ai nhạy với gì** (mục 4.3).
+KPI mAP chỉ là điều kiện cần: mưa giả không làm detector kém đi quá mức mưa thật, và phép thử này cũng không bác bỏ được nó. Bằng chứng phân biệt được các mô hình nằm ở mức điểm (mục 4.1–4.2). Ở mức này, "không mưa" cho 2,78 còn "đầy đủ" cho 1,25 trên val, và mỗi thành phần đều thay đổi kết quả theo đúng chiều dự đoán. Mức điểm cho biết point cloud giống thật; mức detector cho biết tác động lên mô hình nằm trong vùng hợp lý và detector nào nhạy với thành phần nào (mục 4.3).
 
 ---
 
@@ -236,27 +233,25 @@ Cách đọc đúng như sau:
 | Mưa giả 0,5 / 1 / 2 mm/h | 0,68 / 0,76 / 0,93 | 1,06 / 1,04 / 1,12 |
 | Mưa giả 5 / 10 / 25 mm/h | 1,29 / 1,59 / 1,72 | 1,57 / 1,98 / 2,15 |
 
-- Nửa A: "không mưa" đã nằm ngay ở mức nhiễu. **Trận mưa này gần như không làm thay đổi point cloud.**
+- Nửa A: "không mưa" đã nằm ngay ở mức nhiễu, tức trận mưa này gần như không làm thay đổi point cloud.
 - Nửa B: mức 0,5–1 mm/h gần mưa thật hơn "không mưa" khoảng 0,1, nhưng chênh lệch này nhỏ hơn nhiều so với mức nhiễu (0,6–0,8), nên không có ý nghĩa.
 - Lưới 48 tổ hợp độ ướt × số giọt mưa: thêm giọt mưa luôn làm xa hơn; độ ướt từ 0,5 trở lên xa hơn "không mưa" ở cả hai nửa.
-- **Kết luận:**
-  - Nhãn "rain" của nuScenes gộp nhiều cường độ mưa khác nhau. Mưa Boston tương ứng khoảng 25 mm/h trong app, còn mưa đêm Singapore tương ứng khoảng 1–2 mm/h trở xuống.
-  - Hành vi của mô hình nhất quán: mưa nhẹ thì thay đổi nhỏ. Không có tín hiệu nào cho thấy cần sửa đường cong độ ướt.
-  - Tuy vậy, **Singapore không kiểm chứng được mưa vừa hay mưa to**, vì tín hiệu mưa ở đây nhỏ hơn mức nhiễu.
+
+Nhãn "rain" của nuScenes gộp nhiều cường độ mưa khác nhau: mưa Boston tương ứng khoảng 25 mm/h trong app, còn mưa đêm Singapore khoảng 1–2 mm/h trở xuống. Mô hình hành xử nhất quán (mưa nhẹ thì thay đổi nhỏ) và không có tín hiệu nào cho thấy cần sửa đường cong độ ướt. Nhưng Singapore không kiểm chứng được mưa vừa hay mưa to, vì tín hiệu mưa ở đây nhỏ hơn mức nhiễu.
 
 ---
 
 ## 8. Chuỗi lập luận
 
-1. Tham số được chọn trên scene train. Trên scene val, bộ tham số vẫn giữ ưu thế với mức giảm khoảng cách 2,2 lần, nên **không phải khớp quá đà** (4.1). Nhiễu Gauss theo đề và nhiễu ngẫu nhiên cùng ngân sách chỉ giảm 1–3%, nên mức giảm này đến từ **cấu trúc vật lý** của mô hình, không phải từ việc làm bẩn point cloud (4.2b).
+1. Tham số được chọn trên scene train. Trên scene val, bộ tham số vẫn giữ ưu thế với mức giảm khoảng cách 2,2 lần, nên không phải khớp quá đà (4.1). Nhiễu Gauss theo đề và nhiễu ngẫu nhiên cùng ngân sách chỉ giảm 1–3%, nên mức giảm này đến từ cấu trúc vật lý của mô hình chứ không từ việc làm bẩn point cloud (4.2b).
 2. Mỗi thành phần đều được kiểm bằng cách tắt riêng nó. Đường ướt và giọt mưa đều cần thiết; α nhỏ nhưng đúng vật lý (4.2, 4.3).
-3. Hai detector nhạy với hai thành phần khác nhau, nên việc có cả hai thành phần **mô phỏng được tác động lên nhiều loại kiến trúc** (4.3).
+3. Hai detector nhạy với hai thành phần khác nhau, nên cần cả hai thành phần để mô phỏng tác động lên nhiều loại kiến trúc (4.3).
 4. Mức tụt tăng đơn điệu theo mm/h, nên thanh mm/h có ý nghĩa (4.4).
 5. Trên toàn bộ dữ liệu mưa ban ngày của val, gồm cả phần chưa dùng, mức tụt do mưa giả nằm trong khoảng tin cậy của mưa thật (5).
 6. Giới hạn của phép thử detector được nêu rõ (6), và kết quả trung tính ở Singapore cũng được báo đủ (7).
 7. Code đánh giá tự kiểm tra với devkit chính thức ở mỗi lần chạy (3.3).
 
-Từ 1–7, có thể kết luận: **bộ tham số ở mục 2 là bộ tốt nhất mà dữ liệu nuScenes cho phép kiểm chứng.** Không có kết quả nào trong nuScenes cho thấy cần sửa bộ tham số này.
+Bộ tham số ở mục 2 là bộ tốt nhất trong những gì dữ liệu nuScenes cho phép kiểm chứng; không kết quả nào trong nuScenes cho thấy cần sửa nó.
 
 ---
 

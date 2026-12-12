@@ -14,16 +14,11 @@
 | K4: số điểm trên vật khớp hơn bỏ điểm đều | không đạt | M2 tool 0,317, bỏ đều 0,311; CI(bỏ đều − tool) −0,026–0,063: ngang nhau |
 | K5: số điểm 0–5 m trong ×2 sương thật | **đạt** | tool/thật = 1,31 (CI 0,92–1,75) |
 
-- **Đúng:**
-  - Sương của tool tái hiện đúng dạng mất điểm theo khoảng cách. Nó khớp hơn rõ cả baseline bỏ điểm ngẫu nhiên lẫn mô hình sương do chính nhóm STF công bố (M1 0,459).
-  - Tham số nhất quán giữa hai LiDAR khác nhau gắn trên cùng xe.
-  - Không tạo đám điểm giả gần cảm biến.
-- **Chưa đạt:**
-  - Số điểm trên vật chỉ ngang với bỏ điểm ngẫu nhiên.
-  - Trong 20 m, xe con giữ nhiều điểm hơn sương thật (10–20 m: 253 so với 193).
-- **Không kiểm được V theo mét:** STF không đo tầm nhìn từng frame, nên V chỉ là con số tương đối trong mô hình.
+Sương của tool tái hiện được dạng mất điểm theo khoảng cách, khớp hơn cả baseline bỏ điểm ngẫu nhiên lẫn mô hình sương do chính nhóm STF công bố (M1 0,459). Tham số nhất quán giữa hai LiDAR khác nhau gắn trên cùng xe, và mô hình không tạo đám điểm giả gần cảm biến.
 
-Dùng sương của tool cho mất điểm theo khoảng cách và mất nhãn ở xa. Số điểm trên vật ở gần có thể lạc quan hơn sương thật một chút.
+Phần chưa đạt là số điểm trên vật: tool chỉ ngang với bỏ điểm ngẫu nhiên, và trong 20 m xe con giữ nhiều điểm hơn sương thật (10–20 m: 253 so với 193). STF không đo tầm nhìn từng frame, nên V chỉ là con số tương đối trong mô hình, không kiểm được theo mét.
+
+Vì vậy nên dùng sương của tool cho mất điểm theo khoảng cách và mất nhãn ở xa; số điểm trên vật ở gần có thể lạc quan hơn sương thật một chút.
 
 ## Mô hình sương trong tool
 
@@ -59,11 +54,7 @@ Xe con, HDL-64 sương dày (số điểm trung bình trong hộp):
 | Tool | 1.289 | 253 | 69 | 14 |
 | Bỏ điểm đều | 1.099 | 218 | 63 | 18 |
 
-**Ảnh hưởng lên các con số khác của tool:**
-- Sương 50 m trên 404 scene P1 bỏ 3.140 nhãn còn 0 điểm (mô hình gốc: 4.149). Bảng "nhãn còn ≥ 5 điểm" trong README đã chạy lại.
-- **Chưa chạy lại:**
-  - bảng thời tiết trên VF (không có dữ liệu VF trên máy này);
-  - các lượt train detector có sương mô phỏng (`docs/train-weather`), vẫn là số của mô hình gốc.
+Với mô hình này, sương 50 m trên 404 scene P1 bỏ 3.140 nhãn còn 0 điểm (mô hình gốc: 4.149), và bảng "nhãn còn ≥ 5 điểm" trong README đã chạy lại. Chưa chạy lại bảng thời tiết trên VF (máy này không có dữ liệu VF) và các lượt train detector có sương mô phỏng (`docs/train-weather`); hai chỗ đó vẫn là số của mô hình gốc.
 
 ## 1. Dữ liệu và cách làm
 
@@ -132,14 +123,11 @@ Hình trái là HDL-64:
 
 *Phân tích này làm sau khi xem kết quả, không có trong tiêu chí đặt trước.*
 
-- **Số liệu:** trong sương dày, VLP-32 mất 85–89% điểm ở cung phía trước xe (±30°) nhưng giữ 72–97% ở hai bên. HDL-64 cùng frame mất ít hơn nhiều và không tập trung ở phía trước (0–28% tuỳ hướng, phía sau mất nhiều hơn phía trước).
-  - Số đo: điểm 5–40 m trong mỗi ô 30° quanh xe; script `sector.py`, hình 3.
-- **Diễn giải:** sương khí quyển là đẳng hướng, nên kiểu mất theo hướng này nhiều khả năng do **hơi nước đọng trên kính phía trước của VLP-32** khi xe chạy vào sương. Đây là suy luận từ hình dạng dữ liệu; STF không ghi nguyên nhân.
-- **Hệ quả:**
-  - Các số VLP-32 ở mục 2 phản ánh chủ yếu hiện tượng kính bẩn, không phải sương. Ví dụ: xe con 10–20 m chỉ còn 17 điểm so với 409 trời quang; mặt đường phía trước 4–8 m mất gần hết.
-  - Không mô hình nào (tool, STF, naive) khớp được phần này.
-  - K3 "đạt" ở mục 2 vì thế không đáng tin. Mục 5 kiểm lại K3 chỉ trên cung hai bên.
-  - V khớp cho VLP-32 sương nhẹ là 1.000 m, tức mép trên của lưới: không có tín hiệu. K2 ở phía VLP-32 vì thế cũng chỉ đạt hình thức.
+Trong sương dày, VLP-32 mất 85–89% điểm ở cung phía trước xe (±30°) nhưng giữ 72–97% ở hai bên. HDL-64 cùng frame mất ít hơn nhiều và không dồn về phía trước: 0–28% tuỳ hướng, phía sau mất nhiều hơn phía trước. (Đếm điểm 5–40 m trong mỗi ô 30° quanh xe; script `sector.py`, hình 3.)
+
+Sương khí quyển mất điểm đều mọi hướng, nên kiểu mất theo hướng này nhiều khả năng do hơi nước đọng trên kính phía trước của VLP-32 khi xe chạy vào sương. Đây là suy luận từ hình dạng dữ liệu; STF không ghi nguyên nhân.
+
+Như vậy các số VLP-32 ở mục 2 chủ yếu đo hiện tượng kính bẩn. Xe con 10–20 m chỉ còn 17 điểm so với 409 lúc trời quang, mặt đường phía trước 4–8 m mất gần hết, và không mô hình nào (tool, STF, naive) khớp được. K3 "đạt" ở mục 2 vì thế không đáng tin; mục 5 kiểm lại K3 chỉ trên cung hai bên. V khớp cho VLP-32 sương nhẹ là 1.000 m, đúng mép trên của lưới, tức không có tín hiệu, nên K2 ở phía VLP-32 cũng chỉ đạt hình thức.
 
 ![Theo hướng quanh xe](img/h3_theo_huong.png)
 
@@ -151,7 +139,7 @@ Bộ frame chặt hơn, theo nhãn từng frame của STF (`labeltool_labels_ref
 - trời quang được gán trọng số để có cùng tỉ lệ ngoại ô/cao tốc như tập sương;
 - HDL-64: chỉ cấu hình 40k (400 frame sương dày, 117 frame trời quang); VLP-32: 432 và 197 frame.
 
-**Vì sao cần:** bộ trời quang ở mục 2 gồm 83% cảnh trong phố, còn sương dày 84% ở ngoại ô. Một phần chênh lệch "sương thật vs trời quang" ở mục 2 là do khác cảnh, không phải do sương.
+Cần bộ này vì bộ trời quang ở mục 2 gồm 83% cảnh trong phố, còn sương dày 84% ở ngoại ô. Một phần chênh lệch "sương thật vs trời quang" ở mục 2 là do khác cảnh, không phải do sương.
 
 **Theo hướng** (`sector.py`, `data/sector/`; tham số khớp trên nửa khớp, kiểm tra trên nửa kiểm tra):
 
@@ -180,13 +168,13 @@ Bộ frame chặt hơn, theo nhãn từng frame của STF (`labeltool_labels_ref
 
 ## 7. Hướng sửa rút ra từ mô hình gốc
 
-Theo thứ tự ảnh hưởng, mỗi bước chọn tham số trên nửa khớp và báo lại trên nửa kiểm tra bằng đúng các script này:
+Đọc đường cong ở mục 3 cho ra ba hướng sửa, xếp theo mức ảnh hưởng:
 
 1. **Thêm mất điểm không phụ thuộc khoảng cách cho tiếng vọng yếu** (giảm biên độ theo α). Đây là phần sửa lỗi K4.
 2. **Làm mềm đuôi xa:** thêm nhiễu ngẫu nhiên vào ngưỡng, giống cách STF làm β ngẫu nhiên theo không gian.
 3. **Tán xạ ngược:** với LiDAR loại HDL, mặc định tắt việc dời điểm về khoảng 4,6 m, hoặc giảm mạnh; dữ liệu thật không cho thấy đám điểm đó.
 
-Cả ba đều sửa `weather.py` (dùng chung với web), nên cần nhánh riêng, `sh web/sync.sh` và chạy lại phần kiểm chứng mưa để chắc không ảnh hưởng mưa.
+Mô hình hiện tại làm hướng 1 và 2 bằng `FOG_JITTER` (biên độ từng điểm dao động ngẫu nhiên) và hướng 3 bằng cách tắt tán xạ ngược. K4 vẫn chưa đạt.
 
 ## 8. Chạy lại
 

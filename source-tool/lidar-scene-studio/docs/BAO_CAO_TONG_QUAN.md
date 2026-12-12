@@ -4,16 +4,7 @@
 
 ## Tóm tắt
 
-**Tool chèn vật thể có nhãn vào scene LiDAR khác và mô phỏng mưa, sương.**
-
-- **Scene hợp lệ:** P1 cho 100%, baseline B0 (dán thô kiểu GT-sampling) cho 3%, trên nuScenes mini.
-- **Kiểm chứng độc lập:** checker và một detector pretrained không do tool làm ra đều xác nhận vật chèn trong 20 m trông như vật thật.
-- **Mưa:** khớp mưa thật nuScenes.
-- **Sương:** đạt 4/5 tiêu chí khi so với sương thật Seeing Through Fog.
-- **Giới hạn chính:**
-  - ô tô chèn ở 20–50 m bị detector tìm ra ít hơn vật nguồn (tỉ lệ 0,81, KPI là 0,9);
-  - chưa có số scene hợp lệ trên giờ công người;
-  - khi không có bản đồ, tỉ lệ hợp lệ phần lớn là tự chấm.
+Tool chèn vật thể có nhãn vào scene LiDAR khác và mô phỏng mưa, sương. Bảng dưới gom kết quả của từng hạng mục; các mục sau giải thích số và nêu giới hạn.
 
 | Hạng mục | Kết quả chính | Mức chắc chắn | Chi tiết |
 |---|---|---|---|
@@ -36,27 +27,15 @@
 | B0 GT-sampling | 11/404 = 3% | 115.463 | 3.144 |
 | P1 pilot | 404/404 = 100% (Wilson 95%: 99–100%) | 44.489 | 44.489 |
 
-- **Lỗi của B0** trên 1.212 vật:
-  - 697 không nằm trọn trên vùng lái được;
-  - 557 lơ lửng hoặc chìm;
-  - 182 đè vật cản;
-  - 595 thiếu bóng che.
-- **Định nghĩa "hợp lệ"** đã thống nhất với mentor. Hiểu theo câu chữ của đề thì cả dữ liệu thật cũng trượt: 11% nhãn thật chồng nhau, 47% có đáy hộp chờm mép vùng lái được.
+Trên 1.212 vật của B0 có 697 vật không nằm trọn trên vùng lái được, 557 vật lơ lửng hoặc chìm, 182 vật đè vật cản và 595 vật thiếu bóng che (một vật có thể mắc nhiều lỗi).
+
+Định nghĩa "hợp lệ" đã thống nhất với mentor. Nếu hiểu theo đúng câu chữ của đề thì cả dữ liệu thật cũng trượt: 11% nhãn thật chồng nhau và 47% có đáy hộp chờm mép vùng lái được.
 
 ## 2. Bằng chứng không phụ thuộc vào thiết kế của P1
 
-**Tâm vật ngoài vùng lái được của bản đồ:**
-- nhãn thật 20%;
-- B0 42%;
-- P1 0%.
+Theo bản đồ nuScenes, tâm vật nằm ngoài vùng lái được ở 20% nhãn thật, 42% vật của B0 và 0% vật của P1.
 
-**Checker:**
-- bắt 235/236 lỗi chèn sẵn (Wilson 95%: 98–100%);
-- báo nhầm 1/972 vật sạch.
-
-**Nhóm duyệt mù 30 scene:**
-- khớp checker 27/30;
-- cả 3 ca lệch là người sót, checker đúng.
+Checker bắt 235/236 lỗi chèn sẵn (Wilson 95%: 98–100%) và báo nhầm 1/972 vật sạch. Nhóm duyệt mù 30 scene, khớp checker 27/30; cả 3 ca lệch là người duyệt sót, checker đúng.
 
 **Detector pretrained** (PointPillars-FPN, MMDetection3D, scene chưa từng thấy; phép so theo cặp vật nguồn và vật chèn):
 
@@ -67,17 +46,15 @@
 | P1, ô tô 0–20 m | 100% | 98% |
 | P1, ô tô 20–50 m (10 seed) | 83% | 68% (tỉ lệ 0,81) |
 
-- **Ô tô 20–50 m dưới KPI 0,9.** Thí nghiệm E7 cho thấy nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm: chèn lại xe vào đúng chỗ cũ trong frame gốc vẫn cho tỉ lệ 1,00. Chưa có cách sửa.
+Ô tô ở 20–50 m nằm dưới KPI 0,9. Thí nghiệm E7 chèn lại xe vào đúng chỗ cũ trong frame gốc và vẫn được tỉ lệ 1,00, nên khâu xử lý điểm không làm hỏng xe; phần tụt đi theo bối cảnh của scene đích. Chưa có cách sửa.
 
-**Khi không có bản đồ** (bản web, bộ VF), đo bằng `verify.py`:
-- checker báo 99% scene hợp lệ, đáp án chỉ cho tối đa 95%;
-- checker bắt 65% bẫy "xe trên vỉa hè". Nhánh chặn bờ vỉa hè nâng lên 79%.
+Khi không có bản đồ (bản web, bộ VF), `verify.py` cho thấy checker báo 99% scene hợp lệ trong khi đáp án chỉ cho tối đa 95%. Checker bắt 65% bẫy "xe trên vỉa hè"; nhánh chặn bờ vỉa hè nâng lên 79%.
 
 ## 3. Mô phỏng thời tiết
 
 ### Mưa
 
-**Mức điểm:** hiệu chỉnh trên 56 scene mưa thật nuScenes (Boston), kiểm tra trên scene val.
+Tham số mưa được hiệu chỉnh trên 56 scene mưa thật của nuScenes (Boston) và kiểm tra trên scene val. Ở mức điểm:
 
 | | Khô | Mưa thật | Mưa mô phỏng | Bỏ đều 30% |
 |---|---|---|---|---|
@@ -85,12 +62,9 @@
 | Intensity trung vị mặt đường 5–15 m | 9,52 | 1,23 | 1,43 | 9,53 |
 | Sai lệch đường cong điểm mặt đất so với mưa thật | 0,634 | 0 | 0,080 | 0,413 |
 
-**Mức detector:** mức tụt mAP của CenterPoint và PointPillars do mưa giả nằm trong khoảng tin cậy 95% của mức tụt do mưa thật. Kiểm trên 24 scene mưa của val, trong đó 12 scene chưa từng dùng.
+Ở mức detector, mức tụt mAP của CenterPoint và PointPillars do mưa giả nằm trong khoảng tin cậy 95% của mức tụt do mưa thật. Kiểm trên 24 scene mưa của val, trong đó 12 scene chưa từng dùng.
 
-**Giới hạn:**
-- mọi scene mưa đều từ một ngày ở Boston;
-- cường độ mưa thật không được ghi;
-- khoảng tin cậy mức detector rộng.
+Mọi scene mưa đều từ một ngày ở Boston, cường độ mưa thật không được ghi, và khoảng tin cậy ở mức detector rộng.
 
 ### Sương
 
@@ -104,29 +78,19 @@
 | K4: số điểm trên vật khớp hơn bỏ điểm đều | không đạt (ngang nhau) |
 | K5: số điểm gần cảm biến trong ×2 | đạt |
 
-- **Kết quả:** đạt 4/5. Mô hình gốc Hahner et al. đạt 3/5; mô hình sương do chính nhóm STF công bố khớp đường cong kém hơn tool (M1 0,459).
-- **Không kiểm được:** tầm nhìn tính theo mét, vì STF không đo tầm nhìn.
-- **Phát hiện phụ:** trong sương, VLP-32 mất 85–89% điểm chỉ ở cung phía trước. Hiện tượng này giống hơi nước đọng trên kính, không phải sương khí quyển.
+Tool đạt 4/5. Mô hình gốc của Hahner et al. đạt 3/5, còn mô hình sương do chính nhóm STF công bố khớp đường cong kém hơn tool (M1 0,459). Tầm nhìn tính theo mét không kiểm được vì STF không đo tầm nhìn. Ngoài ra, trong sương VLP-32 mất 85–89% điểm chỉ ở cung phía trước, giống hơi nước đọng trên kính hơn là sương khí quyển.
 
 ### Train detector với thời tiết mô phỏng
 
-- **Kết quả:** train thêm mưa/sương của tool tăng mAP4 trên mưa thật từ 0,475 lên 0,489, cả 3 seed. Trên trời khô không tụt.
-- **So với nhiễu ngẫu nhiên cùng số điểm:** nhiễu này lấy được phần lớn mức tăng. Tool hơn thêm khoảng 0,003 mAP4, và hơn rõ ở 20–40 m.
-- **Sương:** chỉ đo trên sương mô phỏng, vì nuScenes không có sương thật. Các lượt train dùng mô hình sương gốc.
+Train thêm mưa/sương của tool tăng mAP4 trên mưa thật từ 0,475 lên 0,489 ở cả 3 seed, và trời khô không tụt. Nhiễu ngẫu nhiên cùng số điểm đã lấy được phần lớn mức tăng đó; tool hơn nó thêm khoảng 0,003 mAP4, chủ yếu ở 20–40 m. Sương chỉ đo được trên sương mô phỏng vì nuScenes không có sương thật, và các lượt train này dùng mô hình sương gốc.
 
 ## 4. Dữ liệu chèn cho lớp hiếm
 
-**Thí nghiệm:** chèn trâu bò (mô hình 3D) và trẻ em vào bộ train "nghèo"; detector nhỏ, 3 seed.
-
-- **Trên vật chèn (chẩn đoán):** trâu AP 0 → 0,92, trẻ em 0,03 → 0,87.
-- **Trên 17 trẻ em thật:** bắt được 45% → 55%, chưa đạt tiêu chí 3/3 seed.
-- **Lớp thường:** AP không tụt.
-- **Cái giá:** báo nhầm khoảng 0,22 trâu và 0,37 trẻ em mỗi frame thật.
+Nhóm chèn trâu bò (mô hình 3D) và trẻ em vào một bộ train "nghèo", rồi train detector nhỏ với 3 seed. Trên chính vật chèn (phép chẩn đoán), AP của trâu tăng từ 0 lên 0,92 và của trẻ em từ 0,03 lên 0,87. Trên 17 trẻ em thật, tỉ lệ bắt được tăng từ 45% lên 55% nhưng chưa đạt tiêu chí 3/3 seed. AP của lớp thường không tụt; đổi lại model báo nhầm khoảng 0,22 trâu và 0,37 trẻ em mỗi frame thật.
 
 ## 5. Chèn đồng bộ ảnh camera (P1–P2)
 
-- **Phạm vi:** bản Studio riêng ghép vật lên 6 ảnh camera, chỉ để xem và duyệt, chỉ cảnh ban ngày trời quang. Chi tiết: `p1_p2/README.md`.
-- **Hạn chế chính:** số vật chèn được bị giới hạn bởi kho ảnh donor. Chạy thật với kho 136 mask chèn được 0–2 trên 6 xe yêu cầu.
+Một bản Studio riêng ghép vật chèn lên 6 ảnh camera, chỉ để xem và duyệt, chỉ cho cảnh ban ngày trời quang (chi tiết: `p1_p2/README.md`). Số vật chèn được bị giới hạn bởi kho ảnh donor: chạy thật với kho 136 mask chỉ chèn được 0–2 trên 6 xe yêu cầu.
 
 ## 6. Giới hạn và việc tiếp theo
 
@@ -135,8 +99,5 @@
 - **Vật chèn dồn về gần:** 96% trong 30 m.
 - **Không có bản đồ:** tỉ lệ hợp lệ là tự chấm (cận trên 95%). Bộ VF chỉ có 24 scene.
 - **Mưa:** một ngày mưa duy nhất, không có cường độ đo được.
-- **Sương:**
-  - số điểm trên vật ở gần còn lạc quan;
-  - tầm nhìn không kiểm được theo mét;
-  - cần dữ liệu có đo tầm nhìn (buồng sương DENSE).
+- **Sương:** số điểm trên vật ở gần còn lạc quan và tầm nhìn không kiểm được theo mét; muốn kiểm cần dữ liệu có đo tầm nhìn (buồng sương DENSE).
 - **Giấy phép:** dữ liệu nuScenes và mọi thứ dẫn xuất từ nó theo CC BY-NC-SA 4.0. Dữ liệu STF theo giấy phép học thuật, không có trong repo.

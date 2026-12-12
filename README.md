@@ -4,18 +4,11 @@
 
 ## Kết quả chính
 
-- **Scene hợp lệ:** P1 cho **100%** (404/404 scene nuScenes), so với 3% của cách dán thô thông thường (GT-sampling).
-- **Kiểm chứng độc lập:**
-  - checker bắt 235/236 lỗi cài sẵn;
-  - nhóm duyệt mù khớp checker 27/30;
-  - detector pretrained nhận ra 98% ô tô chèn trong 20 m, so với 100% vật thật.
-- **Mưa:** khớp mưa thật của nuScenes.
-- **Sương:** đạt 4/5 tiêu chí so với sương thật (Seeing Through Fog).
-- **Train detector:** thêm mưa/sương mô phỏng giúp detector tốt hơn trên mưa thật (mAP 0,475 → 0,489, cả 3 seed).
-- **Giới hạn còn mở:**
-  - ô tô chèn ở 20–50 m được nhận ra ít hơn vật thật (tỉ lệ 0,81);
-  - chưa đo giờ công người;
-  - chưa có LiDAR thật có trâu bò để kiểm chứng.
+Trên 404 scene nuScenes, cách chèn của tool (P1) cho 100% scene hợp lệ; cách dán thô thông thường (GT-sampling) cho 3%. Con số này không chỉ do checker của tool tự chấm: checker bắt 235/236 lỗi cài sẵn, nhóm duyệt mù khớp checker 27/30, và một detector pretrained nhận ra 98% ô tô chèn trong 20 m, so với 100% vật thật.
+
+Mưa mô phỏng khớp mưa thật của nuScenes; sương đạt 4/5 tiêu chí khi so với sương thật (Seeing Through Fog). Train thêm mưa/sương mô phỏng giúp detector tốt hơn trên mưa thật (mAP 0,475 → 0,489, cả 3 seed).
+
+Còn mở: ô tô chèn ở 20–50 m được nhận ra ít hơn vật thật (tỉ lệ 0,81), chưa đo giờ công người, và chưa có LiDAR thật có trâu bò để kiểm chứng.
 
 Toàn bộ số liệu: [Báo cáo tổng quan](source-tool/lidar-scene-studio/docs/BAO_CAO_TONG_QUAN.md).
 
