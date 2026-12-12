@@ -2,13 +2,6 @@
 
 **Công cụ tạo dữ liệu tình huống hiếm cho LiDAR xe tự lái.** Tool chèn vật thể có nhãn (trâu bò, trẻ em, xe máy chở hàng, xe hàng rong…) vào point cloud thật, mô phỏng mưa và sương, rồi tự động kiểm tra từng scene có hợp lệ về vật lý không.
 
-| | |
-|---|---|
-| **Live URL (bản web, không cần cài)** | *đang cập nhật* |
-| **Bộ cài Windows** | bản phát hành `studio-v0.7.0` (chỉ thành viên đội tải được trong thời gian repo để private) |
-| **Video demo** | *đang cập nhật* |
-| **Pitch deck** | *đang cập nhật* |
-
 ## Kết quả chính
 
 - **Scene hợp lệ:** P1 cho **100%** (404/404 scene nuScenes), so với 3% của cách dán thô thông thường (GT-sampling).
