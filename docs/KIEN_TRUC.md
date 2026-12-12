@@ -4,11 +4,7 @@
 
 ## 1. Tổng thể
 
-Hệ thống có một **nhân thuật toán** (Python + numpy) dùng chung cho mọi giao diện:
-
-- bản desktop và bản web dùng chung nhân;
-- AI (MCP, Prompter) gọi vào bản desktop;
-- mọi bước đọc và ghi cùng một định dạng `dataset.json`.
+Mọi giao diện dùng chung một nhân thuật toán viết bằng Python và numpy. Bản desktop nhập thẳng các module của nhân; bản web chạy bản chép của nhân trong trình duyệt; phần AI (MCP, Prompter) gọi vào bản desktop. Mọi bước đọc và ghi cùng định dạng `dataset.json`, nên đầu ra của bước này là đầu vào của bước sau.
 
 ```mermaid
 flowchart TB

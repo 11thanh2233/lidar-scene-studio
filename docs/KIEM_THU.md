@@ -2,11 +2,7 @@
 
 *Cập nhật 12/12/2026. Chạy mọi lệnh trong `source-tool/lidar-scene-studio/`, trừ khi ghi khác.*
 
-Kiểm thử gồm ba tầng:
-
-1. **Kiểm thử tự động:** chạy trước mỗi commit, không cần dữ liệu.
-2. **Kiểm thử chất lượng đầu ra:** đo trên dữ liệu thật, bằng thước đo độc lập với tool.
-3. **Kiểm chứng mô phỏng thời tiết:** so với dữ liệu thời tiết thật.
+Kiểm thử có ba tầng: kiểm thử tự động chạy trước mỗi commit, không cần dữ liệu; kiểm thử chất lượng đầu ra trên dữ liệu thật bằng thước đo độc lập với tool; và kiểm chứng mô phỏng thời tiết so với dữ liệu thời tiết thật.
 
 ## 1. Kiểm thử tự động
 
@@ -21,19 +17,11 @@ Không cần dataset: các bài thử dựng dữ liệu giả ngay trong code.
 | `python assistant.py` | Vòng lặp công cụ của AI Prompter, không gọi mạng | `ok` |
 | `node web/rays.check.mjs` | Lớp vẽ tia LiDAR của bản web | `ok` |
 
-**Quy định:** `test_selfcheck.py` phải ra `OK` trước mọi commit. Script build exe (`desktop/build_exe.ps1`) dừng nếu không ra `OK`.
+`test_selfcheck.py` phải ra `OK` trước mọi commit; script build exe (`desktop/build_exe.ps1`) cũng dừng nếu không ra `OK`.
 
-**Phần chèn đồng bộ ảnh camera ([`p1_p2/`](../p1_p2/)):**
-- Có 8 bài thử riêng: `test_integration.py`, `test_occlusion.py`, `test_ground_quality.py`, `test_strict_review.py`, `test_best_layouts.py`, `test_lan_host.py`, `test_lidar_first.py`, `test_real_nuscenes.py`.
-- Hai bài cần môi trường riêng:
-  - `test_lidar_first.py` cần Blender;
-  - `test_real_nuscenes.py` cần dữ liệu nuScenes và tham số `--out`.
-- Sáu bài còn lại chạy trên dữ liệu giả (không cần AI, nuScenes hay máy chủ CVAT) và đã đạt ở lần chạy gần nhất trong lúc phát triển. Cách chạy: [`p1_p2/README.md`](../p1_p2/README.md).
+Phần chèn đồng bộ ảnh camera ([`p1_p2/`](../p1_p2/)) có 8 bài thử riêng: `test_integration.py`, `test_occlusion.py`, `test_ground_quality.py`, `test_strict_review.py`, `test_best_layouts.py`, `test_lan_host.py`, `test_lidar_first.py`, `test_real_nuscenes.py`. `test_lidar_first.py` cần Blender, `test_real_nuscenes.py` cần dữ liệu nuScenes và tham số `--out`. Sáu bài còn lại chạy trên dữ liệu giả (không cần AI, nuScenes hay máy chủ CVAT) và đã đạt ở lần chạy gần nhất trong lúc phát triển. Cách chạy: [`p1_p2/README.md`](../p1_p2/README.md).
 
-**Bản cài Windows** (0.7.0, 12/12/2026):
-- selfcheck đạt trước khi build;
-- exe khởi động được, máy chủ trả về `version 0.7.0`;
-- module thời tiết trong exe đúng bản mới nhất.
+Bản cài Windows 0.7.0 (12/12/2026) qua selfcheck trước khi build; exe khởi động được, máy chủ trả về `version 0.7.0`, và module thời tiết trong exe là bản mới nhất.
 
 ## 2. Kiểm thử chất lượng đầu ra
 
@@ -49,12 +37,7 @@ Checker do chính tool đặt ra, nên 100% scene hợp lệ chưa đủ làm b�
 | Chế độ không bản đồ | Chạy như bản web, chấm bằng bản đồ và lidarseg | Cận trên 95% scene hợp lệ; checker bắt 65% bẫy "xe trên vỉa hè" | `verify.py` |
 | Checker trên nhãn thật | Mức báo nhầm nền của checker | 11% nhãn thật chồng nhau; 47% chờm mép vùng lái được | `validate.py real` |
 
-**Tiêu chí để checker được làm trọng tài** (đặt trước):
-- bắt từ 95% bẫy;
-- báo nhầm không quá 1%;
-- khớp từ 90% với người duyệt mù.
-
-Có bản đồ: đạt. Không bản đồ: chưa đạt, nên tỉ lệ ở chế độ đó chỉ báo là cận trên.
+Checker chỉ được dùng làm trọng tài khi bắt từ 95% bẫy, báo nhầm không quá 1% và khớp từ 90% với người duyệt mù (tiêu chí đặt trước). Khi có bản đồ, checker đạt cả ba. Khi không có bản đồ thì chưa đạt, nên tỉ lệ ở chế độ đó chỉ được báo là cận trên.
 
 ## 3. Kiểm chứng mô phỏng thời tiết
 
@@ -66,15 +49,15 @@ Có bản đồ: đạt. Không bản đồ: chưa đạt, nên tỉ lệ ở ch
 
 ## 4. Lỗi đã tìm ra nhờ kiểm thử
 
-- **Kho vật lấy cả vật đang bị che.** Detector độc lập chỉ nhận ra 72% ô tô chèn, so với 93% vật nguồn. Đã sửa: chỉ lấy vật nguồn lộ 80–100%. Sau khi sửa là 89% so với 96%.
-- **Vùng đường loang qua bờ vỉa hè** khi không có bản đồ. Checker giờ bắt được 79% bẫy, trước là 65% (nhánh chặn bờ vỉa hè).
-- **Mô hình sương gốc** trượt 2/5 tiêu chí. Mô hình hiện tại đạt 4/5.
-- **Duyệt mù:** ba ca lệch đều do người duyệt bỏ sót vật nhỏ. Đã sửa trang duyệt để vẽ hộp nhãn thật nổi lên trên.
+- Kho vật từng lấy cả vật đang bị che. Detector độc lập chỉ nhận ra 72% ô tô chèn, so với 93% vật nguồn. Đã sửa: chỉ lấy vật nguồn lộ 80–100%. Sau khi sửa là 89% so với 96%.
+- Khi không có bản đồ, vùng đường loang qua bờ vỉa hè. Checker giờ bắt được 79% bẫy, trước là 65% (nhánh chặn bờ vỉa hè).
+- Mô hình sương gốc trượt 2/5 tiêu chí. Mô hình hiện tại đạt 4/5.
+- Ở lượt duyệt mù, ba ca lệch đều do người duyệt bỏ sót vật nhỏ. Đã sửa trang duyệt để vẽ hộp nhãn thật nổi lên trên.
 
 ## 5. Chưa kiểm được
 
-- **Năng suất theo giờ công người:** lượt duyệt mù không bấm giờ.
-- **Ô tô chèn ở 20–50 m:** detector nhận ra ít hơn vật thật (tỉ lệ 0,81, KPI là 0,9).
-- **Hiệu quả khi train trên trâu bò thật:** không có LiDAR thật có trâu bò.
-- **Bản web:** chỉ có kiểm thử tự động cho lớp vẽ tia; giao diện được kiểm tay.
+- Năng suất theo giờ công người: lượt duyệt mù không bấm giờ.
+- Ô tô chèn ở 20–50 m: detector nhận ra ít hơn vật thật (tỉ lệ 0,81, KPI là 0,9).
+- Hiệu quả khi train trên trâu bò thật: không có LiDAR thật có trâu bò.
+- Bản web: chỉ lớp vẽ tia có kiểm thử tự động; giao diện được kiểm tay.
 - Tổng hợp mọi giới hạn: [BAO_CAO_TONG_QUAN.md](../source-tool/lidar-scene-studio/docs/BAO_CAO_TONG_QUAN.md).

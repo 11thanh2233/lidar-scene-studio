@@ -37,7 +37,7 @@ Mọi con số dưới đây do các lệnh đó sinh ra.
 python3 app.py     # rồi mở http://localhost:8932
 ```
 
-**Bản ứng dụng cho Windows, macOS, Linux, không cần cài Python:** ở mục Releases của repo, mỗi bản phát hành có `LiDAR-Scene-Studio-<phiên bản>-setup.exe` (Windows, cài không cần quyền admin), `.dmg` (macOS, kéo vào Applications) và `.AppImage` (Linux, cấp quyền chạy rồi mở). Bản không ký: lần mở đầu Windows SmartScreen và macOS Gatekeeper sẽ hỏi. Đóng cửa sổ là tắt. Đẩy tag `studio-v<phiên bản>` thì workflow `.github/workflows/release-studio.yml` dựng cả ba bản cài; dựng tay bằng `desktop/build_exe.ps1` (Windows) hoặc `desktop/build_unix.sh` (macOS, Linux), chi tiết ở [desktop/BUILD.md](desktop/BUILD.md). Khác với chạy `app.py`:
+**Bản ứng dụng cài đặt, không cần cài Python:** ở mục Releases của repo. Từ 0.6.0 chỉ có bản Windows vì GitHub Actions của repo không chạy được; khi workflow chạy, mỗi bản phát hành có `LiDAR-Scene-Studio-<phiên bản>-setup.exe` (Windows, cài không cần quyền admin), `.dmg` (macOS, kéo vào Applications) và `.AppImage` (Linux, cấp quyền chạy rồi mở). Bản không ký: lần mở đầu Windows SmartScreen và macOS Gatekeeper sẽ hỏi. Đóng cửa sổ là tắt. Đẩy tag `studio-v<phiên bản>` thì workflow `.github/workflows/release-studio.yml` dựng cả ba bản cài; dựng tay bằng `desktop/build_exe.ps1` (Windows) hoặc `desktop/build_unix.sh` (macOS, Linux), chi tiết ở [desktop/BUILD.md](desktop/BUILD.md). Khác với chạy `app.py`:
 
 - Dữ liệu người dùng (bộ dữ liệu, lô, mô hình 3D nhập thêm, cài đặt, `app.log`) nằm ở thư mục dữ liệu người dùng (Windows `%LOCALAPPDATA%\LiDAR Scene Studio`, macOS `~/Library/Application Support/LiDAR Scene Studio`, Linux `~/.local/share/lidar-scene-studio`), không nằm cạnh mã. Lần mở đầu mất 1–2 phút. Chạy `app.py` từ mã nguồn vẫn dùng `data/`, `runs/` như cũ (đặt biến `STUDIO_HOME` để trỏ nơi khác).
 - Thêm bộ dữ liệu ngay trong app (nút "Thêm bộ dữ liệu", chọn thư mục nuScenes), không cần gõ `adapters.py`.
@@ -611,7 +611,7 @@ Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà g�
 
 ## Dữ liệu chèn có giúp train detector không (trẻ em, trâu bò)
 
-Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò chạy qua đường, detector train trên đó có bắt được các vật này tốt hơn không, và có tụt ở lớp thường không.
+Thí nghiệm này lấy một bộ "nghèo", chèn thêm trẻ em và trâu bò chạy qua đường, rồi xem detector train trên đó có bắt được các vật này tốt hơn không và có tụt ở lớp thường không.
 
 **Thiết kế** (`trainexp.py`, `pillarnet.py`, chốt tiêu chí trước khi chạy):
 
@@ -639,11 +639,9 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 | test_real | báo nhầm trâu (không có trâu thật) | hộp/frame | 0,000 | 0,220 | C tệ hơn |
 | test_real | báo nhầm trẻ em | hộp/frame | 0,010 | 0,366 | C tệ hơn |
 
-Đọc kết quả:
-
 Điểm 1 dưới đây đo trên `test_syn`, tức trên dữ liệu sinh bằng chính bộ dựng: đó là phép **chẩn đoán**, không phải bằng chứng trên dữ liệu thật. Kết luận về dữ liệu thật chỉ dựa trên `child_real` và `test_real` (điểm 2–4). Tiêu chí báo nhầm không được chốt trước khi chạy thí nghiệm này; thí nghiệm thời tiết đã chốt (xem dưới).
 
-1. **Trên vật chèn (chẩn đoán), dữ liệu chèn có tác dụng rõ.** Không có nó, model không bao giờ gán lớp trâu (AP 0) và bỏ sót 81% số trâu. Có nó, model bắt 90% và gán đúng lớp. Con trâu ở tập thử dùng mô hình 3D khác con bò ở train, nên model không chỉ thuộc lòng một hình.
+1. **Trên vật chèn (chẩn đoán), dữ liệu chèn có tác dụng.** Không có nó, model không bao giờ gán lớp trâu (AP 0) và bỏ sót 81% số trâu. Có nó, model bắt 90% và gán đúng lớp. Con trâu ở tập thử dùng mô hình 3D khác con bò ở train, nên model không chỉ thuộc lòng một hình.
 2. **Lớp thường không tụt về AP.** Ở ngưỡng điểm 0,3, recall của ô tô giảm 0,8 điểm phần trăm và của người đi bộ giảm 1,6 điểm; báo nhầm của hai lớp này cũng giảm theo. Điểm tin cậy của model bị dịch xuống, chứ model không mất khả năng phát hiện.
 3. **Chưa chứng minh được tác dụng trên trẻ em thật.** Trên 17 trẻ em thật, bắt được tăng từ 45% lên 55%, nhưng các seed chồng nhau, nên chưa đạt tiêu chí. Cả hai nhánh gần như không gán đúng lớp "trẻ em" (AP khoảng 0,01).
 4. **Cái giá phải trả là báo nhầm.** Trên frame thật không có trâu bò, nhánh C báo nhầm 0,22 con trâu và 0,37 trẻ em mỗi frame, tức khoảng 400 và 670 hộp trên 1.824 frame. Để so sánh: ô tô có 8,5 báo nhầm mỗi frame ở cùng ngưỡng.
@@ -665,8 +663,8 @@ Câu hỏi: lấy một bộ "nghèo" rồi chèn thêm trẻ em và trâu bò c
 | test_real, chỉ 14 scene thuộc split val | AP car / pedestrian | 0,869 / 0,681 | | |
 
 1. **Detector lớn cũng mù với trâu bò**: chỉ bắt 17%, ngang model nhỏ chưa thấy trâu bò bao giờ (A: 19%). Nhiều dữ liệu hơn không thay được việc có mẫu của lớp hiếm.
-2. **Lớp thường: detector pretrained mạnh hơn hẳn**, kể cả trên 14 scene nó chưa từng thấy (31 trong 45 scene thử nằm trong split train của nó). Model nhỏ của thí nghiệm này chỉ dùng để so A với C, không để so với detector công bố.
-3. **Trẻ em chèn bị nhận ra kém hơn hẳn trẻ em thật, ở cùng số điểm.** Trẻ em chèn ở `test_syn` chính là trẻ em của scene-0103 được dời sang chỗ khác. Detector pretrained tìm ra 71% số trẻ em này ở chỗ gốc, nhưng chỉ 10% sau khi dời. Với vật 5–9 điểm: 8/12 trẻ em thật so với 222/2.172 trẻ em chèn. Với vật 10–19 điểm: 4/5 so với 6/231. Phép thử cặp của `detcheck.py` trên người lớn không thấy khoảng hở này (68% so với 69%). Độ cao của điểm không giải thích được: đỉnh đám điểm cách đáy hộp 1,02 m ở trẻ em chèn và 1,10 m ở trẻ em thật. Khả năng còn lại là bối cảnh (trẻ em chèn bị đặt một mình giữa lòng đường, khác chỗ và vật xung quanh ở frame gốc) hoặc kiểu phân bố điểm; chưa kiểm chứng.
+2. **Lớp thường: detector pretrained mạnh hơn nhiều**, kể cả trên 14 scene nó chưa từng thấy (31 trong 45 scene thử nằm trong split train của nó). Model nhỏ của thí nghiệm này chỉ dùng để so A với C, không để so với detector công bố.
+3. **Trẻ em chèn bị nhận ra kém hơn nhiều so với trẻ em thật, ở cùng số điểm.** Trẻ em chèn ở `test_syn` chính là trẻ em của scene-0103 được dời sang chỗ khác. Detector pretrained tìm ra 71% số trẻ em này ở chỗ gốc, nhưng chỉ 10% sau khi dời. Với vật 5–9 điểm: 8/12 trẻ em thật so với 222/2.172 trẻ em chèn. Với vật 10–19 điểm: 4/5 so với 6/231. Phép thử cặp của `detcheck.py` trên người lớn không thấy khoảng hở này (68% so với 69%). Độ cao của điểm không giải thích được: đỉnh đám điểm cách đáy hộp 1,02 m ở trẻ em chèn và 1,10 m ở trẻ em thật. Khả năng còn lại là bối cảnh (trẻ em chèn bị đặt một mình giữa lòng đường, khác chỗ và vật xung quanh ở frame gốc) hoặc kiểu phân bố điểm; chưa kiểm chứng.
 
 Điểm 3 làm yếu kết quả trẻ em của nhánh C. Model có thể đã học dấu vết của trẻ em chèn chứ không phải hình dạng trẻ em. Điều đó khớp với việc nhánh C không cải thiện trên trẻ em thật.
 
@@ -692,7 +690,7 @@ python -I pillarnet.py demo --pack pack --models runs/A_s1/model.pt runs/C_s1/mo
 
 ## Mưa/sương mô phỏng có giúp detector trong mưa thật không
 
-Câu hỏi: model chỉ thấy trời khô, train thêm bản phủ mưa/sương của `weather.py`, có nhận diện tốt hơn trên scene **mưa thật** không, và có tụt trên trời khô không. Báo cáo đầy đủ: [docs/train-weather/BAO_CAO_TRAIN_THOI_TIET.md](docs/train-weather/BAO_CAO_TRAIN_THOI_TIET.md); số liệu: `docs/train-weather/data/luot3/`.
+Thí nghiệm này kiểm một model chỉ thấy trời khô, train thêm bản phủ mưa/sương của `weather.py`, có nhận diện tốt hơn trên scene mưa thật không và có tụt trên trời khô không. Báo cáo đầy đủ: [docs/train-weather/BAO_CAO_TRAIN_THOI_TIET.md](docs/train-weather/BAO_CAO_TRAIN_THOI_TIET.md); số liệu: `docs/train-weather/data/luot3/`.
 
 **Thiết lập (lượt 3, lượt chính):**
 

@@ -4,13 +4,9 @@
 
 ## 1. Bài toán
 
-- **Thiếu dữ liệu:** detector LiDAR cho xe tự lái cần dữ liệu có nhãn của các tình huống hiếm, như vật cản lạ, động vật, trẻ em, xe đi sai luật, mưa và sương. Thu thập và gán nhãn ngoài đời tốn kém và nguy hiểm. nuScenes không có con trâu bò nào.
-- **Đề bài:** chèn vật thể có nhãn (point cloud + cuboid) từ scene này sang scene khác, mô phỏng mưa và sương, rồi đo hai chỉ số:
-  - **Tỉ lệ scene hợp lệ:** scene sinh ra không có lỗi vật lý.
-  - **Số scene/giờ:** năng suất sinh dữ liệu.
-- **Mốc so sánh:**
-  - Baseline **B0** là GT-sampling, tức dán vật vào toạ độ cũ, không xét mặt đường hay che khuất.
-  - Pilot **P1** là cách của tool.
+Detector LiDAR cho xe tự lái cần dữ liệu có nhãn của các tình huống hiếm: vật cản lạ, động vật, trẻ em, xe đi sai luật, mưa, sương. Thu thập và gán nhãn những cảnh này ngoài đời tốn kém và nguy hiểm, và bộ dữ liệu công khai thường không có; nuScenes không có con trâu bò nào.
+
+Đề bài yêu cầu chèn vật thể có nhãn (point cloud và cuboid) từ scene này sang scene khác, mô phỏng mưa và sương, rồi đo hai chỉ số: tỉ lệ scene hợp lệ (scene sinh ra không có lỗi vật lý) và số scene mỗi giờ. Mốc so sánh là baseline B0, tức GT-sampling: dán vật vào toạ độ cũ, không xét mặt đường hay che khuất. Cách của tool gọi là pilot P1.
 
 ## 2. Người dùng và nhu cầu
 
@@ -49,7 +45,7 @@ Phần này là giả định của nhóm từ tính năng đã làm; chưa có 
 
 Chốt ngày 02/12/2026 và đã thống nhất với mentor.
 
-- **Hợp lệ** khi scene có ít nhất một vật chèn, và mọi vật chèn qua đủ 5 luật chặn:
+Một scene hợp lệ khi có ít nhất một vật chèn và mọi vật chèn qua đủ 5 luật chặn:
 
 | Mã | Luật |
 |---|---|
@@ -59,9 +55,7 @@ Chốt ngày 02/12/2026 và đã thống nhất với mentor.
 | E4 | Chỗ đặt không có vật cản trong scan gốc |
 | E5 | Còn ít nhất 1 điểm nhìn thấy sau che khuất |
 
-- **Cảnh báo, không làm mất hợp lệ:** W5 (ít điểm), W6 (mật độ lệch), W7 (thiếu bóng che), W8 (ngược chiều làn).
-- **Vật đặt tự do** (cảnh tai nạn) được miễn E1, E2, E4 và báo riêng.
-- Lý do chọn từng ngưỡng: README của tool, mục "Định nghĩa scene hợp lệ".
+Các mã W5 (ít điểm), W6 (mật độ lệch), W7 (thiếu bóng che) và W8 (ngược chiều làn) chỉ là cảnh báo, không làm mất hợp lệ. Vật đặt tự do trong cảnh tai nạn được miễn E1, E2, E4 và báo riêng. Lý do chọn từng ngưỡng nằm ở README của tool, mục "Định nghĩa scene hợp lệ".
 
 ## 6. Thiết kế thuật toán chèn (P1)
 
@@ -72,10 +66,7 @@ Chốt ngày 02/12/2026 và đã thống nhất với mentor.
 5. **Z-buffer hai chiều:** xoá điểm của vật bị che, và xoá điểm scene nằm trong bóng của vật.
 6. Mỗi vật thử tối đa 20 góc; vị trí bị loại được ghi lý do.
 
-**Nguồn mặt đất và vùng lái được:**
-- có bản đồ nuScenes: dùng bản đồ;
-- có lidarseg: dùng nhãn mặt đường;
-- không có cả hai: ước lượng hình học từ point cloud, có chặn bờ vỉa hè.
+Mặt đất và vùng lái được lấy từ bản đồ nuScenes nếu có, từ nhãn mặt đường của lidarseg nếu không có bản đồ, và nếu thiếu cả hai thì ước lượng hình học từ chính point cloud (có chặn bờ vỉa hè).
 
 ## 7. Thiết kế mô phỏng thời tiết
 
@@ -85,10 +76,7 @@ Chốt ngày 02/12/2026 và đã thống nhất với mentor.
 
 ## 8. Thiết kế tạo cảnh từ câu lệnh
 
-- Câu mô tả → AI viết **bản mô tả cảnh** (`scenarios/*.json`). Bản này ghi chọn frame nào, vật gì, bao nhiêu, đặt theo vùng (làn, lề, cắt ngang đường), đứng yên hay di chuyển, thời tiết gì.
-- `scenespec.py` dịch bản mô tả thành vị trí đặt, rồi gọi nhân chèn. Mọi luật vật lý vẫn do nhân quyết định, không do AI.
-- Có 12 bản mô tả mẫu, ví dụ: gia súc qua đường, trẻ em sau xe đỗ, xe ngược chiều, xe máy dày đặc, mưa trong phố.
-- Đặc tả chi tiết: [`2026-12-04-ai-scene-spec-mcp-design.md`](../source-tool/lidar-scene-studio/docs/superpowers/specs/2026-12-04-ai-scene-spec-mcp-design.md).
+Từ câu mô tả của người dùng, AI viết một bản mô tả cảnh (`scenarios/*.json`): chọn frame nào, chèn vật gì, bao nhiêu, đặt theo vùng (làn, lề, cắt ngang đường), đứng yên hay di chuyển, thời tiết gì. `scenespec.py` dịch bản mô tả thành vị trí đặt rồi gọi nhân chèn, nên mọi luật vật lý vẫn do nhân quyết định chứ không do AI. Repo có 12 bản mô tả mẫu, ví dụ gia súc qua đường, trẻ em sau xe đỗ, xe ngược chiều, xe máy dày đặc, mưa trong phố. Đặc tả chi tiết: [`2026-12-04-ai-scene-spec-mcp-design.md`](../source-tool/lidar-scene-studio/docs/superpowers/specs/2026-12-04-ai-scene-spec-mcp-design.md).
 
 ## 9. Quyết định thiết kế chính
 
