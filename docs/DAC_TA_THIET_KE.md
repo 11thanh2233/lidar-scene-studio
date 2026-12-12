@@ -14,7 +14,7 @@ Detector LiDAR cho xe tự lái cần dữ liệu có nhãn của các tình hu�
 |---|---|---|
 | Kỹ sư dữ liệu / perception | Sinh hàng loạt scene có tình huống hiếm để train hoặc kiểm thử detector | Tạo lô, cân bằng lớp, bản mô tả cảnh, thời tiết |
 | Người gán nhãn / reviewer | Kiểm nhanh dữ liệu sinh ra có đúng không | Checker E/W, trang duyệt mù, xuất CVAT |
-| Người không viết code | Tạo cảnh bằng một câu mô tả | AI Prompter, nút cảnh mẫu, bản web không cần cài |
+| Người không viết code / researcher| Tạo cảnh bằng một câu mô tả | AI Prompter, nút cảnh mẫu, bản web không cần cài |
 
 Phần này là giả định của nhóm từ tính năng đã làm; chưa có phỏng vấn người dùng.
 
