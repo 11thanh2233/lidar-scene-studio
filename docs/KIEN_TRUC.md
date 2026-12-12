@@ -65,7 +65,7 @@ flowchart TB
 | Kiểm tra hợp lệ | `validate.py` | Mã chặn E1–E5 và cảnh báo W5–W8; sinh scene bẫy để đo checker |
 | Xuất nhãn | `cvatio.py`, `tools.py cvat` | Gói task CVAT 3D và nhãn Datumaro |
 | Bản desktop | `desktop.py`, `app.py`, `app.html`, `ui/` | Cửa sổ pywebview bọc máy chủ HTTP nội bộ (cổng 8932). Đóng gói exe bằng PyInstaller (`desktop/studio.spec`) và bộ cài Inno Setup |
-| Bản web | `web/` (`index.html`, `app.js`, `worker.js`, `py/`) | Trang tĩnh. Pyodide chạy nhân trong Web Worker, không có code phía máy chủ. Triển khai lên Cloudflare Workers (`wrangler.jsonc`) |
+| Bản web | `web/` (`index.html`, `app.js`, `worker.js`, `py/`) | Trang tĩnh. Pyodide chạy nhân trong Web Worker. Triển khai lên Cloudflare Workers (`wrangler.jsonc`) |
 | Cảnh hiếm từ câu lệnh | `prompter.py`, `assistant.py`, `scenespec.py`, `scenarios/*.json`, `mcp_server.py` | Câu mô tả → bản mô tả cảnh JSON → vị trí đặt → lô dữ liệu |
 | Đo lường và kiểm chứng | `tools.py`, `verify.py`, `detcheck.py`, `rarity.py`, `calib_rain.py`, `docs/fog-validation/` | Báo cáo B0/P1, duyệt mù, độ chính xác khi không có bản đồ, detector độc lập, độ hiếm, hiệu chỉnh mưa, đối chiếu sương |
 | Chèn đồng bộ ảnh camera (thử nghiệm) | [`p1_p2/`](../p1_p2/) | Ghép vật chèn lên 6 ảnh camera; launcher riêng ở cổng 8941, vá giao diện lúc chạy, không sửa file của Studio |
