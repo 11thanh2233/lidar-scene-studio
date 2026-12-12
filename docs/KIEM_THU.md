@@ -21,7 +21,7 @@ Không cần dataset: các bài thử dựng dữ liệu giả ngay trong code.
 
 Phần chèn đồng bộ ảnh camera ([`p1_p2/`](../p1_p2/)) có 8 bài thử riêng: `test_integration.py`, `test_occlusion.py`, `test_ground_quality.py`, `test_strict_review.py`, `test_best_layouts.py`, `test_lan_host.py`, `test_lidar_first.py`, `test_real_nuscenes.py`. `test_lidar_first.py` cần Blender, `test_real_nuscenes.py` cần dữ liệu nuScenes và tham số `--out`. Sáu bài còn lại chạy trên dữ liệu giả (không cần AI, nuScenes hay máy chủ CVAT) và đã đạt ở lần chạy gần nhất trong lúc phát triển. Cách chạy: [`p1_p2/README.md`](../p1_p2/README.md).
 
-Bản cài Windows 0.7.0 (12/12/2026) qua selfcheck trước khi build; exe khởi động được, máy chủ trả về `version 0.7.0`, và module thời tiết trong exe là bản mới nhất.
+Bản cài Windows 0.7.0 qua selfcheck trước khi build; exe khởi động được, máy chủ trả về `version 0.7.0`, và module thời tiết trong exe là bản mới nhất.
 
 ## 2. Kiểm thử chất lượng đầu ra
 
