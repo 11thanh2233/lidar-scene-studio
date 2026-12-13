@@ -1,4 +1,4 @@
-/* datasets.js: generated datasets (batches). Start one from the open project or from an AI spec, follow it,
+/* datasets.js: generated datasets (batches). Start one from the open project, from an AI spec or at random, follow it,
    read what was asked versus what was obtained, export, or reopen it in the editor. */
 import { S, on, emit, api, fail, save, wire, pendingAll } from "./store.js";
 import { el, clear, btn, icon, t, fmt, LANG, dialog, confirmBox, toast, field } from "./ui.js";
@@ -28,19 +28,30 @@ export async function createRun({ spec } = {}) {
   const form = el("form", { class: "stack", onsubmit: (e) => e.preventDefault() },
     radio("manual", t("Đúng những gì đang có trong dự án", "Exactly what is in the project"), nFrames ? t("{f} frame, {o} vật, thời tiết: {w}. Kết quả khớp với những gì bạn thấy trong editor.", "{f} frames, {o} objects, weather: {w}. The result matches what you see in the editor.", { f: nFrames, o: nObj, w: WXN[S.doc.weather.model] })
       + (waiting ? t(" {n} đề xuất AI chưa duyệt sẽ không được đưa vào.", " {n} unreviewed AI proposals are left out.", { n: waiting }) : "") : t("Dự án chưa có vật nào được giữ.", "The project has no kept objects yet."), !nFrames),
-    radio("spec", t("Nhân rộng theo bản mô tả của AI", "Scale up from the AI spec"), spec ? t("{s} cảnh × {l} frame: máy tự chọn cảnh khớp và tìm chỗ đặt. Sửa tay trong dự án không được mang theo.", "{s} scenes × {l} frame(s): the engine picks matching scenes and finds spots. Hand edits in the project are not carried over.", { s: fs.scenes ?? 30, l: fs.length ?? 1 }) : t("Chưa có bản mô tả. Viết câu lệnh ở khung AI trước.", "No spec yet. Write a prompt in the AI panel first."), !spec));
+    radio("spec", t("Nhân rộng theo bản mô tả của AI", "Scale up from the AI spec"), spec ? t("{s} cảnh × {l} frame: máy tự chọn cảnh khớp và tìm chỗ đặt. Sửa tay trong dự án không được mang theo.", "{s} scenes × {l} frame(s): the engine picks matching scenes and finds spots. Hand edits in the project are not carried over.", { s: fs.scenes ?? 30, l: fs.length ?? 1 }) : t("Chưa có bản mô tả. Viết câu lệnh ở khung AI trước.", "No spec yet. Write a prompt in the AI panel first."), !spec),
+    radio("random", t("Ngẫu nhiên: máy tự đặt vật", "Random: the engine places the objects"), t("Máy chọn cảnh và chỗ đặt theo luật. Thời tiết ({w}) và hạt giống ({s}) lấy từ dự án.", "The engine picks the scenes and the spots by rule. Weather ({w}) and seed ({s}) come from the project.", { w: WXN[S.doc.weather.model], s: S.doc.seed })));
+  const int = (name, value, max) => el("input", { type: "number", name, min: 1, max, value, required: true, inputmode: "numeric" });
+  const k = int("k", 3, 6), targets = int("targets", Math.min(30, S.frames.length), S.frames.length);
+  const rnd = el("div", { class: "stack", hidden: true },
+    el("div", { class: "grid2" }, field(t("Số vật mỗi cảnh", "Objects per scene"), k, t("1 đến 6", "1 to 6")), field(t("Số cảnh", "Scenes"), targets)),
+    el("fieldset", { class: "srcs" }, el("legend", { text: t("Chỉ chèn các lớp sau (không chọn lớp nào = mọi lớp)", "Insert only these classes (none ticked = every class)") }),
+      el("div", { class: "row wrap" }, S.classes.map((c) => el("label", { class: "check" }, el("input", { type: "checkbox", name: "labels", value: c.label }), c.label)))));
+  form.append(rnd);
+  form.addEventListener("change", () => { rnd.hidden = form.elements.src.value !== "random"; });   // hidden fields leave the tab order
   const name = el("input", { type: "text", maxlength: 60, required: true, value: (spec?.name || S.doc.title || "").slice(0, 60) });
   form.append(field(t("Tên bộ dữ liệu", "Dataset name"), name));
   const pick = form.querySelector(`input[value=${spec && (fromAI || !nFrames) ? "spec" : "manual"}]`);
   if (pick && !pick.disabled) pick.checked = true;
+  else { form.elements.src.value = "random"; rnd.hidden = false; }   // nothing in the project and no spec: random is the only way left
   const ok = await dialog({ title: t("Tạo bộ dữ liệu", "Generate dataset"), body: [form],
-    actions: [{ label: t("Huỷ", "Cancel"), run: (d) => { d.close(); return false; } }, { label: t("Bắt đầu", "Start"), cls: "primary", run: () => { if (!form.querySelector("input:checked") || !name.reportValidity()) return false; } }] });
+    actions: [{ label: t("Huỷ", "Cancel"), run: (d) => { d.close(); return false; } }, { label: t("Bắt đầu", "Start"), cls: "primary", run: () => { if (!form.elements.src.value || !name.reportValidity() || form.elements.src.value === "random" && !(k.reportValidity() && targets.reportValidity())) return false; } }] });
   if (!ok) return;
-  const src = form.querySelector("input:checked").value, w = S.doc.weather;
+  const src = form.elements.src.value, w = S.doc.weather;
   try {
     await save();
     const { model, ...rest } = w;
-    const run = await api("runs", src === "spec" ? { dataset: S.dataset, name: name.value.trim(), spec } : { dataset: S.dataset, name: name.value.trim(), manual: kept, seed: S.doc.seed, weather: model, ...rest });
+    const base = { dataset: S.dataset, name: name.value.trim() }, wx = { seed: S.doc.seed, weather: model, ...rest };
+    const run = await api("runs", src === "spec" ? { ...base, spec } : src === "random" ? { ...base, ...wx, mode: "p1", k: k.valueAsNumber, targets: targets.valueAsNumber, labels: new FormData(form).getAll("labels") } : { ...base, ...wx, manual: kept });
     cur = run.id; detail = null;
     ctx.setMode("datasets"); ctx.watchJob(); refreshRuns();
   } catch (e) { fail(e); }
