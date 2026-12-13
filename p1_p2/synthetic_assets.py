@@ -79,7 +79,7 @@ class SyntheticAssets:
         row = self.catalog.get(label, {}).get(name, {})
         if row.get("status") not in AVAILABLE:
             raise ValueError("ASSET_NOT_AVAILABLE_FOR_SYNTHETIC_CLASS")
-        if label in SOURCES:
+        if label in SOURCES and name == SOURCES[label][0]:   # a class can also have audited extra models; those load by name below
             return animal_asset(label)
         if label == CARGO_CLASS:
             return self.cargo_assemblies[name]

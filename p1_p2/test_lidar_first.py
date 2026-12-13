@@ -37,7 +37,12 @@ def main():
                 assert draft.get("p1p2_draft") and "p1p2_token" not in draft, "the LiDAR step must not make a camera snapshot"
                 assert draft["after"] == two[0]["after"] and draft["picks"] == two[0]["picks"], "point cloud of the LiDAR step differs from the final one"
                 assert json.dumps(one, sort_keys=True, default=str) == json.dumps(two, sort_keys=True, default=str), "two steps differ from one full request"
+                assert picks is not layouts[0] or two[0]["picks"][0].get("placed"), "nothing placed: point P1P2_ASSETS at the GLB folder (default: assets/ at the repo root)"
                 print("ok", weather, [p.get("placed") for p in two[0]["picks"]])
+        for name in ("", "Gerobak_Lumpia", "Mobile_Street_Coffee_Kiosk"):   # a class with two models: each name loads its own model
+            row = play(mesh, q([{"label": "vendor_cart", "x": -0.87, "y": 11.05, "yaw": None, "asset": name}], "none", "lidar"))["picks"][0]
+            assert not row.get("placed") or not name or row["asset"] == name, f"asked for {name}, got {row.get('asset')}"
+            print("ok vendor_cart", name or "(any)", row.get("placed"), row.get("asset"))
     finally:
         bridge.close()
     print("test_lidar_first: ok")
