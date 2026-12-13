@@ -9,6 +9,7 @@ cp -r ui "$OUT/ui"
 cp webstudio/sw.js webstudio/engine.js webstudio/boot.js "$OUT/"
 PY="webhost app adapters assistant components core cvatio insert maps mesh nd prompter scenespec support tools validate weather webapi"
 for m in $PY; do cp "$m.py" "$OUT/app/"; done
+cp webstudio/p1p2web.py "$OUT/app/"
 cp -r meshes scenarios "$OUT/app/"
 cp app.html "$OUT/app/"
 # trang: giao diện chỉ nạp sau khi boot.js nối xong service worker và engine

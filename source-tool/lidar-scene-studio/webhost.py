@@ -11,6 +11,7 @@ import threading
 threading.Thread.start = lambda self: self.run()   # ponytail: Pyodide không có luồng; việc nền chạy đồng bộ
 
 import app
+import p1p2web
 
 # ---- mạng: trình duyệt không mở được socket, nên urllib đi bằng XMLHttpRequest đồng bộ (được phép trong Web Worker).
 # Máy chủ ngoài đi qua /proxy của gate.js (trình duyệt chặn gọi thẳng vì CORS); "studio.local" là chính trang (Workers AI ở /ai/v1).
@@ -57,7 +58,7 @@ def _urlopen(req, data=None, timeout=None, **_):
 
 
 urllib.request.urlopen = _urlopen
-for _p in ("claude-cli", "codex-cli"):   # cần chạy chương trình trên máy: không có trên web
+for _p in ("claude-cli", "codex-cli", "ollama"):   # chạy trên máy người dùng: trang web không gọi tới được
     app.prompter.PROVIDERS.pop(_p, None)
 
 
@@ -96,6 +97,14 @@ def boot():
 
 def handle(method: str, path: str, body: bytes = b"", lang: str = "vi"):
     """(mã HTTP, thân, kiểu nội dung, header thêm) cho một yêu cầu /api/... hoặc /classic."""
+    if path.startswith("/api/p1p2/"):   # P1–P2 bản web (webstudio/p1p2web.py)
+        return (*p1p2web.handle(method, path), [])
     r = _Req(method, path, bytes(body), lang)
     r.route(method)
-    return r.res or (404, b"{}", "application/json", [])
+    res = r.res or (404, b"{}", "application/json", [])
+    if res[0] == 200 and path.startswith("/api/play?") and "mode=manual" in path:   # frame có vật chèn: kèm mã ảnh ghép camera
+        out = json.loads(res[1])
+        if out.get("cams"):
+            out["p1p2_token"] = p1p2web.remember(path.partition("?")[2])
+            res = (200, json.dumps(out, ensure_ascii=False).encode(), *res[2:])
+    return res
