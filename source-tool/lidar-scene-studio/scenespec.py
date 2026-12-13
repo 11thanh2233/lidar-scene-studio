@@ -387,8 +387,11 @@ def arc(x, y, yaw, u, k=0.0):
 class Ctx:
     """Thứ dùng chung khi biên dịch một bản mô tả: dữ liệu, kho vật, và mặt đất đã dựng của các frame vừa xem."""
 
-    def __init__(self, spec, ds, bank):
-        self.spec, self.ds, self.bank = spec, ds, bank
+    def __init__(self, spec, ds, bank, gate=None, existing=None):
+        """gate(fid, picks) -> {chỉ số pick: lý do}: phép kiểm thêm của editor (app.editor_gate: thời tiết của tài
+        liệu); vật nào gate từ chối thì coi như không đặt được. existing = {id frame: [vật đã có trong tài liệu]}: vật
+        mới phải hợp lệ khi đứng cùng các vật đó."""
+        self.spec, self.ds, self.bank, self.gate, self.existing = spec, ds, bank, gate, existing or {}
         self.freq, self.seed, self.fwd = Counter(d["box"]["label"] for d in bank), int(spec.get("seed", 42)), forward_yaw(ds)
 
     def look(self, fr):
@@ -448,9 +451,10 @@ def _memo_ground(ctx):
         insert.ground = old
 
 
-def audit(ctx, fid, picks) -> list[tuple[bool, dict, float]]:
+def audit(ctx, fid, picks, last=False) -> list[tuple[bool, dict, float]]:
     """Đặt cả danh sách vào frame rồi chấm từng vật bằng checker của validate.py. Trả [(đạt, lý do, phần điểm còn thấy)]
-    theo thứ tự picks."""
+    theo thứ tự picks. Có ctx.gate thì vật đã đạt còn phải qua gate (đắt hơn nên gọi sau). last=True: bên gọi chỉ đọc
+    vật cuối, nên vật cuối trượt ở đây thì khỏi hỏi gate."""
     log = []
     scene, boxes, _ = insert.insert_one(ctx.ds, fid, ctx.bank, ctx.freq, "p1", 0, ctx.seed, picks=picks, log=log)
     seen = {b["pick"]: b.get("seen", 1.0) for b in boxes if b.get("synthetic")}
@@ -462,6 +466,10 @@ def audit(ctx, fid, picks) -> list[tuple[bool, dict, float]]:
             bad = [c for c in codes if c.startswith("E")]
             if bad:
                 out[b["pick"]] = (False, dict.fromkeys(bad, 1), out[b["pick"]][2])
+    if ctx.gate and any(ok for ok, _, _ in (out[-1:] if last else out)):
+        for i, w in ctx.gate(fid, picks).items():
+            if out[i][0]:
+                out[i] = (False, dict(w), out[i][2])
     return out
 
 
@@ -493,6 +501,7 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             why["no_cover"] += 1
             return None
         vis = hb.get("visible", (0.25, 0.7))
+    base = None   # kết quả chấm các vật đã có, tính một lần khi có ô đầu tiên đạt
     for x, y in xy[rng.permutation(len(xy))[:TRIES * (5 if hb else 3 if reach else 1)]]:   # ô trong bóng: phần lớn bị loại ngay ở phép kiểm đường đi (rẻ), nên thử nhiều hơn
         x, y = round(float(x + rng.uniform(-0.4, 0.4)), 2), round(float(y + rng.uniform(-0.4, 0.4)), 2)
         t = {"x": x, "y": y, "label": o["label"],
@@ -519,7 +528,13 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             if np.hypot(*(at - ego).T).min() < EGO_GAP:
                 why["ego_path"] += 1
                 continue
-        ok, w, seen = audit(ctx, fid, [*existing, t])[-1]
+        res = audit(ctx, fid, [*existing, t], last=True)
+        ok, w, seen = res[-1]
+        if ok and existing:   # vật mới không được làm hỏng vật đang hợp lệ (che hết điểm của nó, đẩy nó ra khỏi kết quả)
+            base = audit(ctx, fid, existing) if base is None else base
+            hurt = next((r[1] for b, r in zip(base, res) if b[0] and not r[0]), None)
+            if hurt is not None:
+                ok, w = False, hurt or {"occluded": 1}
         if ok and hb and not vis[0] <= seen <= vis[1]:
             ok, w = False, {"too_visible" if seen > vis[1] else "occluded": 1}
         if ok:
@@ -699,9 +714,9 @@ def place_scene(ctx, seq, rng, why):
     if len(seq) > 1:   # đường đi của xe mang cảm biến trong hệ của frame đầu
         R0, t0 = np.array(ds["frames"][f0]["pose"]["R"]), np.array(ds["frames"][f0]["pose"]["t"])
         ego = np.array([(R0.T @ (np.array(ds["frames"][k]["pose"]["t"]) - t0))[:2] for k in seq])
-    first = []   # (chỉ số mục objects, vị trí ở frame đầu)
+    first, have = [], ctx.existing   # (chỉ số mục objects, vị trí ở frame đầu); have: vật đã có trong tài liệu, theo frame
     for oi, o in enumerate(objects):
-        got = place_all(ctx, f0, o, [p for _, p in first], rng, why, drive, travel(ds, seq, o) * (1 + PACE), ego, seq)   # kiểm cả quãng của thành viên đi nhanh nhất
+        got = place_all(ctx, f0, o, [*have.get(f0, []), *(p for _, p in first)], rng, why, drive, travel(ds, seq, o) * (1 + PACE), ego, seq)   # kiểm cả quãng của thành viên đi nhanh nhất
         if not got:
             return None, f"không đặt đủ '{o['label']}' ở vùng {o.get('where', {}).get('zone', 'road')}"
         first += [(oi, p) for p in got]
@@ -713,30 +728,31 @@ def place_scene(ctx, seq, rng, why):
     pace = [1.0 if lead[oi] == i else float(np.random.default_rng(base + i).uniform(1 - PACE, 1 + PACE)) for i, (oi, _) in enumerate(first)]
     tracks = [(oi, track(ctx, seq, p, objects[oi], base + i, pace[i])) for i, (oi, p) in enumerate(first)]
     seen = lambda p: max(abs(p["x"]), abs(p["y"])) <= VIEW_M
-    hits, bad = [0] * len(tracks), [Counter() for _ in tracks]
+    good, bad = [set() for _ in tracks], [Counter() for _ in tracks]   # frame vật đạt, lý do ở các frame trượt
     for fid in seq:
         idx = [i for i, (_, tr) in enumerate(tracks) if fid in tr and seen(tr[fid])]
-        for i, (ok, w, _) in zip(idx, audit(ctx, fid, [tracks[i][1][fid] for i in idx])):
+        old = have.get(fid, [])
+        for i, (ok, w, _) in zip(idx, audit(ctx, fid, [*old, *(tracks[i][1][fid] for i in idx)])[len(old):]):
             p = tracks[i][1][fid]
             if ok and "free" not in p and travel(ds, seq, objects[tracks[i][0]]) and not seated(ctx, fid, box_of(ctx, p)):
                 ok, w = False, {"no_ground": 1}   # vật di chuyển: ở frame này LiDAR không thấy đủ mặt đường dưới nó
-            hits[i] += ok
+            good[i].update([fid] if ok else [])
             bad[i].update({} if ok else w)
-    keep = [i for i in range(len(tracks)) if 2 * hits[i] >= len(seq) and set(bad[i]) <= {"occluded"}]
+    keep = [i for i in range(len(tracks)) if 2 * len(good[i]) >= len(seq) and set(bad[i]) <= {"occluded"}]
     for i in set(range(len(tracks))) - set(keep):
         why.update(bad[i] or {"out_of_view": 1})
     for oi, o in enumerate(objects):
         if sum(tracks[i][0] == oi for i in keep) < _span(o.get("count", 1), 1, MAX_PICKS)[0]:
             return None, f"'{o['label']}' không giữ được qua {len(seq)} frame: {dict(sum((bad[i] for i, t in enumerate(tracks) if t[0] == oi), Counter())) or 'ra ngoài tầm'}"
-    return {fid: [tracks[i][1][fid] for i in keep if fid in tracks[i][1] and seen(tracks[i][1][fid])] for fid in seq}, None
+    return {fid: [tracks[i][1][fid] for i in keep if fid in good[i]] for fid in seq}, None   # frame vật bị che hết thì không ghi vật ở frame đó
 
 
 # ---------------------------------------------------------------- biên dịch
-def compile_spec(spec, ds, bank=None, tick=None) -> dict:
+def compile_spec(spec, ds, bank=None, tick=None, gate=None, existing=None) -> dict:
     """Bản mô tả -> {"manual": {id frame: [vị trí đặt tay]}, "weather": tham số, "report": yêu cầu so với thực tế}.
 
     manual đúng dạng app.start_run nhận ở trường `manual`. Cảnh không đạt số vật tối thiểu thì bỏ và lấy cảnh ứng viên
-    kế tiếp, tới khi đủ frames.scenes hoặc hết ứng viên. tick(): gọi sau mỗi cảnh đã thử.
+    kế tiếp, tới khi đủ frames.scenes hoặc hết ứng viên. tick(): gọi sau mỗi cảnh đã thử. gate, existing: xem Ctx.
     """
     errors = validate_spec(spec, ds)
     if errors:
@@ -746,7 +762,7 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
     want, need = int(fs.get("scenes", 30)), fs.get("where", {}).get("min_road_m2")
     objects = spec.get("objects", [])
     need_bank = any(o["label"] not in mesh.names() for o in objects)   # vật từ mô hình 3D không cần kho vật nguồn
-    ctx = Ctx(spec, ds, insert.build_bank(ds) if bank is None and need_bank else bank or [])
+    ctx = Ctx(spec, ds, insert.build_bank(ds) if bank is None and need_bank else bank or [], gate, existing)
     cand = candidates(spec, ds)
     manual, dropped, why, scenes, small, fails = {}, [], Counter(), 0, 0, 0
     with _memo_ground(ctx):
@@ -787,10 +803,10 @@ def compile_spec(spec, ds, bank=None, tick=None) -> dict:
     return {"manual": manual, "weather": weather_of(spec), "report": report}
 
 
-def preview(spec, ds, bank=None, n: int = 3) -> dict:
+def preview(spec, ds, bank=None, n: int = 3, gate=None, existing=None) -> dict:
     """Biên dịch thử n cảnh đầu. Dùng để xem bản mô tả có đặt được không trước khi chạy cả lô."""
     fs = dict(spec.get("frames", {}))
-    return compile_spec(dict(spec, frames=dict(fs, scenes=min(n, int(fs.get("scenes", 30))))), ds, bank)
+    return compile_spec(dict(spec, frames=dict(fs, scenes=min(n, int(fs.get("scenes", 30))))), ds, bank, gate=gate, existing=existing)
 
 
 def run(spec, ds, out: Path, bank=None, tick=None) -> dict:
@@ -938,6 +954,14 @@ def demo():
     # vật che nằm ngoài khoảng cách yêu cầu: không còn ô nào trong bóng, lý do no_cover
     res = compile_spec({**hide, "objects": [dict(cow, where={"zone": "road", "range": [25, 40], "hidden_by": {"label": "car"}})]}, park, [])
     assert res["report"]["scenes"] == 0 and res["report"]["rejects"]["no_cover"]
+
+    # 5 vật đưa vào editor phải hợp lệ. Vật đã có trong tài liệu: đàn mới đặt thêm vào cùng frame không đè lên đàn cũ.
+    # Gate của editor: vật gate từ chối thì không được trả về (gate giả ở đây từ chối mọi vật bên trái xe)
+    f0, old = next(iter(compile_spec(herd, ds, [])["manual"].items()))
+    res = compile_spec(herd, ds, [], existing={f0: old})
+    assert len(res["manual"][f0]) == 4 and all(ok for ok, _, _ in audit(ctx, f0, [*old, *res["manual"][f0]]))
+    res = compile_spec(herd, ds, [], gate=lambda fid, picks: {i: {"gate": 1} for i, q in enumerate(picks) if q["x"] < 0})
+    assert res["report"]["scenes"] == 2 and all(q["x"] >= 0 for v in res["manual"].values() for q in v) and res["report"]["rejects"]["gate"]
     print("scenespec.py: ok")
 
 

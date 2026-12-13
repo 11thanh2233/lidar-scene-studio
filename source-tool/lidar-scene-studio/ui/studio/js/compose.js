@@ -223,7 +223,7 @@ function renderLibrary() {
     auto.setAttribute("aria-busy", "true");
     try {
       const n = Number(count.value);
-      const r = await api("place", { dataset: S.dataset, scene: S.fid, seed: S.doc.seed + picks().length, existing: picks().map(wire),
+      const r = await api("place", { dataset: S.dataset, scene: S.fid, seed: S.doc.seed, weather: S.doc.weather, existing: picks().map(wire),   // the document's seed and weather: the engine checks each object exactly as this frame will draw it
         object: { label: S.label, count: [1, n], where: { zone: zone.value, range: [Number(r0.value), Number(r1.value)] }, ...(S.place.pose ? { pose: S.place.pose } : {}) } });
       if (!r.picks.length) return toast("err", t("Không đặt được vật nào: ", "Nothing could be placed: ") + (Object.keys(r.rejects).map(why).join("; ") || t("vùng này không có chỗ trống", "no room in this zone")));
       commit(t("đặt tự động {n} {l}", "auto-place {n} {l}", { n: r.picks.length, l: S.label }), (d) => { (d.frames[S.fid] ||= []).push(...r.picks.map((p) => ({ ...p, id: newId(), author: "human" }))); });

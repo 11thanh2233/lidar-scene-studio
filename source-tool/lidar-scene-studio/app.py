@@ -349,9 +349,10 @@ def ds_brief(name: str) -> dict:
     return cached(("brief", name), ds_path(name), make)
 
 
-def spec_bank(name: str, spec: dict) -> list:
-    """Kho vật cho một bản mô tả: bản chỉ dùng mô hình 3D thì không cần dựng kho."""
-    need = any(isinstance(o, dict) and o.get("label") not in mesh.names() for o in spec.get("objects") or [])
+def spec_bank(name: str, spec: dict, have=()) -> list:
+    """Kho vật cho một bản mô tả: bản chỉ dùng mô hình 3D thì không cần dựng kho. have: các vật đã có trong tài liệu;
+    vật cắt từ dữ liệu thật trong đó cũng cần kho, nếu không lúc chấm chúng không đặt được và vật mới đè lên chúng."""
+    need = any(isinstance(o, dict) and o.get("label") not in mesh.names() for o in [*(spec.get("objects") or []), *have])
     return get_bank(name)[0] if need else []
 
 
@@ -409,20 +410,56 @@ def spec_reference() -> dict:
             "scenarios": [{"file": f.name, "spec": json.loads(f.read_text(encoding="utf-8"))} for f in sorted(SCENARIOS.glob("*.json"))]}
 
 
+def editor_gate(name: str, wx: dict, seed: int):
+    """Phép kiểm cuối cho vật mà Đặt tự động và AI Prompter đưa vào editor: chạy đúng phép tính Thử nhanh sẽ vẽ, với thời
+    tiết và seed của tài liệu, để vật đã đưa vào thì hiện là hợp lệ (đặt được, không mã E). Trả hàm cho scenespec.Ctx,
+    hoặc None khi trời quang: lúc đó scenespec.audit đã là đúng phép tính đó."""
+    if wx["model"] == "none":
+        return None
+
+    def gate(fid, picks):   # mưa, sương, lỗi cảm biến có thể xoá hết điểm của vật vừa đặt
+        pts0, g, scene, boxes, _, _, log, _ = play_compute(name, fid, "manual", wx, 0, seed, None, picks)
+        bad = {i: l["why"] or {"occluded": 1} for i, l in enumerate(log) if not l["placed"]}
+        obst, left = pts0[g.h > OBST_H[0]], set()
+        for i, b in enumerate(boxes):
+            if b.get("synthetic"):
+                left.add(b["pick"])
+                err = [c for c in validate.check_box(b, [o for j, o in enumerate(boxes) if j != i], g, obst, scene, {})[0] if c.startswith("E")]
+                if err:
+                    bad[b["pick"]] = dict.fromkeys(err, 1)
+        bad.update({i: {"E5_empty": 1} for i in range(len(picks)) if i not in left and i not in bad})   # hộp bị bỏ vì hết điểm
+        return bad
+    return gate
+
+
+def doc_weather(wx) -> dict:
+    """Thời tiết của tài liệu ({model, rate, ...} như giao diện giữ) -> dạng weather_args."""
+    wx = wx if isinstance(wx, dict) else {}
+    return weather_args({**wx, "weather": wx.get("model", "none")})
+
+
 def spec_preview(body: dict) -> dict:
+    """editor=True (giao diện và ô câu lệnh gửi): kết quả sẽ vào editor, nên vật phải qua editor_gate và phải hợp lệ khi
+    đứng cùng các vật đã có trong tài liệu (existing = {id frame: [picks]}). MCP và lô thì không: lô chấm bằng validate."""
     name, spec = body.get("dataset", ""), body.get("spec")
     ds = get_ds(name)
     errors = scenespec.validate_spec(spec, ds)
     if errors:
         return {"errors": errors}
-    res = scenespec.preview(spec, ds, spec_bank(name, spec), int(num(body, "scenes", 3, 1, 10)))
+    gate, have = None, {}
+    if body.get("editor"):
+        gate = editor_gate(name, scenespec.weather_of(spec), int(num(spec, "seed", 42, 0, 10 ** 6)))
+        old = body.get("existing") if isinstance(body.get("existing"), dict) else {}
+        have = {fid: picks_arg(name, v) for fid, v in old.items() if fid in ds["frames"] and v}
+    bank = spec_bank(name, spec, [p for v in have.values() for p in v])
+    res = scenespec.preview(spec, ds, bank, int(num(body, "scenes", 3, 1, 10)), gate, have)
     return {"errors": [], **res}
 
 
 PROMPT = {"busy": False, "log": [], "result": None, "error": None}   # ô câu lệnh: một yêu cầu một lúc, giao diện hỏi tiến độ
 
 
-def prompt_tool(dataset: str, name: str, inp: dict) -> dict:
+def prompt_tool(dataset: str, name: str, inp: dict, existing=None) -> dict:
     """Công cụ cho Claude trong ô câu lệnh: cùng phép tính với MCP, bộ dữ liệu cố định theo lựa chọn của người dùng."""
     if name == "describe_dataset":
         return ds_brief(dataset)
@@ -434,8 +471,10 @@ def prompt_tool(dataset: str, name: str, inp: dict) -> dict:
         with COMPUTE:
             return frame_brief(dataset, str(inp.get("frame", "")))
     if name in ("preview_spec", "submit_spec"):
+        inp = {**inp, "existing": existing}   # vật đã có trong tài liệu của người dùng, không phải thứ model gửi
         with COMPUTE:
-            res = spec_preview({"dataset": dataset, "spec": inp.get("spec"), "scenes": inp.get("scenes", 2 if name == "submit_spec" else 3)})
+            res = spec_preview({"dataset": dataset, "spec": inp.get("spec"), "scenes": inp.get("scenes", 2 if name == "submit_spec" else 3),
+                                "editor": True, "existing": inp.get("existing")})
         if res["errors"]:
             return {"accepted": False, "errors": res["errors"]}
         first = next(iter(res["manual"].items()), None)   # một frame mẫu là đủ để đọc; toàn bộ vị trí thì dài vô ích
@@ -498,6 +537,7 @@ def run_prompt(body: dict) -> dict:
         raise Oops("Câu lệnh cần 3 đến 2000 ký tự.", "The prompt needs 3 to 2000 characters.")
     if PROMPT["busy"]:
         raise Oops("Đang xử lý một câu lệnh khác.", "Another prompt is still running.")
+    existing = body.get("existing")   # vật đã có trong tài liệu: vật AI đặt thêm phải hợp lệ khi đứng cùng chúng
     base = body.get("spec") if isinstance(body.get("spec"), dict) else None   # câu lệnh nối tiếp: sửa bản mô tả đang có, không viết lại từ đầu
     ask = prompt if base is None or c["provider"] == "offline" else (
         f"{prompt}\n\nThis request modifies an existing scene spec. Keep every field the request does not change. "
@@ -512,14 +552,14 @@ def run_prompt(body: dict) -> dict:
     def check(spec):   # cảnh nhiều frame thì thử 1 cảnh cho nhanh, cảnh tĩnh thử 3
         n = 1 if int(num((spec.get("frames") or {}) if isinstance(spec, dict) else {}, "length", 1, 1, 40)) > 1 else 3
         with COMPUTE:
-            return spec_preview({"dataset": dataset, "spec": spec, "scenes": n})
+            return spec_preview({"dataset": dataset, "spec": spec, "scenes": n, "editor": True, "existing": existing})
 
     def work():
         try:
             note("Đọc bộ dữ liệu")
             brief = ds_brief(dataset)
             if c["provider"] == "anthropic" and c.get("deep"):   # chế độ kỹ: Claude tự dùng công cụ nhiều lượt, chậm hơn
-                res = assistant.ask(ask, dataset, lambda n, i: prompt_tool(dataset, n, i), note=note, cfg=c, think=think)
+                res = assistant.ask(ask, dataset, lambda n, i: prompt_tool(dataset, n, i, existing), note=note, cfg=c, think=think)
                 if res.get("spec") is not None:
                     res["spec"].setdefault("prompt", prompt)
                     note("Dựng cảnh thử")
@@ -707,13 +747,14 @@ def add_mesh(body: dict) -> dict:
 
 
 def place_zone(body: dict) -> dict:
-    """Đặt theo vùng: dùng bộ đặt vật của bản mô tả cảnh cho đúng frame đang xem; trả các vị trí đặt tay để người dùng sửa tiếp."""
+    """Đặt theo vùng: dùng bộ đặt vật của bản mô tả cảnh cho đúng frame đang xem; trả các vị trí đặt tay để người dùng sửa tiếp.
+    Vật trả về đã qua editor_gate với thời tiết (weather) và seed của tài liệu, đứng cùng các vật đã có (existing)."""
     name, fid = body.get("dataset", ""), body.get("scene", "")
     ds = get_ds(name)
     if fid not in ds["frames"]:
         raise KeyError("scene")
-    o = body.get("object")
-    spec = {"frames": {"scenes": 1}, "objects": [o], "seed": int(num(body, "seed", 42, 0, 10 ** 6))}
+    o, seed = body.get("object"), int(num(body, "seed", 42, 0, 10 ** 6))   # seed của tài liệu: chấm đúng như Thử nhanh sẽ vẽ
+    spec = {"frames": {"scenes": 1}, "objects": [o], "seed": seed}
     errors = scenespec.validate_spec(spec, ds)
     if errors:
         raise Oops(" ".join(errors), "Scene spec errors: " + " ".join(errors))
@@ -722,9 +763,9 @@ def place_zone(body: dict) -> dict:
     if o.get("motion", {}).get("type", "static") != "static":
         raise Oops("Đặt theo vùng chỉ đặt vật đứng yên trên frame đang xem; vật di chuyển thì dùng Quỹ đạo.", "Zone placement only places static objects on this frame; use Trajectory for moving objects.")
     existing = picks_arg(name, body.get("existing") or [])
-    ctx, why = scenespec.Ctx(spec, ds, spec_bank(name, spec)), Counter()
-    with scenespec._memo_ground(ctx):
-        got = scenespec.place_all(ctx, fid, o, existing, np.random.default_rng(spec["seed"]), why,
+    ctx, why = scenespec.Ctx(spec, ds, spec_bank(name, spec, existing), editor_gate(name, doc_weather(body.get("weather")), seed)), Counter()
+    with scenespec._memo_ground(ctx):   # số vật đã có đổi dãy ô thử, để bấm lần nữa không thử lại đúng các ô cũ
+        got = scenespec.place_all(ctx, fid, o, existing, np.random.default_rng([seed, len(existing)]), why,
                                   scenespec.drive_side(spec, ds["frames"][fid]))
     return {"picks": got, "rejects": dict(why)}
 
@@ -1787,7 +1828,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and a == ["spec", "reference"]:
                 return self.send(200, spec_reference())
             if method == "POST" and a == ["spec", "preview"]:
-                return self.send(200, spec_preview(body))
+                with COMPUTE:
+                    return self.send(200, spec_preview(body))
             if method == "GET" and a == ["bank"]:
                 with COMPUTE:
                     return self.send(200, bank_list(q))

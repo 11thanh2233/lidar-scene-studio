@@ -10,6 +10,8 @@ const MOVE = { static: t("đứng yên", "static"), cross: t("băng qua", "cross
 const WXN = { none: t("trời quang", "clear"), rain: t("mưa", "rain"), fog: t("sương mù", "fog"), naive: t("bỏ điểm đều", "uniform dropout"), sensor: t("lỗi cảm biến", "sensor fault") };
 const span = (v, u = "") => Array.isArray(v) ? (v[0] === v[1] ? `${v[0]}${u}` : `${v[0]}–${v[1]}${u}`) : `${v ?? 1}${u}`;
 const chat = { spec: null, busy: false, seq: 0 };
+/* Everything already placed, by frame: what the AI adds must be valid next to it (no overlap, nothing already there hidden). */
+const placed = () => Object.fromEntries(Object.entries(S.doc.frames).filter(([, list]) => list.length).map(([fid, list]) => [fid, list.map(wire)]));
 let log, input, send, scope, engine, scenarios = [];
 
 const scroll = () => { log.scrollTop = log.scrollHeight; };
@@ -99,7 +101,7 @@ function resultCard(host, res, prompt) {
   actions.append(btn({ icon: "settings", label: t("Sửa thông số", "Edit parameters"), onclick: () => editSpec(spec, async (s2) => {
     const turn = startTurn(t("Thử lại với thông số đã sửa", "Preview with edited values"), true);
     try {
-      const pv2 = await api("spec/preview", { dataset: S.dataset, spec: s2, scenes: 3 });
+      const pv2 = await api("spec/preview", { dataset: S.dataset, spec: s2, scenes: 3, editor: true, existing: placed() });
       turn.done(); resultCard(turn.body, { spec: s2, preview: pv2, ok: !pv2.errors?.length && pv2.report?.scenes > 0 }, s2.name || prompt);
     } catch (e) { turn.done(); turn.body.append(el("p", { class: "note", dataset: { kind: "err" }, text: e.message })); }
     scroll();
@@ -124,7 +126,7 @@ async function run(prompt) {
   chat.busy = true; send.setAttribute("aria-busy", "true");
   const here = scope.value === "frame", turn = startTurn(prompt);
   try {
-    let st = await api("prompt", { dataset: S.dataset, prompt, ...(chat.spec ? { spec: chat.spec } : {}) });
+    let st = await api("prompt", { dataset: S.dataset, prompt, existing: placed(), ...(chat.spec ? { spec: chat.spec } : {}) });
     while (st.busy) { turn.feed(st.log || []); await new Promise((ok) => setTimeout(ok, 450)); st = await api("prompt"); }
     turn.feed(st.log || []); turn.done();
     if (st.error) throw new Error(st.error);
@@ -140,10 +142,11 @@ async function run(prompt) {
 async function placeHere(host, spec, prompt) {
   chat.spec = spec;
   const got = [], miss = [];
+  const weather = spec.weather?.model && spec.weather.model !== "none" ? { ...S.doc.weather, ...spec.weather } : S.doc.weather;   // the weather apply() is about to set
   for (const o of spec.objects || []) {
     if (o.motion?.type && o.motion.type !== "static") { miss.push(t("{l}: vật di chuyển cần nhiều frame, dùng phạm vi “Cả bộ dữ liệu”", "{l}: a moving object needs several frames; use the “Whole dataset” scope", { l: o.label })); continue; }
     try {
-      const r = await api("place", { dataset: S.dataset, scene: S.fid, seed: S.doc.seed + got.length, existing: [...picks().map(wire), ...got], object: { ...o, motion: undefined } });
+      const r = await api("place", { dataset: S.dataset, scene: S.fid, seed: S.doc.seed, weather, existing: [...picks().map(wire), ...got], object: { ...o, motion: undefined } });
       got.push(...r.picks);
       if (!r.picks.length) miss.push(`${o.label}: ${Object.keys(r.rejects).map(why).join("; ") || t("không có chỗ hợp lệ", "no valid spot")}`);
     } catch (e) { miss.push(`${o.label}: ${e.message}`); }
