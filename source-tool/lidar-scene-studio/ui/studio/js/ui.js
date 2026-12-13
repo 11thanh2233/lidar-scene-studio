@@ -109,13 +109,14 @@ export function toast(kind, msg, opts = {}) {
 }
 export const say = (msg, kind = "info") => { const st = document.getElementById("st-msg"); st.textContent = msg; st.dataset.kind = kind; };
 
-/* Modal dialog. actions: [{ label, value, cls }] -> resolves with the chosen value, or null when dismissed. */
+/* Modal dialog. actions: [{ label, value, cls }] -> resolves with the chosen value, or null when dismissed.
+   An action with { form: id } is the submit button of that form in the body: Enter in a field and the button both submit it. */
 export function dialog({ title, body, actions = [], wide = false, onopen }) {
   return new Promise((done) => {
     const d = el("dialog", { class: wide ? "wide" : "", closedby: "any", "aria-labelledby": "dlg-t" },
       el("div", { class: "dlg-head" }, el("h1", { id: "dlg-t", text: title }), el("button", { type: "button", class: "ghost icon", "aria-label": t("Đóng", "Close"), onclick: () => d.close() }, icon("x"))),
       el("div", { class: "dlg-body" }, body),
-      actions.length ? el("div", { class: "dlg-foot" }, actions.map((a) => el("button", { type: "button", class: a.cls || "", text: a.label, onclick: async () => {
+      actions.length ? el("div", { class: "dlg-foot" }, actions.map((a) => a.form ? el("button", { type: "submit", form: a.form, class: a.cls || "", text: a.label }) : el("button", { type: "button", class: a.cls || "", text: a.label, onclick: async () => {
         const v = a.run ? await a.run(d) : a.value;
         if (v !== false) { d.returnValue = "ok"; d.result = v ?? true; d.close(); }
       } }))) : null);

@@ -1,6 +1,6 @@
 /* main.js: boot, top bar, modes, keyboard, command palette, settings. The panels live in compose.js, ai.js, datasets.js, review.js. */
 import { S, on, emit, api, fail, openDataset, gotoFrame, stepFrame, loadDoc, newDoc, save, undo, scheduleCompute, frameOf, pendingAll } from "./store.js";
-import { el, clear, btn, icon, t, fmt, store, LANG, menu, dialog, lightDismiss, confirmBox, toast, say, field, splitters, keyLabel, plain } from "./ui.js";
+import { el, clear, btn, icon, t, fmt, store, LANG, menu, dialog, lightDismiss, confirmBox, toast, say, field, splitters, keyLabel, plain, MAC } from "./ui.js";
 import { initCompose, act } from "./compose.js";
 import { focusPrompt } from "./ai.js";
 import { initDatasets, createRun, refreshRuns } from "./datasets.js";
@@ -46,11 +46,83 @@ async function openProjects() {
   return d;
 }
 
+/* ---- add a source dataset: the server builds data/<name>.json from a nuScenes folder in the background (start_import in app.py) */
+const STAGE_EN = { "Đọc bảng nuScenes và dựng danh sách frame (bộ mini mất chừng 1 phút)": "Reading the nuScenes tables and building the frame list (the mini set takes about a minute)", "Ghi file bộ dữ liệu": "Writing the dataset file" };
+let importing = null, impView = null;   // one poll loop per page; the dialog only shows it and may close and reopen while it runs
+function followImport() {
+  return importing ||= (async () => {
+    try {
+      let st;
+      for (;;) {
+        st = await api("datasets/import");
+        impView?.stage(t(st.stage, STAGE_EN[st.stage]));
+        if (!st.busy) break;
+        await new Promise((r) => setTimeout(r, 800));
+      }
+      if (st.error) throw new Error(t("Không nhập được: ", "Import failed: ") + t(st.error, st.error_en));
+      S.datasets = await api("datasets"); emit("datasets");
+      impView?.close();
+      const name = st.done.replace(/\.json$/, "");
+      if (S.dataset) toast("ok", t("Đã thêm bộ dữ liệu {n}.", "Dataset {n} added.", { n: name }), { action: { label: t("Mở", "Open"), run: () => switchDataset(st.done).catch(fail) } });
+      else { await enter(st.done); toast("ok", t("Đã thêm bộ dữ liệu {n}. Bấm P rồi bấm lên mặt đường để đặt vật.", "Dataset {n} added. Press P, then click the road to place an object.", { n: name })); }
+    } catch (e) { if (impView) impView.fail(e.message); else fail(e); }
+    finally { importing = null; }
+  })();
+}
+function openImport() {
+  if (impView) return;
+  const text = (id, props) => { const i = el("input", { type: "text", id, name: id.slice(4), autocomplete: "off", autocapitalize: "none", ...props }); i.spellcheck = false; return i; };
+  const label = (id, vi, en, req) => el("label", { for: id }, t(vi, en), req && el("span", { "aria-hidden": "true", text: " *" }));
+  const root = text("imp-root", { required: true, placeholder: MAC ? "/Users/…/nuscenes" : "C:\\data\\nuscenes", "aria-describedby": "imp-root-h" });
+  const name = text("imp-name", { required: true, pattern: "[a-z0-9_\\-]+", maxlength: 40, value: "nusc", "aria-describedby": "imp-name-h" });
+  const seg = text("imp-seg_root", {}), map = text("imp-map_root", {});
+  const extra = el("input", { type: "checkbox", name: "extra", onchange: () => { name.value = name.value.replace(/_plus$/, "") + (extra.checked ? "_plus" : ""); } });
+  const over = el("input", { type: "checkbox", name: "overwrite" });
+  const msg = el("p", { class: "note", dataset: { kind: "err" }, role: "alert", tabindex: -1, hidden: true });
+  const stage = el("span"), prog = el("p", { class: "row", hidden: true }, el("span", { class: "spin" }), stage);
+  const tell = (m) => { msg.textContent = m; msg.hidden = !m; };
+  const pick = (input) => btn({ icon: "folder", label: t("Chọn", "Browse"), onclick: async () => {
+    const native = window.pywebview?.api;   // only the desktop window can open a folder picker
+    if (!native) { tell(t("Trong trình duyệt không chọn được thư mục: dán đường dẫn thư mục vào ô.", "A browser cannot pick a folder: paste the folder path into the box.")); return input.focus(); }
+    const dir = await native.pick_folder(input.value || root.value);
+    if (!dir) return;
+    input.value = dir;
+    if (input === root) form.elements.version.value = /trainval/i.test(dir) ? "v1.0-trainval" : /mini/i.test(dir) ? "v1.0-mini" : form.elements.version.value;
+  } });
+  const folder = (input, vi, en, req, hint) => el("div", { class: "field" }, label(input.id, vi, en, req), el("div", { class: "row" }, input, pick(input)), hint && el("small", { id: input.id + "-h", text: hint }));
+  const fields = el("div", { class: "stack" },
+    folder(root, "Thư mục nuScenes", "nuScenes folder", true, t("Thư mục gốc, là thư mục chứa samples/ và v1.0-mini/ (hoặc v1.0-trainval/).", "The root folder, the one that holds samples/ and v1.0-mini/ (or v1.0-trainval/).")),
+    el("fieldset", { class: "srcs" }, el("legend", { text: t("Phiên bản", "Version") }),
+      [["v1.0-mini", t("v1.0-mini (10 cảnh, để thử)", "v1.0-mini (10 scenes, for a first try)")], ["v1.0-trainval", "v1.0-trainval"]].map(([v, l], i) =>
+        el("label", { class: "check" }, el("input", { type: "radio", name: "version", value: v, checked: !i }), l))),
+    el("div", { class: "field" }, label("imp-name", "Tên bộ dữ liệu", "Dataset name", true), name, el("small", { id: "imp-name-h", text: t("Chữ thường không dấu, số, gạch dưới hoặc gạch nối.", "Lowercase letters, digits, underscores or hyphens.") })),
+    folder(seg, "Thư mục nhãn từng điểm (nuScenes-lidarseg), nếu có", "Per-point label folder (nuScenes-lidarseg), if you have it"),
+    folder(map, "Thư mục bản đồ (nuScenes map expansion), nếu có", "Map folder (nuScenes map expansion), if you have it"),
+    el("label", { class: "check" }, extra, t("Thêm trẻ em, vật cản, xe đẩy (tên có đuôi _plus)", "Add children, barriers and strollers (name ends in _plus)")),
+    el("label", { class: "check" }, over, t("Ghi đè nếu đã có bộ cùng tên", "Overwrite a dataset of the same name")));
+  const form = el("form", { id: "imp-form", class: "stack", "aria-labelledby": "dlg-t" }, fields, msg, el("div", { role: "status" }, prog));
+  const busy = (on) => { fields.inert = on; prog.hidden = !on; form.closest("dialog").querySelector("button[type=submit]").disabled = on; };   // no second post while one runs
+  name.addEventListener("invalid", () => name.setCustomValidity(name.value ? t("Chỉ dùng chữ thường không dấu, số, gạch dưới hoặc gạch nối, ví dụ nusc_mini.", "Use only lowercase letters, digits, underscores or hyphens, e.g. nusc_mini.") : ""));
+  name.addEventListener("input", () => name.setCustomValidity(""));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); tell("");
+    try { await api("datasets/import", { root: root.value, version: form.elements.version.value, name: name.value.trim(), seg_root: seg.value, map_root: map.value, extra: extra.checked, overwrite: over.checked }); }
+    catch (err) { tell(err.message); return msg.focus(); }
+    busy(true); followImport();
+  });
+  impView = { stage: (s) => { stage.textContent = s; }, fail: (m) => { busy(false); tell(m); msg.focus(); }, close: () => form.closest("dialog").close() };
+  dialog({ title: t("Thêm bộ dữ liệu nuScenes", "Add a nuScenes dataset"), body: form,
+    actions: [{ label: t("Đóng", "Close"), run: (d) => { d.close(); return false; } }, { label: t("Thêm bộ dữ liệu", "Add dataset"), cls: "primary", form: "imp-form" }],
+    onopen: () => { root.focus(); api("datasets/import").then((st) => { if (st.busy) { busy(true); followImport(); } }, () => {}); } }).then(() => { impView = null; });
+}
+
 /* ---- top bar */
 function renderBar() {
   const bar = document.getElementById("bar");
-  const ds = el("select", { "aria-label": t("Bộ dữ liệu nguồn", "Source dataset"), title: t("Bộ dữ liệu nguồn", "Source dataset"), onchange: () => switchDataset(ds.value).catch(fail) },
-    S.datasets.map((d) => el("option", { value: d.name, text: `${d.name.replace(/\.json$/, "")} · ${fmt(d.frames)} frame` })));
+  const ds = el("select", { "aria-label": t("Bộ dữ liệu nguồn", "Source dataset"), title: t("Bộ dữ liệu nguồn", "Source dataset"), onchange: () => { if (ds.value !== "+") return switchDataset(ds.value).catch(fail); ds.value = S.dataset; openImport(); } });
+  const fill = () => { clear(ds, !S.datasets.length && el("option", { value: "", text: t("Chưa có bộ dữ liệu", "No dataset yet") }),
+    S.datasets.map((d) => el("option", { value: d.name, text: `${d.name.replace(/\.json$/, "")} · ${fmt(d.frames)} frame` })), el("hr"), el("option", { value: "+", text: t("Thêm bộ dữ liệu…", "Add dataset…") })); ds.value = S.dataset; };
+  fill(); on("datasets", fill);
   const title = el("input", { type: "text", class: "title", maxlength: 80, "aria-label": t("Tên dự án", "Project name"), placeholder: t("Dự án chưa đặt tên", "Untitled project"),
     onchange: () => { S.doc.title = title.value.trim(); S.dirty = true; save(); } });
   const proj = btn({ icon: "folder", cls: "ghost icon", title: t("Dự án", "Projects"), onclick: () => menu(proj, [
@@ -66,8 +138,9 @@ function renderBar() {
     { label: document.documentElement.dataset.mode === "light" ? t("Giao diện tối", "Dark theme") : t("Giao diện sáng", "Light theme"), icon: document.documentElement.dataset.mode === "light" ? "moon" : "sun", run: toggleTheme },
     { label: LANG === "en" ? "Tiếng Việt" : "English", icon: "globe", run: () => { const l = LANG === "en" ? "vi" : "en"; store.set("n3.lang", l); api("settings", { lang: l }).catch(() => {}).finally(() => location.reload()); } },
     "-",
+    { label: t("Thêm bộ dữ liệu…", "Add dataset…"), icon: "plus", run: openImport },
     { label: t("Mở thư mục dữ liệu", "Open data folder"), icon: "folder", run: () => api("open-folder", { what: "data" }).catch(fail) },
-    { label: t("Giao diện cũ (nhập dữ liệu, kho vật, nhật ký lỗi)", "Classic UI (import, object bank, error log)"), icon: "external", run: () => { location.href = "/classic"; } }]) });
+    { label: t("Giao diện cũ (kho vật, nhật ký lỗi, CVAT)", "Classic UI (object bank, error log, CVAT)"), icon: "external", run: () => { location.href = "/classic"; } }]) });
   const help = btn({ icon: "help", cls: "ghost icon", title: t("Trợ giúp", "Help"), onclick: () => menu(help, [
     { label: t("Hướng dẫn nhanh", "Quick guide"), icon: "help", keys: "F1", run: tour },
     { label: t("Phím tắt", "Keyboard shortcuts"), icon: "keyboard", keys: "?", run: openShortcuts }]) });
@@ -196,7 +269,7 @@ function commands() {
     [t("Nhân bản vật đang chọn", "Duplicate selection"), "Mod+D", act.duplicate], [t("Chép vật sang frame sau", "Copy object to the next frame"), "Shift+N", act.copyNext], [t("Xoá vật đang chọn", "Delete selection"), "Del", act.del],
     [t("Xoá hết vật trong frame", "Clear the frame"), "", act.clearFrame], [t("Giữ mọi đề xuất của AI", "Keep every AI proposal"), "Mod+Enter", act.keepAll], [t("Bỏ mọi đề xuất của AI", "Discard every AI proposal"), "", act.dropAll],
     [t("Xem: 3D / từ trên", "View: 3D / top"), "T", act.top], [t("Xem: tô vùng đặt được", "View: placeable areas"), "Z", act.zones], [t("Xem: ảnh camera", "View: camera images"), "K", act.cams], [t("Xem: tia quét qua vật đang chọn", "View: scan rays through the selected object"), "X", act.rays], [t("Xem: về toàn cảnh", "View: frame all"), "F", act.focus],
-    [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects],
+    [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects], [t("Thêm bộ dữ liệu…", "Add dataset…"), "", openImport],
     [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Hướng dẫn nhanh", "Quick guide"), "F1", tour], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
     ...S.datasets.filter((d) => d.name !== S.dataset).map((d) => [t("Bộ dữ liệu: ", "Dataset: ") + d.name.replace(/\.json$/, ""), "", () => switchDataset(d.name).catch(fail)]),
     ...S.classes.map((cl) => [t("Đặt: ", "Place: ") + cl.label, "", () => { setMode("compose"); act.label(cl.label); }]),
@@ -242,15 +315,21 @@ async function boot() {
   initDatasets(document.getElementById("page"), { setMode, watchJob, edit: editRun });
   initReview(compose.view, { setMode, edit: editRun });
   document.getElementById("stage").append(el("div", { class: "legend" }, [["--color-real", t("vật có sẵn", "existing")], ["--ok", t("vật chèn", "inserted")], ["--color-error", t("chèn lỗi", "failed check")]].map(([c, l]) => el("span", {}, el("i", { style: `background:var(${c})` }), l))));
+  const none = el("div", { class: "stage-empty", hidden: S.datasets.length > 0 }, el("p", { text: t("Chưa có bộ dữ liệu nào. Thêm một thư mục nuScenes để bắt đầu dựng cảnh.", "No dataset yet. Add a nuScenes folder to start composing scenes.") }),
+    btn({ icon: "plus", label: t("Thêm bộ dữ liệu", "Add dataset"), cls: "primary", onclick: openImport }));
+  document.getElementById("stage").append(none);
+  on("dataset", () => { none.hidden = true; });
   document.addEventListener("keydown", onKey);
   document.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "c") { if (S.mode === "compose") act.compare(false); else if (S.mode === "review") reviewKey(e, "c-up"); } });
   on("create-run", (arg) => createRun(arg));
   on("open-settings", openSettings);
   emit("settings"); emit("mode");
-  if (!S.datasets.length && !store.get("n3.welcome", "")) return location.replace("/classic");   // fresh install: welcome, language, add-ons and the first import live in the classic UI
-  if (!S.datasets.length) { toast("err", t("Chưa có bộ dữ liệu nào. Nhập dữ liệu ở Giao diện cũ.", "No dataset yet. Import one from the Classic UI."), { action: { label: t("Mở Giao diện cũ", "Open the Classic UI"), run: () => { location.href = "/classic"; } } }); return; }
-  const want = store.get("n3.dataset", "");
-  await switchDataset(S.datasets.some((d) => d.name === want) ? want : S.datasets[0].name).catch(fail);
+  if (!S.datasets.length && !store.get("n3.welcome", "")) return location.replace("/classic");   // fresh install: the welcome, the installer's language and its add-ons live in the classic UI
+  if (!S.datasets.length) return openImport();   // nothing to edit yet; closing the dialog leaves the empty state on the stage
+  await enter(store.get("n3.dataset", ""));
+}
+async function enter(name) {
+  await switchDataset(S.datasets.some((d) => d.name === name) ? name : S.datasets[0].name).catch(fail);
   watchJob(); refreshRuns();
   if (!store.get("studio.tour", "")) {   // first visit: offer the guide, never open it unasked
     store.set("studio.tour", "offered");

@@ -33,9 +33,10 @@ input[type=range] { inline-size: 100%; padding: 0; border: 0; background: none; 
 textarea { padding: var(--space-xs); resize: none; line-height: 1.45; }
 kbd { font: 0.6875rem var(--font-mono); color: var(--color-muted); border: 1px solid var(--color-rule-2); border-radius: 3px; padding: 0 4px; }
 .field { display: grid; gap: 3px; }
-.field > span { color: var(--color-muted); font-size: 0.75rem; }
+.field > span, .field > label { color: var(--color-muted); font-size: 0.75rem; }
 .field > small { color: var(--color-muted); font-size: 0.6875rem; }
 .check { display: flex; align-items: center; gap: 6px; }
+form [inert] { opacity: .55; }   /* fields locked while the form's request runs */
 fieldset.srcs { border: 1px solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xs) var(--space-sm); margin: 0; display: grid; gap: 4px; min-inline-size: 0; }
 fieldset.srcs legend { padding-inline: 4px; color: var(--color-muted); font-size: 0.75rem; }
 fieldset.srcs input:disabled + label { color: var(--color-muted); }
@@ -140,6 +141,8 @@ dl.kv dt { color: var(--color-muted); } dl.kv dd { margin: 0; text-align: end; f
 .rays li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; } .rays li i { inline-size: 0.9rem; block-size: 3px; border-radius: 2px; background: var(--c); }
 .rays li b { font-variant-numeric: tabular-nums; } .rays .seg { justify-self: start; } .rays .slider { display: grid; gap: 2px; } .rays .slider input { inline-size: 100%; }
 .legend { position: absolute; inset: auto var(--space-sm) var(--space-sm) auto; display: flex; gap: var(--space-sm); font-size: 0.6875rem; color: var(--color-muted); pointer-events: none; }
+.stage-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-sm); padding: var(--space-md); text-align: center; text-wrap: balance; color: var(--color-ink-2); }
+.stage-empty[hidden] { display: none; }
 .legend i { display: inline-block; inline-size: 9px; block-size: 9px; border-radius: 2px; margin-inline-end: 4px; vertical-align: -1px; }
 
 /* ---- cameras, timeline */
