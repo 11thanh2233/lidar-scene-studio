@@ -247,6 +247,7 @@ async function boot() {
   on("create-run", (arg) => createRun(arg));
   on("open-settings", openSettings);
   emit("settings"); emit("mode");
+  if (!S.datasets.length && !store.get("n3.welcome", "")) return location.replace("/classic");   // fresh install: welcome, language, add-ons and the first import live in the classic UI
   if (!S.datasets.length) { toast("err", t("Chưa có bộ dữ liệu nào. Nhập dữ liệu ở Giao diện cũ.", "No dataset yet. Import one from the Classic UI."), { action: { label: t("Mở Giao diện cũ", "Open the Classic UI"), run: () => { location.href = "/classic"; } } }); return; }
   const want = store.get("n3.dataset", "");
   await switchDataset(S.datasets.some((d) => d.name === want) ? want : S.datasets[0].name).catch(fail);
