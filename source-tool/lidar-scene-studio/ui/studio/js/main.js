@@ -116,12 +116,75 @@ function openImport() {
     onopen: () => { root.focus(); api("datasets/import").then((st) => { if (st.busy) { busy(true); followImport(); } }, () => {}); } }).then(() => { impView = null; });
 }
 
+/* ---- ready-made data: the team's input datasets and the add-ons the installer leaves out (components.py) */
+const PARTS = [
+  ["datasets", t("Bộ dữ liệu đầu vào", "Input datasets"), t("7 bộ nuScenes (mini và trainval06) kèm file lidar, ảnh camera của bộ mini và bản đồ", "7 nuScenes datasets (mini and trainval06) with lidar files, the mini set's camera images and maps")],
+  ["assets", t("Asset 3D", "3D assets"), t("137 mô hình GLB của 22 lớp vật, để ghép vật vào ảnh camera", "137 GLB models of 22 classes, for compositing objects into the camera images")],
+  ["blender", "Blender 5.3.1", t("Dựng mô hình 3D lên ảnh camera", "Renders the 3D models into the camera images")],
+  ["bank", t("Kho ảnh mẫu", "Photo bank"), t("Mask xe cắt từ ảnh nuScenes để ghép ảnh thật", "Vehicle masks cut from nuScenes photos for photo compositing")],
+];
+let parts = null, partsPoll = null, partsSeen = false;   // one poll loop per page; the dialog only draws it
+const gb = (n) => n < 1e9 ? fmt(n / 1e6) + " MB" : fmt(n / 1e9, 1) + " GB";
+function drawParts() {
+  const rows = document.getElementById("data-rows");
+  if (!rows || !parts) return;
+  const jobs = Object.values(parts.jobs), busy = jobs.some((j) => j.busy), missing = PARTS.filter(([k]) => !parts[k].ok && parts[k].auto && (k !== "bank" || parts.token)).map(([k]) => k);
+  clear(rows, PARTS.map(([k, name, what]) => {
+    const c = parts[k], j = parts.jobs[k];
+    const state = j?.busy ? [el("progress", { max: j.total || 1, value: j.done, "aria-label": t("Đang tải {n}", "Downloading {n}", { n: name }) }), el("small", { text: j.done < j.total ? `${gb(j.done)} / ${gb(j.total)}` : t(j.stage, j.stage_en) })]
+      : j?.error ? el("small", { class: "err", text: t(j.error, j.error_en) })
+      : c.ok ? el("small", { text: t("Đã có", "Installed") })
+      : !c.auto ? el("small", { text: t("Tự cài từ blender.org", "Install it from blender.org") })
+      : k === "bank" && !parts.token ? el("small", { text: t("Cần token GitHub của nhóm: dán ở Giao diện cũ, Cài đặt > Cập nhật", "Needs the team's GitHub token: paste it in the Classic UI, Settings > Updates") })
+      : btn({ label: t("Tải", "Download"), onclick: () => startParts([k]) });
+    return el("div", { class: "part" }, el("div", {}, el("b", { text: name }), el("small", { text: `${what} · ${gb(c.size)}` })), el("div", { class: "part-state" }, state));
+  }));
+  const all = document.getElementById("data-all"), note = document.getElementById("data-note"), kept = parts.jobs.datasets?.kept || [];
+  all.disabled = busy || !missing.length; all.onclick = () => startParts(missing);
+  const restart = !busy && ["assets", "blender", "bank"].some((k) => parts.jobs[k]?.ok);
+  note.hidden = !(restart || kept.length);
+  clear(note, kept.length ? el("span", { text: t("Giữ nguyên bộ đã có trên máy: {n}. ", "Kept the datasets already on this machine: {n}. ", { n: kept.join(", ") }) }) : null,
+    restart ? el("span", { text: t("Mở lại app để dùng thành phần vừa tải. ", "Restart the app to use what was just downloaded. ") }) : null,
+    restart && window.pywebview?.api ? btn({ label: t("Mở lại app", "Restart"), onclick: () => window.pywebview.api.restart() }) : null);
+}
+function followParts() {
+  return partsPoll ||= (async () => {
+    try {
+      for (;;) {
+        parts = await api("components");
+        drawParts();
+        if (parts.jobs.datasets?.ok && !partsSeen) {   // new datasets arrived: list them, and open one when nothing is open yet
+          partsSeen = true;
+          S.datasets = await api("datasets"); emit("datasets");
+          if (!S.dataset && S.datasets.length) await enter(store.get("n3.dataset", "") || "nusc_plus.json");
+          toast("ok", t("Đã tải xong bộ dữ liệu đầu vào.", "The input datasets are ready."));
+        }
+        if (!Object.values(parts.jobs).some((j) => j.busy)) break;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    } catch (e) { fail(e); }
+    finally { partsPoll = null; }
+  })();
+}
+async function startParts(keys) {
+  for (const k of keys) { try { if (k === "datasets") partsSeen = false; await api("components/" + k, {}); } catch (e) { fail(e); break; } }
+  followParts();
+}
+function openData() {
+  if (document.getElementById("data-rows")) return;
+  dialog({ title: t("Tải dữ liệu có sẵn", "Download ready-made data"), wide: true,
+    body: [el("p", { text: t("Tải về máy này các bộ dữ liệu đầu vào và thành phần bổ sung của nhóm, để máy sẵn sàng như máy gốc. Dữ liệu nuScenes chỉ dùng trong nhóm, phi thương mại (CC BY-NC-SA 4.0).", "Downloads the team's input datasets and add-ons to this machine, so it is set up like the reference machine. nuScenes data is for use inside the team only, non-commercial (CC BY-NC-SA 4.0).") }),
+      el("div", { id: "data-rows", class: "parts" }, el("p", { class: "empty", text: t("Đang kiểm máy…", "Checking this machine…") })), el("p", { id: "data-note", class: "note", role: "status", hidden: true })],
+    actions: [{ label: t("Đóng", "Close"), run: (d) => { d.close(); return false; } }, { label: t("Tải mọi thứ còn thiếu", "Download everything missing"), cls: "primary", run: () => false }],
+    onopen: (d) => { const b = d.querySelector(".dlg-foot .primary"); b.id = "data-all"; b.disabled = true; followParts(); } });
+}
+
 /* ---- top bar */
 function renderBar() {
   const bar = document.getElementById("bar");
-  const ds = el("select", { "aria-label": t("Bộ dữ liệu nguồn", "Source dataset"), title: t("Bộ dữ liệu nguồn", "Source dataset"), onchange: () => { if (ds.value !== "+") return switchDataset(ds.value).catch(fail); ds.value = S.dataset; openImport(); } });
+  const ds = el("select", { "aria-label": t("Bộ dữ liệu nguồn", "Source dataset"), title: t("Bộ dữ liệu nguồn", "Source dataset"), onchange: () => { const v = ds.value; if (v !== "+" && v !== "++") return switchDataset(v).catch(fail); ds.value = S.dataset; (v === "+" ? openImport : openData)(); } });
   const fill = () => { clear(ds, !S.datasets.length && el("option", { value: "", text: t("Chưa có bộ dữ liệu", "No dataset yet") }),
-    S.datasets.map((d) => el("option", { value: d.name, text: `${d.name.replace(/\.json$/, "")} · ${fmt(d.frames)} frame` })), el("hr"), el("option", { value: "+", text: t("Thêm bộ dữ liệu…", "Add dataset…") })); ds.value = S.dataset; };
+    S.datasets.map((d) => el("option", { value: d.name, text: `${d.name.replace(/\.json$/, "")} · ${fmt(d.frames)} frame` })), el("hr"), el("option", { value: "+", text: t("Thêm bộ dữ liệu…", "Add dataset…") }), el("option", { value: "++", text: t("Tải dữ liệu có sẵn…", "Download ready-made data…") })); ds.value = S.dataset; };
   fill(); on("datasets", fill);
   const title = el("input", { type: "text", class: "title", maxlength: 80, "aria-label": t("Tên dự án", "Project name"), placeholder: t("Dự án chưa đặt tên", "Untitled project"),
     onchange: () => { S.doc.title = title.value.trim(); S.dirty = true; save(); } });
@@ -139,6 +202,7 @@ function renderBar() {
     { label: LANG === "en" ? "Tiếng Việt" : "English", icon: "globe", run: () => { const l = LANG === "en" ? "vi" : "en"; store.set("n3.lang", l); api("settings", { lang: l }).catch(() => {}).finally(() => location.reload()); } },
     "-",
     { label: t("Thêm bộ dữ liệu…", "Add dataset…"), icon: "plus", run: openImport },
+    { label: t("Tải dữ liệu có sẵn…", "Download ready-made data…"), icon: "download", run: openData },
     { label: t("Mở thư mục dữ liệu", "Open data folder"), icon: "folder", run: () => api("open-folder", { what: "data" }).catch(fail) },
     { label: t("Giao diện cũ (kho vật, nhật ký lỗi, CVAT)", "Classic UI (object bank, error log, CVAT)"), icon: "external", run: () => { location.href = "/classic"; } }]) });
   const help = btn({ icon: "help", cls: "ghost icon", title: t("Trợ giúp", "Help"), onclick: () => menu(help, [
@@ -269,7 +333,7 @@ function commands() {
     [t("Nhân bản vật đang chọn", "Duplicate selection"), "Mod+D", act.duplicate], [t("Chép vật sang frame sau", "Copy object to the next frame"), "Shift+N", act.copyNext], [t("Xoá vật đang chọn", "Delete selection"), "Del", act.del],
     [t("Xoá hết vật trong frame", "Clear the frame"), "", act.clearFrame], [t("Giữ mọi đề xuất của AI", "Keep every AI proposal"), "Mod+Enter", act.keepAll], [t("Bỏ mọi đề xuất của AI", "Discard every AI proposal"), "", act.dropAll],
     [t("Xem: 3D / từ trên", "View: 3D / top"), "T", act.top], [t("Xem: tô vùng đặt được", "View: placeable areas"), "Z", act.zones], [t("Xem: ảnh camera", "View: camera images"), "K", act.cams], [t("Xem: tia quét qua vật đang chọn", "View: scan rays through the selected object"), "X", act.rays], [t("Xem: về toàn cảnh", "View: frame all"), "F", act.focus],
-    [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects], [t("Thêm bộ dữ liệu…", "Add dataset…"), "", openImport],
+    [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects], [t("Thêm bộ dữ liệu…", "Add dataset…"), "", openImport], [t("Tải dữ liệu có sẵn…", "Download ready-made data…"), "", openData],
     [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Hướng dẫn nhanh", "Quick guide"), "F1", tour], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
     ...S.datasets.filter((d) => d.name !== S.dataset).map((d) => [t("Bộ dữ liệu: ", "Dataset: ") + d.name.replace(/\.json$/, ""), "", () => switchDataset(d.name).catch(fail)]),
     ...S.classes.map((cl) => [t("Đặt: ", "Place: ") + cl.label, "", () => { setMode("compose"); act.label(cl.label); }]),
@@ -315,8 +379,8 @@ async function boot() {
   initDatasets(document.getElementById("page"), { setMode, watchJob, edit: editRun });
   initReview(compose.view, { setMode, edit: editRun });
   document.getElementById("stage").append(el("div", { class: "legend" }, [["--color-real", t("vật có sẵn", "existing")], ["--ok", t("vật chèn", "inserted")], ["--color-error", t("chèn lỗi", "failed check")]].map(([c, l]) => el("span", {}, el("i", { style: `background:var(${c})` }), l))));
-  const none = el("div", { class: "stage-empty", hidden: S.datasets.length > 0 }, el("p", { text: t("Chưa có bộ dữ liệu nào. Thêm một thư mục nuScenes để bắt đầu dựng cảnh.", "No dataset yet. Add a nuScenes folder to start composing scenes.") }),
-    btn({ icon: "plus", label: t("Thêm bộ dữ liệu", "Add dataset"), cls: "primary", onclick: openImport }));
+  const none = el("div", { class: "stage-empty", hidden: S.datasets.length > 0 }, el("p", { text: t("Chưa có bộ dữ liệu nào. Tải các bộ có sẵn của nhóm, hoặc thêm thư mục nuScenes trên máy này.", "No dataset yet. Download the team's ready-made datasets, or add a nuScenes folder from this machine.") }),
+    el("div", { class: "row" }, btn({ icon: "download", label: t("Tải dữ liệu có sẵn", "Download ready-made data"), cls: "primary", onclick: openData }), btn({ icon: "plus", label: t("Thêm thư mục nuScenes", "Add a nuScenes folder"), onclick: openImport })));
   document.getElementById("stage").append(none);
   on("dataset", () => { none.hidden = true; });
   document.addEventListener("keydown", onKey);
@@ -325,7 +389,7 @@ async function boot() {
   on("open-settings", openSettings);
   emit("settings"); emit("mode");
   if (!S.datasets.length && !store.get("n3.welcome", "")) return location.replace("/classic");   // fresh install: the welcome, the installer's language and its add-ons live in the classic UI
-  if (!S.datasets.length) return openImport();   // nothing to edit yet; closing the dialog leaves the empty state on the stage
+  if (!S.datasets.length) return;   // nothing to edit yet: the stage shows the two ways to get a dataset
   await enter(store.get("n3.dataset", ""));
 }
 async function enter(name) {

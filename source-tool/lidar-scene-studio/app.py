@@ -1512,10 +1512,10 @@ def install_lang() -> str:
 
 
 def install_components() -> list[str]:
-    """Thành phần bổ sung người dùng tích trong bộ cài (studio.ini: components=blender,assets,bank); app hỏi tải một lần."""
+    """Thành phần bổ sung người dùng tích trong bộ cài (studio.ini: components=blender,assets,bank,datasets); app hỏi tải một lần."""
     ini = Path(sys.executable).parent / "studio.ini"
     m = re.search(r"^components=([\w,]*)\s*$", ini.read_text(encoding="utf-8", errors="ignore"), re.M) if getattr(sys, "frozen", False) and ini.is_file() else None
-    return [c for c in m.group(1).split(",") if c in ("blender", "assets", "bank")] if m else []
+    return [c for c in m.group(1).split(",") if c in ("blender", "assets", "bank", "datasets")] if m else []
 
 
 def settings_view() -> dict:
@@ -1801,7 +1801,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, support.start_cvat())
             if a == ["cvat", "install"]:
                 return self.send(200, support.install_cvat() if method == "POST" else support.INSTALL)
-            if a[:1] == ["components"] and P1P2 is not None:   # thành phần bổ sung của P1–P2 (components.py), chỉ bản cài
+            if a[:1] == ["components"]:   # thành phần bổ sung (components.py): Blender, asset 3D, kho ảnh mẫu, bộ dữ liệu đầu vào
                 import components
                 if method == "POST" and len(a) == 2:
                     components.install(a[1], read_settings().get("gh_token", ""), HOME)

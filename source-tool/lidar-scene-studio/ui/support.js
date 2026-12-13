@@ -305,7 +305,8 @@ function welcomeSetup() {
 /* ---------- thành phần bổ sung của P1–P2 (components.py): Blender, asset 3D, kho ảnh mẫu ---------- */
 const COMPS = {
   blender: ["Blender 5.3.1", "Dựng vật 3D và ảnh camera (bản chính chủ từ blender.org)"],
-  assets: ["Asset 3D", "73 mô hình GLB: xe, người, động vật, vật cản"],
+  datasets: ["Bộ dữ liệu đầu vào", "7 bộ nuScenes (mini và trainval06) kèm file lidar, ảnh camera của bộ mini và bản đồ; chỉ dùng trong nhóm (CC BY-NC-SA)"],
+  assets: ["Asset 3D", "137 mô hình GLB của 22 lớp vật: xe, người, động vật, vật cản"],
   bank: ["Kho ảnh mẫu", "Mask xe cắt từ ảnh nuScenes để ghép ảnh thật; chỉ dùng trong nhóm (CC BY-NC-SA)"],
 };
 let cp = null, cpTimer = 0, cpWant = new Set();
@@ -323,7 +324,7 @@ function cpRender() {
       el("td", { className: "n", textContent: mb(c.size) + " MB" }), el("td", {}, ...[state].flat()));
   }));
   const need = [...cpWant].filter((k) => !cp[k].ok && cp[k].auto);
-  $("cp-tok-f").hidden = cp.token || !need.some((k) => k !== "blender");
+  $("cp-tok-f").hidden = cp.token || !need.includes("bank");
   $("cp-go").disabled = busy || !need.length;
   $("cp-restart").hidden = busy || !Object.values(cp.jobs).some((j) => j.ok);
   if (!busy && $("cp-restart").hidden === false) $("cp-msg").textContent = t("Đã cài xong. Mở lại app để bật P1–P2 với thành phần mới.");
@@ -335,7 +336,7 @@ async function cpLoad() {
   if ($("comps").open && Object.values(cp.jobs).some((j) => j.busy)) cpTimer = setTimeout(cpLoad, 700);
 }
 function openComps(want) {
-  cpWant = new Set(want || ["blender", "assets", "bank"]);
+  cpWant = new Set(want || ["datasets", "blender", "assets", "bank"]);
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   $("cp-msg").textContent = ""; $("comps").showModal(); cpLoad();
 }

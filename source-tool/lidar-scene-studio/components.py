@@ -1,14 +1,17 @@
-"""components.py — Thành phần bổ sung cho P1–P2 của bản cài: Blender, asset 3D, kho ảnh mẫu.
+"""components.py — Thành phần bổ sung, bộ cài không đóng kèm: Blender, asset 3D, kho ảnh mẫu (P1–P2) và bộ dữ liệu đầu vào.
 
-Bộ cài không đóng kèm (tổng khoảng 2,3 GB). App quét máy; thiếu thì tải về thư mục dữ liệu, kiểm SHA-256, giải nén.
+App quét máy; thiếu thì tải về thư mục dữ liệu, kiểm SHA-256, giải nén.
 Chỗ đặt mặc định trùng chỗ desktop.py tìm (<thư mục dữ liệu>/blender, /assets, /p1p2_source), nên không phải ghi cài đặt.
-Asset và kho ảnh mẫu nằm ở bản phát hành DATA_TAG của repo riêng tư: cần token GitHub như khi cập nhật app.
+Asset 3D và bộ dữ liệu đầu vào nằm ở Google Drive của nhóm (DRIVE; ai có link đều tải được, gói do desktop/pack_data.py dựng).
+Kho ảnh mẫu nằm ở bản phát hành DATA_TAG của repo riêng tư: cần token GitHub như khi cập nhật app.
+nuScenes và mọi thứ cắt ra từ nó là CC BY-NC-SA 4.0: chỉ dùng trong nhóm, phi thương mại.
 """
 import hashlib
 import os
 import shutil
 import sys
 import threading
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -21,10 +24,18 @@ BLENDER_ZIP = ("https://download.blender.org/release/Blender5.3/blender-5.3.1-wi
                "7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005", 425321584)
 DATA_TAG = "p1p2-data-v1"
 DATA = {   # tên thành phần: [(file, sha256, byte)], giải nén chồng vào cùng một thư mục
-    "assets": [("p1p2-assets-1.zip", "84b45d7bb8cd3fdee109710d2ff3c93b2447963327fcb1e9db856af898286d12", 1486649202),
-               ("p1p2-assets-2.zip", "9546b6a7a3bf531c2fc2af27ba7ab5bc6304e14426a87b7ecb739a68312a01bd", 373906105)],
+    "assets": [("lss-assets-v1.zip", "d1ccb832239dbe99942f1c5f4a1edea07c42dc65aea53b40e5c08deabc16ab5c", 3835257121)],
     "bank": [("p1p2-source-bank.zip", "d1c63741b2629fb9f2bcbdf1784fe7dec4e4f6edbde58d558561676a0a3a8c29", 14217166)],
+    "datasets": [("lss-datasets-mini-v1.zip", "cc7be4e6cdeca643d2206f7099d60157a1c67336c5337b10b9f85d67f61913b2", 621435604),
+                 ("lss-datasets-trainval06-v1.zip", "5890c8c56c9eae9d5fc4d920b289afb994aee7c49fd313bcc586a57da50dc007", 1365035176)],
 }
+DRIVE = {   # file nằm ở Google Drive: tên -> id. File không có ở đây thì lấy từ bản phát hành DATA_TAG trên GitHub.
+    "lss-assets-v1.zip": "1Rc2M2l8pt9ttYwZVEc_f25kfhnoNhDMo",
+    "lss-datasets-mini-v1.zip": "1IGNICxirBabmiHbWHBPWeET1zhbabSaG",
+    "lss-datasets-trainval06-v1.zip": "1M6ugbekUTLpNDRe7kKOLVJeORTiJ5Q7W",
+}
+DATASETS_MARK = "sources/.lss-datasets-v1"   # ghi sau khi giải nén xong gói bộ dữ liệu
+UA = {"User-Agent": "LiDAR-Scene-Studio"}
 JOBS = {}   # tên -> {busy, done, total, stage, stage_en, error, error_en, ok}
 
 
@@ -55,6 +66,8 @@ def scan(settings: dict, home: Path) -> dict:
             "assets": {"ok": (a / "truck").is_dir(), "path": str(a), "size": sum(s for *_, s in DATA["assets"]), "auto": True},
             "bank": {"ok": (home / "p1p2_source" / "generation.json").is_file(), "path": str(home / "p1p2_source"),
                      "size": sum(s for *_, s in DATA["bank"]), "auto": True},
+            "datasets": {"ok": (home / "data" / DATASETS_MARK).is_file(), "path": str(home / "data"),
+                         "size": sum(s for *_, s in DATA["datasets"]), "auto": True},
             "token": bool(settings.get("gh_token")), "jobs": JOBS}
 
 
@@ -86,6 +99,39 @@ def _release_assets(token: str) -> dict:
         return {a["name"]: a["id"] for a in json.loads(r.read()).get("assets", [])}
 
 
+def _drive(fname: str):
+    """Mở luồng tải một file Google Drive chia sẻ theo link. Drive trả trang HTML khi file bị khoá hoặc hết hạn mức tải."""
+    link = f"https://drive.google.com/file/d/{DRIVE[fname]}/view"
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(f"https://drive.usercontent.google.com/download?id={DRIVE[fname]}&export=download&confirm=t", headers=UA), timeout=60)
+    except urllib.error.HTTPError as e:
+        r = e
+    if getattr(r, "code", 200) != 200 or "text/html" in r.headers.get("Content-Type", ""):
+        raise Oops(f"Google Drive không cho tải tự động {fname} (file bị khoá hoặc hết hạn mức tải trong ngày). Tải bằng trình duyệt ở {link}, "
+                   "chép file vào thư mục downloads trong thư mục dữ liệu, rồi bấm tải lại.",
+                   f"Google Drive refused the automatic download of {fname} (not shared, or over its daily quota). Download it in a browser from {link}, "
+                   "put the file in the downloads folder inside the data folder, then start the download again.")
+    return r
+
+
+def _unpack_datasets(z: zipfile.ZipFile, data: Path) -> list[str]:
+    """Giải nén một gói bộ dữ liệu vào thư mục data: file nguồn vào sources/, json ở gốc với @SRC@ đổi thành đường dẫn thật.
+    Bộ dữ liệu trùng tên đã có trên máy thì giữ nguyên (không ghi đè dữ liệu của người dùng); trả tên các bộ đó."""
+    src, kept = (data / "sources").resolve().as_posix().encode("utf-8"), []
+    for m in z.infolist():
+        if m.is_dir():
+            continue
+        dest = data / m.filename
+        if "/" in m.filename:
+            if not (dest.is_file() and dest.stat().st_size == m.file_size):
+                z.extract(m, data)
+        elif dest.exists():
+            kept.append(m.filename)
+        else:
+            dest.write_bytes(z.read(m).replace(b"@SRC@", src))
+    return kept
+
+
 def install(name: str, token: str, home: Path) -> dict:
     """Tải và giải nén một thành phần ở luồng nền; giao diện hỏi lại scan() để lấy tiến độ."""
     if name not in ("blender", *DATA):
@@ -93,41 +139,55 @@ def install(name: str, token: str, home: Path) -> dict:
     job = JOBS.get(name)
     if job and job["busy"]:
         return job
-    if name != "blender" and not token:
+    files = [(Path(BLENDER_ZIP[0]).name, BLENDER_ZIP[1], BLENDER_ZIP[2])] if name == "blender" else DATA[name]
+    github = name != "blender" and any(f not in DRIVE for f, *_ in files)
+    if github and not token:
         raise Oops("Cần token GitHub (quyền đọc repo của nhóm) để tải. Dán token ở Cài đặt > Cập nhật.",
                    "A GitHub token (read access to the team repo) is needed. Paste it in Settings > Updates.")
     if name == "blender" and sys.platform != "win32":
         raise Oops("Trên máy này hãy tự cài Blender từ blender.org.", "Install Blender from blender.org on this computer.")
-    files = [(Path(BLENDER_ZIP[0]).name, BLENDER_ZIP[1], BLENDER_ZIP[2])] if name == "blender" else DATA[name]
-    job = JOBS[name] = {"busy": True, "done": 0, "total": sum(s for *_, s in files), "stage": "Đang tải", "stage_en": "Downloading",
-                        "error": "", "error_en": "", "ok": False}
-    target = {"blender": home / "blender", "assets": home / "assets", "bank": home / "p1p2_source"}[name]
+    total = sum(s for *_, s in files)
+    home.mkdir(parents=True, exist_ok=True)
+    free, need = shutil.disk_usage(home).free, int(total * 2.4)   # file zip cộng phần giải nén
+    if free < need:
+        raise Oops(f"Ổ đĩa chứa {home} còn {free / 1e9:.1f} GB trống; cần khoảng {need / 1e9:.1f} GB để tải và giải nén.",
+                   f"The disk holding {home} has {free / 1e9:.1f} GB free; about {need / 1e9:.1f} GB is needed to download and unpack.")
+    job = JOBS[name] = {"busy": True, "done": 0, "total": total, "stage": "Đang tải", "stage_en": "Downloading",
+                        "error": "", "error_en": "", "ok": False, "kept": []}
+    target = {"blender": home / "blender", "assets": home / "assets", "bank": home / "p1p2_source", "datasets": home / "data"}[name]
 
     def work():
         down = home / "downloads"
         try:
             down.mkdir(parents=True, exist_ok=True)
-            ids = {} if name == "blender" else _release_assets(token)
+            ids = _release_assets(token) if github else {}
             for fname, sha, size in files:
                 dest = down / fname
                 if dest.is_file() and dest.stat().st_size == size and _sha(dest) == sha:
                     job["done"] += size   # đã tải đủ ở lần trước (lỗi lúc giải nén)
                     continue
                 if name == "blender":
-                    r = urllib.request.urlopen(urllib.request.Request(BLENDER_ZIP[0], headers={"User-Agent": "LiDAR-Scene-Studio"}), timeout=60)
+                    r = urllib.request.urlopen(urllib.request.Request(BLENDER_ZIP[0], headers=UA), timeout=60)
+                elif fname in DRIVE:
+                    r = _drive(fname)
                 else:
                     if fname not in ids:
                         raise Oops(f"Bản phát hành {DATA_TAG} thiếu file {fname}.", f"Release {DATA_TAG} has no {fname}.")
                     r = support.github(f"/repos/{support.REPO}/releases/assets/{ids[fname]}", token, "application/octet-stream", 60)
                     if getattr(r, "code", 200) in (301, 302, 303, 307, 308):
-                        r = urllib.request.urlopen(urllib.request.Request(r.headers["Location"], headers={"User-Agent": "LiDAR-Scene-Studio"}), timeout=60)
+                        r = urllib.request.urlopen(urllib.request.Request(r.headers["Location"], headers=UA), timeout=60)
                 _fetch(r, dest, sha, job)
             job.update(stage="Đang giải nén", stage_en="Extracting")
             target.mkdir(parents=True, exist_ok=True)
             for fname, *_ in files:
                 with zipfile.ZipFile(down / fname) as z:
-                    z.extractall(target)
+                    if name == "datasets":
+                        job["kept"] += _unpack_datasets(z, target)
+                    else:
+                        z.extractall(target)
                 (down / fname).unlink()
+            if name == "datasets":
+                (target / DATASETS_MARK).write_text("ok")
             job["ok"] = True
         except Oops as e:
             job.update(error=str(e), error_en=e.en)

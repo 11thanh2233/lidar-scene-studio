@@ -143,6 +143,13 @@ dl.kv dt { color: var(--color-muted); } dl.kv dd { margin: 0; text-align: end; f
 .legend { position: absolute; inset: auto var(--space-sm) var(--space-sm) auto; display: flex; gap: var(--space-sm); font-size: 0.6875rem; color: var(--color-muted); pointer-events: none; }
 .stage-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-sm); padding: var(--space-md); text-align: center; text-wrap: balance; color: var(--color-ink-2); }
 .stage-empty[hidden] { display: none; }
+.parts { display: grid; }
+.part { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); border-block-end: 1px solid var(--color-rule); }
+.part:last-child { border: 0; }
+.part small { display: block; color: var(--color-muted); font-size: 0.75rem; }
+.part small.err { color: var(--color-error); }
+.part-state { flex: none; inline-size: 13rem; text-align: end; }
+.part-state progress { inline-size: 100%; accent-color: var(--color-accent); }
 .legend i { display: inline-block; inline-size: 9px; block-size: 9px; border-radius: 2px; margin-inline-end: 4px; vertical-align: -1px; }
 
 /* ---- cameras, timeline */
