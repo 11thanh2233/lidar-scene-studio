@@ -120,11 +120,11 @@ const wxQuery = (w) => Object.entries(w).map(([k, v]) => `${k === "model" ? "wea
 export function playQuery(fid = S.fid, list = picks(fid)) {   // list = []: the frame alone, which the engine answers in a fraction of the time
   const wx = S.doc.weather;
   return `dataset=${encodeURIComponent(S.dataset)}&scene=${encodeURIComponent(fid)}&mode=${list.length ? "manual" : "none"}`
-    + (list.length ? `&picks=${encodeURIComponent(JSON.stringify(list.map(wire)))}` : "") + `&seed=${S.doc.seed}&${wxQuery(wx)}`;
+    + (list.length ? `&picks=${encodeURIComponent(JSON.stringify(list.map(wire)))}` : "") + `&seed=${S.doc.seed}&${wxQuery(wx)}`
+    + (S.p1p2 ? "&p2_lidar=studio" : "");   // under P1–P2 too, the point cloud comes from the Studio engine (what a batch exports); P1–P2 only composites the photos
 }
 export const wire = (p) => {
   const { id, author, pending, edited, ...rest } = p;
-  if (S.p1p2) delete rest.size;   // P1–P2 places a GLB model, which has its own size, and refuses a placement that forces one (AI tracks carry it)
   return rest;
 };
 /* Results by query. A query names the frame, its placements, the seed and the weather, and the engine gives the same answer for the same
@@ -177,12 +177,6 @@ export async function compute() {
       if (my !== ticket) return;
       S.result = { fid, ids: [], sent: {}, query: q0, partial: true, ...raw }; emit("result");
     }
-    if (S.p1p2 && list.length) {   // P1–P2 renders six cameras before it answers: ask for the point cloud alone and show it, the photos follow
-      const d = await ask(query + "&p2_stage=lidar").catch(() => null);
-      if (my !== ticket) return;
-      if (d && !d.p1p2_draft) load(query, false, d);   // a server without this stage has answered in full
-      else if (d) { S.result = { fid, ids, sent, query, draft: true, ...d }; emit("result"); }
-    }
     const r = await load(query);
     if (my === ticket) show(r);
   } catch (e) {
@@ -223,13 +217,12 @@ export async function openDataset(name) {
   S.groups = Object.entries(seen).map(([name, n]) => ({ name, n }));
   S.classes = (S.datasets.find((d) => d.name === name)?.classes || []).map(([label, count]) => ({ label, count }));
   S.glb = {};
-  if (S.p1p2) {   // under P1–P2 a hand placement is a GLB model, so only classes with a usable model can be placed
+  if (S.p1p2) {   // the GLB models P1–P2 can composite into the photos, by class
     const cat = await api("p1p2/manual-catalog?dataset=" + encodeURIComponent(name)).catch(() => ({}));
     for (const [label, assets] of Object.entries(cat)) {
       const ok = Object.entries(assets).filter(([, a]) => a.status === "SYNC_REVIEW_AVAILABLE" || a.status === "REVIEW_ONLY").map(([n]) => n);
       if (ok.length) S.glb[label] = ok;
     }
-    S.meshes = [...new Set([...S.meshes, ...Object.keys(S.glb)])].filter((l) => !S.classes.some((c) => c.label === l));
   }
   if (!S.label || ![...S.classes.map((c) => c.label), ...S.meshes].includes(S.label)) S.label = S.classes.find((c) => c.label === "car")?.label || S.classes[0]?.label || S.meshes[0] || "";
   emit("dataset");

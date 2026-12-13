@@ -1200,8 +1200,9 @@ def handler(app,bridge):
                         require(owner is not None,'Snapshot thời tiết đã hết hạn.')
                         return self.send(200,play(owner,q,weather_from=param('p2_weather_from')))
                     if not random_p1 and mesh is not None:
-                        from manual_mesh import play
-                        return self.send(200,play(mesh,q))
+                        from manual_mesh import play, studio
+                        # p2_lidar=studio (the /studio editor): the Studio engine makes the point cloud, as in a batch
+                        return self.send(200,(studio if param('p2_lidar')=='studio' else play)(mesh,q))
                     if random_p1 and mesh is not None and not param('labels'):
                         if param('random_scene')=='1':
                             return self.send(200,bridge.play_random_scene(q,mesh=mesh,mixed=True))

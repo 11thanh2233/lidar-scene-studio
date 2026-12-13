@@ -590,11 +590,12 @@ class MeshReview:
                     validated = snap["validated_cameras"].get(channel)
                     if validated is None:
                         names = {p["asset"] for p in poses}
-                        appearance = {n:camera_appearance(scene,self.assets[n],poses,cam,plate) for n in names}
+                        assets = snap.get("manual_assets") or self.assets   # manual_mesh.studio renders here, on demand
+                        appearance = {n:camera_appearance(scene,assets[n],poses,cam,plate) for n in names}
                         evidence = load_evidence(BASE/"truck_completion/foreground",info["scene"],channel,cam["path"])
                         for shader in appearance.values():
                             shader.clip_foreground = partial(clip_with_depth,evidence=evidence)
-                        output = render_camera(scene,self.assets,poses,cam,plate,snap["cloud"],snap["ids"],appearance)
+                        output = render_camera(scene,assets,poses,cam,plate,snap["cloud"],snap["ids"],appearance)
                         shader = next(iter(appearance.values()))
                     else:
                         output,shader,evidence = validated

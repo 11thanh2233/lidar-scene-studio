@@ -237,7 +237,7 @@ function renderLibrary() {
   function draw() {
     const row = (label, meta, i) => el("li", {}, el("button", { type: "button", "aria-current": String(label === S.label), onclick: () => act.label(label) }, icon("cube"), el("span", { class: "name", text: label }), el("span", { class: "meta", text: meta }), i < 9 && el("kbd", { text: i + 1 })));
     const labels = allLabels();
-    clear(list, labels.map((l, i) => { const c = S.classes.find((x) => x.label === l); return row(l, S.p1p2 ? (S.glb[l] ? `GLB × ${S.glb[l].length}` : t("không có GLB", "no GLB")) : c ? t("{n} nhãn", "{n} labels", { n: fmt(c.count) }) : t("mô hình 3D", "3D model"), i); }));
+    clear(list, labels.map((l, i) => { const c = S.classes.find((x) => x.label === l); return row(l, c ? t("{n} nhãn", "{n} labels", { n: fmt(c.count) }) : t("mô hình 3D", "3D model"), i); }));
   }
   for (const ev of ["dataset", "tool"]) on(ev, draw);
   draw();
@@ -383,10 +383,6 @@ async function renderCams() {
   const host = document.getElementById("cams"), r = S.result, on = S.view.cams && S.mode === "compose" && r?.fid === S.fid && r.cams?.length;
   host.hidden = !on;
   if (!on) { camKey = ""; if (S.view.cams && S.mode === "compose" && r?.fid === S.fid && !r.cams?.length) say(t("Frame này không có ảnh camera trên máy.", "This frame has no camera images on this machine.")); return; }
-  if (r.draft) {   // point cloud shown, photos still being composited: keep the strip and say so
-    for (const c of host.querySelectorAll("figcaption")) c.textContent = `${c.textContent.split(" · ")[0]} · ${t("đang ghép…", "compositing…")}`;
-    return;
-  }
   const token = r.p1p2_token || "", key = r.query + token;
   if (camKey === key) return;
   camKey = key;
@@ -436,7 +432,7 @@ function renderStage() {
     if (all.length) clear(pend, icon("spark"), el("span", { text: t("AI đề xuất {n} vật trên {f} frame", "AI proposes {n} objects on {f} frames", { n: all.length, f: frames }) + (here !== all.length ? t(" ({h} ở frame này)", " ({h} in this frame)", { h: here }) : "") }),
       btn({ label: t("Giữ tất cả", "Keep all"), cls: "primary", keys: "Mod+Enter", onclick: act.keepAll }), btn({ label: t("Bỏ tất cả", "Discard all"), onclick: act.dropAll }));
     hint.hidden = S.mode !== "compose"; hint.textContent = S.view.compare ? t("Đang xem scene gốc, chưa chèn gì.", "Showing the original scene, before any insertion.") : TOOLS[S.tool];
-    busy.hidden = !S.computing || !!S.result?.draft;   // a draft has the point cloud on screen: only the camera strip is still waiting
+    busy.hidden = !S.computing;
   };
   for (const ev of ["doc", "frame", "tool", "viewopts", "computing", "mode", "result"]) on(ev, draw);
   draw();

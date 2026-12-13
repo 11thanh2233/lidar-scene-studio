@@ -316,6 +316,64 @@ def play(service, q, *, random_mixed=False, weather_from=None):
         return dict(view,p1p2_token=token,p1p2_ver=RENDER_VERSION)
 
 
+def studio(service, q):
+    """Hand placements with the Studio's own LiDAR engine: the point cloud and the boxes are what a batch exports.
+    P1–P2 only composites a GLB model at each placed box into the six photos (MeshReview.report renders them on demand)."""
+    import core
+    import maps
+    import p2_render as p2
+    from phase2b_raster import pose_matrix, transform_points
+
+    app,bridge = service.app,service.bridge
+    sig = bridge.signature(q)
+    fid,dataset,weather,seed = (sig[k] for k in ("scene","dataset","weather","seed"))
+    raw = json.loads(q.get("picks",["[]"])[0])
+    with service.lock, app.COMPUTE:
+        bridge.check_preview()
+        view = app.play(q)
+        cloud,boxes = app.play_memo(*app.play_args(q))[2:4]   # what app.play has just computed
+        if getattr(service,"manual_scene", (None,None))[0] != (dataset,fid):
+            service.manual_scene = (dataset,fid),Scene(core,app.insert,maps,app.get_ds(dataset),fid)
+        scene = service.manual_scene[1]
+        assets,poses = {},[]
+        for box in boxes if p2.mesh_lighting_supported(scene.frame) else ():
+            index = box.get("pick")
+            # ponytail: an object tipped on its side or roof gets no model in the photos; rotate the GLB here when needed
+            if not box.get("synthetic") or index is None or box.get("pose"):
+                continue
+            names = [n for n,row in bridge.synthetic_assets.catalog.get(box["label"],{}).items()
+                     if row["status"] in ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY")]
+            name = raw[index].get("asset") or (names and min(names,key=[p["asset"] for p in poses].count))
+            if name not in names:   # no model of this class: the object exists in the point cloud only
+                continue
+            asset = assets[name] = bridge.synthetic_assets.asset(box["label"],name)
+            # The model keeps its own size and stands on the base of the Studio box.
+            placed = dict(box,**dict(zip(("length","width","height"),map(float,asset.size))))
+            placed["z"] = box["z"]-box["height"]/2+placed["height"]/2
+            transform = pose_matrix(placed)
+            # ponytail: the shadow falls on level ground at the base of the box; fit scene.model.surface for sloped roads
+            poses.append(dict(index=index,object_id=len(poses)+1,asset=name,box=placed,transform=transform,
+                              ground=dict(plane_relative_center=[0.,0.,placed["z"]-placed["height"]/2]),
+                              wheel_points_lidar_m={n:transform_points(p,transform) for n,(p,_) in asset.contacts.items()}))
+            view["picks"][index]["asset"] = name
+        if not poses:
+            return view
+        sensors = calibration(scene.frame)
+        rain = rain_field(sensors[0],fid,scene.frame.get("group"),weather,seed) if sensors and weather["model"]=="rain" else None
+        token = "mesh-review-"+secrets.token_hex(16)
+        info = dict(token=token,scene=fid,poses=poses,weather=weather,seed=seed,manual_mesh=True,random_mixed=False,
+                    lidar_engine="studio",requested_objects=len(raw),asset_counts=dict(Counter(p["asset"] for p in poses)),
+                    lidar=[],cloud_sha256=array_hash(cloud),placement_rejections=view["stats"]["rejects"],manual_picks=view["picks"])
+        # ids stay 0: the returns come from the Studio engine (a real donor or its own ray cast), not from this model,
+        # so the "returns fall inside the silhouette" gate of render_camera does not apply.
+        service.snapshots[token] = dict(info=info,scene=scene,cloud=cloud,ids=np.zeros(len(cloud),np.uint8),boxes=clean(boxes),
+                                        report=None,sensors=sensors,rain=rain,rain_hits={},rain_lidar_audit={},
+                                        rain_ray_input=None,rain_before_returns=None,validated_cameras={},
+                                        manual_mesh=True,manual_assets=assets,signature=sig)
+        service.prune_snapshots()
+        return dict(view,p1p2_token=token,p1p2_ver=RENDER_VERSION)
+
+
 def evidence(service,token):
     with service.lock:
         snap = service.get(token)
