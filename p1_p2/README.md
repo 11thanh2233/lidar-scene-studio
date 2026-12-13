@@ -11,7 +11,7 @@ $py = "<python của môi trường camera-ai>"
 & $py p1_p2/p1p2.py --project source-tool/lidar-scene-studio --bank-dir <thư mục bank donor> --ai-python $py --port 8941
 ```
 
-Mở http://localhost:8941/#thu-nhanh.
+Mở http://localhost:8941/classic#thu-nhanh (trang gốc `/` là Scene Studio).
 
 | Tham số | Ý nghĩa |
 |---|---|

@@ -222,6 +222,31 @@ dialog.palette .list button { min-block-size: 2rem; }
 .menu button { justify-content: flex-start; border: 0; background: transparent; gap: var(--space-xs); }
 .menu button kbd { margin-inline-start: auto; }
 .menu hr { border: 0; border-block-start: 1px solid var(--color-rule); margin: 4px 0; inline-size: 100%; }
+.keys { columns: 3 15rem; column-gap: var(--space-lg); }
+.keys section { break-inside: avoid; display: grid; gap: 4px; margin-block-end: var(--space-md); }
+.keys section[data-off] li > span:first-child { color: var(--color-muted); }
+.keys .tag { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.keys ul { list-style: none; margin: 0; padding: 0; }
+.keys li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-block-size: 1.875rem; border-block-end: 1px solid var(--color-rule); }
+.keys li:last-child { border-block-end: 0; }
+.combo { display: inline-flex; gap: 6px; flex: none; } .combo > span { display: inline-flex; gap: 2px; }
+.keys kbd { min-inline-size: 1.5rem; padding: 2px 5px; text-align: center; color: var(--color-ink); background: var(--color-paper-3); border-block-end-width: 2px; }
+/* quick guide: the ring dims everything but the part it frames and is the anchor of the card */
+.tour-ring { position: fixed; z-index: var(--z-modal); pointer-events: none; border-radius: 6px; outline: 2px solid var(--color-accent); outline-offset: -2px; box-shadow: 0 0 0 200vmax var(--color-scrim); anchor-name: --tour-ring;
+  transition: left var(--dur-short) var(--ease-out), top var(--dur-short) var(--ease-out), width var(--dur-short) var(--ease-out), height var(--dur-short) var(--ease-out); }
+.tour-ring[data-none] { outline: 0; }
+dialog.tour { inline-size: min(22rem, 92vw); padding: var(--space-md); overflow: visible; }
+dialog.tour:popover-open { display: grid; gap: var(--space-xs); }
+dialog.tour h2 { font: 600 0.9375rem var(--font-display); letter-spacing: 0; line-height: 1.3; max-width: none; }
+dialog.tour p { color: var(--color-ink-2); line-height: 1.5; }
+dialog.tour .tour-n { font-size: 0.6875rem; color: var(--color-muted); }
+dialog.tour .row { margin-block-start: var(--space-xs); }
+@supports (position-area: block-end) {   /* without anchor positioning the card keeps the popover default: centred */
+  dialog.tour { inset: auto; margin: var(--space-sm); position-anchor: --tour-ring; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+  dialog.tour[data-at=right] { position-area: right; } dialog.tour[data-at=left] { position-area: left; }
+  dialog.tour[data-at=bottom] { position-area: bottom; } dialog.tour[data-at=top] { position-area: top; }
+  dialog.tour[data-at=center] { position-area: center; } dialog.tour[data-at=inside] { position-area: center; align-self: end; }
+}
 .toasts { position: fixed; inset: auto var(--space-md) 2.25rem auto; margin: 0; padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: var(--space-xs); overflow: visible; }
 .toasts:not(:popover-open) { display: none; }
 .toast { display: flex; align-items: center; gap: var(--space-xs); padding: 6px 6px 6px var(--space-sm); max-inline-size: 26rem; background: var(--color-paper-3); color: var(--color-ink); border: 1px solid var(--color-rule-2); border-radius: 6px; box-shadow: 0 8px 24px oklch(0% 0 0 / .4); }

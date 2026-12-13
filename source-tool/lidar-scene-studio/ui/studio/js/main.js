@@ -1,10 +1,11 @@
 /* main.js: boot, top bar, modes, keyboard, command palette, settings. The panels live in compose.js, ai.js, datasets.js, review.js. */
 import { S, on, emit, api, fail, openDataset, gotoFrame, stepFrame, loadDoc, newDoc, save, undo, scheduleCompute, frameOf, pendingAll } from "./store.js";
-import { el, clear, btn, icon, t, fmt, store, LANG, menu, dialog, lightDismiss, confirmBox, toast, say, field, splitters, keyLabel } from "./ui.js";
+import { el, clear, btn, icon, t, fmt, store, LANG, menu, dialog, lightDismiss, confirmBox, toast, say, field, splitters, keyLabel, plain } from "./ui.js";
 import { initCompose, act } from "./compose.js";
 import { focusPrompt } from "./ai.js";
 import { initDatasets, createRun, refreshRuns } from "./datasets.js";
 import { initReview, reviewKey } from "./review.js";
+import { openShortcuts, startTour } from "./help.js";
 
 const app = document.getElementById("app");
 const MODES = [["compose", t("Dựng cảnh", "Compose")], ["review", t("Duyệt", "Review")], ["datasets", t("Bộ dữ liệu", "Datasets")]];
@@ -62,14 +63,17 @@ function renderBar() {
   const cvat = el("button", { type: "button", class: "ghost", title: "CVAT", onclick: openSettings }, el("span", { class: "dot" }), el("span", { text: "CVAT" }));
   const more = btn({ icon: "x-more", cls: "ghost icon", title: t("Thêm", "More"), onclick: () => menu(more, [
     { label: t("Cài đặt", "Settings"), icon: "settings", keys: "Mod+,", run: openSettings },
-    { label: t("Phím tắt", "Keyboard shortcuts"), icon: "keyboard", keys: "?", run: openShortcuts },
     { label: document.documentElement.dataset.mode === "light" ? t("Giao diện tối", "Dark theme") : t("Giao diện sáng", "Light theme"), icon: document.documentElement.dataset.mode === "light" ? "moon" : "sun", run: toggleTheme },
     { label: LANG === "en" ? "Tiếng Việt" : "English", icon: "globe", run: () => { const l = LANG === "en" ? "vi" : "en"; store.set("n3.lang", l); api("settings", { lang: l }).catch(() => {}).finally(() => location.reload()); } },
     "-",
     { label: t("Mở thư mục dữ liệu", "Open data folder"), icon: "folder", run: () => api("open-folder", { what: "data" }).catch(fail) },
-    { label: t("Giao diện cũ (nhập dữ liệu, kho vật, nhật ký lỗi)", "Classic UI (import, object bank, error log)"), icon: "external", run: () => { location.href = "/"; } }]) });
+    { label: t("Giao diện cũ (nhập dữ liệu, kho vật, nhật ký lỗi)", "Classic UI (import, object bank, error log)"), icon: "external", run: () => { location.href = "/classic"; } }]) });
+  const help = btn({ icon: "help", cls: "ghost icon", title: t("Trợ giúp", "Help"), onclick: () => menu(help, [
+    { label: t("Hướng dẫn nhanh", "Quick guide"), icon: "help", keys: "F1", run: tour },
+    { label: t("Phím tắt", "Keyboard shortcuts"), icon: "keyboard", keys: "?", run: openShortcuts }]) });
+  help.id = "btn-help";
   clear(bar, el("span", { class: "brand" }, el("img", { src: "/ui/brand/logo-small.svg", alt: "", width: 18, height: 18 }), "Scene Studio"), ds, proj, title, saved, el("span", { class: "grow" }), nav, el("span", { class: "grow" }), job, make, cvat,
-    btn({ icon: "search", cls: "ghost icon", title: t("Bảng lệnh", "Command palette"), keys: "Mod+K", onclick: openPalette }), more);
+    btn({ icon: "search", cls: "ghost icon", title: t("Bảng lệnh", "Command palette"), keys: "Mod+K", onclick: openPalette }), help, more);
 
   on("dataset", () => { ds.value = S.dataset; });
   on("doc", () => { if (document.activeElement !== title) title.value = S.doc.title || ""; });
@@ -83,6 +87,7 @@ function renderBar() {
   on("cvat", (c) => { const m = c.mode === "online" ? c.online : c.local, ok = c.mode === "online" ? !!m.user : m.reachable; cvat.firstChild.dataset.on = String(ok);
     cvat.title = `CVAT ${c.mode === "online" ? "online" : t("trên máy", "local")}: ` + (ok ? (m.user ? t("đã đăng nhập {u}", "signed in as {u}", { u: m.user }) : t("đang chạy, chưa đăng nhập", "running, not signed in")) : t("chưa kết nối", "not connected")); });
 }
+const tour = () => startTour(setMode);
 function toggleTheme() {
   const m = document.documentElement.dataset.mode === "light" ? "dark" : "light";
   document.documentElement.dataset.mode = m; store.set("n3.theme", m); emit("theme");
@@ -151,18 +156,7 @@ async function openSettings() {
     } }] });
 }
 
-/* ---- keyboard */
-const KEYS = [
-  [t("Công cụ", "Tools"), [["V", t("Chọn và di chuyển", "Select and move")], ["P", t("Đặt vật", "Place object")], ["L", t("Quỹ đạo qua nhiều frame", "Trajectory across frames")], ["1–9", t("Chọn lớp vật để đặt", "Pick the class to place")], ["Esc", t("Về công cụ Chọn, bỏ chọn", "Back to Select, clear selection")]]],
-  [t("Vật đang chọn", "Selected object"), [["W A S D", t("Dời 0,25 m (Shift: 1 m)", "Move 0.25 m (Shift: 1 m)")], ["Q / E", t("Xoay 5° (Shift: 15°)", "Rotate 5° (Shift: 15°)")], ["Mod+D", t("Nhân bản", "Duplicate")], ["Shift+N", t("Chép sang frame sau", "Copy to the next frame")], ["Del", t("Xoá", "Delete")]]],
-  [t("Xem", "View"), [["T", t("3D / nhìn từ trên", "3D / top view")], ["F", t("Về vật đang chọn hoặc toàn cảnh", "Frame the selection or the scene")], ["C", t("Giữ để xem scene gốc", "Hold to see the original scene")], ["X", t("Tia quét qua vật đang chọn", "Scan rays through the selected object")], ["Z", t("Tô vùng đặt được", "Show placeable areas")], ["K", t("Ảnh camera", "Camera images")]]],
-  [t("Di chuyển", "Navigate"), [["← →", t("Frame trước / sau", "Previous / next frame")], ["[ ]", t("Vật trước / sau", "Previous / next object")], ["/", t("Viết câu lệnh cho AI", "Write a prompt")], ["Mod+K", t("Bảng lệnh", "Command palette")], ["?", t("Bảng phím tắt này", "This shortcut sheet")]]],
-  [t("Lịch sử và AI", "History and AI"), [["Mod+Z", t("Hoàn tác", "Undo")], ["Mod+Shift+Z", t("Làm lại", "Redo")], ["Mod+Enter", t("Giữ mọi đề xuất của AI", "Keep every AI proposal")], ["Mod+S", t("Lưu ngay", "Save now")]]],
-  [t("Duyệt", "Review"), [["1 2 3", t("Hợp lệ / Không hợp lệ / Không chắc", "Valid / Invalid / Unsure")], ["↑ ↓", t("Cảnh trước / sau", "Previous / next scene")], ["B", t("Bật tắt duyệt mù", "Toggle blind review")], ["C", t("Giữ để xem scene gốc", "Hold to see the original scene")]]],
-];
-const openShortcuts = () => dialog({ title: t("Phím tắt", "Keyboard shortcuts"), wide: true, body: el("div", { class: "grid3", style: "align-items:start; gap: var(--space-md)" }, KEYS.map(([head, rows]) => el("div", { class: "stack" }, el("h2", { class: "sec", text: head }),
-  el("dl", { class: "kv" }, rows.flatMap(([k, label]) => [el("dt", {}, el("kbd", { text: keyLabel(k) })), el("dd", { style: "text-align:start", text: label })]))))) });
-
+/* ---- keyboard (the sheet that lists these keys is in help.js) */
 function onKey(e) {
   const mod = e.metaKey || e.ctrlKey, k = e.key.length === 1 ? e.key.toLowerCase() : e.key, typing = e.target.closest?.("input, textarea, select, [contenteditable]");
   if (e.isComposing) return;
@@ -173,7 +167,8 @@ function onKey(e) {
   if (typing) { if (k === "Escape") e.target.blur(); return; }
   if (mod && k === "z") { e.preventDefault(); return undo(e.shiftKey); }
   if (mod && k === "y") { e.preventDefault(); return undo(true); }
-  if (k === "?") return openShortcuts();
+  if (k === "?") { e.preventDefault(); return openShortcuts(); }   // or the "?" lands in the sheet's search box
+  if (k === "F1") { e.preventDefault(); return tour(); }
   if (S.mode === "review") { if (reviewKey(e, k)) e.preventDefault(); return; }
   if (S.mode !== "compose") return;
   if (mod && k === "d") { e.preventDefault(); return act.duplicate(); }
@@ -202,14 +197,13 @@ function commands() {
     [t("Xoá hết vật trong frame", "Clear the frame"), "", act.clearFrame], [t("Giữ mọi đề xuất của AI", "Keep every AI proposal"), "Mod+Enter", act.keepAll], [t("Bỏ mọi đề xuất của AI", "Discard every AI proposal"), "", act.dropAll],
     [t("Xem: 3D / từ trên", "View: 3D / top"), "T", act.top], [t("Xem: tô vùng đặt được", "View: placeable areas"), "Z", act.zones], [t("Xem: ảnh camera", "View: camera images"), "K", act.cams], [t("Xem: tia quét qua vật đang chọn", "View: scan rays through the selected object"), "X", act.rays], [t("Xem: về toàn cảnh", "View: frame all"), "F", act.focus],
     [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects],
-    [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
+    [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Hướng dẫn nhanh", "Quick guide"), "F1", tour], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
     ...S.datasets.filter((d) => d.name !== S.dataset).map((d) => [t("Bộ dữ liệu: ", "Dataset: ") + d.name.replace(/\.json$/, ""), "", () => switchDataset(d.name).catch(fail)]),
     ...S.classes.map((cl) => [t("Đặt: ", "Place: ") + cl.label, "", () => { setMode("compose"); act.label(cl.label); }]),
     ...S.groups.map((g) => [t("Cảnh: ", "Scene: ") + g.name, "", () => { setMode("compose"); gotoFrame(S.frames.find((f) => f.group === g.name).id); }]),
   ];
   return c.map(([label, keys, run]) => ({ label, keys, run }));
 }
-const plain = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 function openPalette() {
   if (document.querySelector("dialog.palette")) return;
   const all = commands(), list = el("ul", { class: "list", role: "listbox", id: "pal-list" });
@@ -253,10 +247,14 @@ async function boot() {
   on("create-run", (arg) => createRun(arg));
   on("open-settings", openSettings);
   emit("settings"); emit("mode");
-  if (!S.datasets.length) { say(t("Chưa có bộ dữ liệu nào. Nhập dữ liệu ở Giao diện cũ (menu ⋯).", "No dataset yet. Import one from the Classic UI (⋯ menu)."), "err"); return; }
+  if (!S.datasets.length) { toast("err", t("Chưa có bộ dữ liệu nào. Nhập dữ liệu ở Giao diện cũ.", "No dataset yet. Import one from the Classic UI."), { action: { label: t("Mở Giao diện cũ", "Open the Classic UI"), run: () => { location.href = "/classic"; } } }); return; }
   const want = store.get("n3.dataset", "");
   await switchDataset(S.datasets.some((d) => d.name === want) ? want : S.datasets[0].name).catch(fail);
   watchJob(); refreshRuns();
+  if (!store.get("studio.tour", "")) {   // first visit: offer the guide, never open it unasked
+    store.set("studio.tour", "offered");
+    toast("info", t("Lần đầu dùng Scene Studio? Hướng dẫn nhanh có 7 bước.", "New to Scene Studio? The quick guide has 7 steps."), { action: { label: t("Xem hướng dẫn", "Start the guide"), run: tour } });
+  }
   api("cvat/status").then((c) => emit("cvat", c)).catch(() => {});
 }
 

@@ -1145,7 +1145,7 @@ def handler(app,bridge):
                 mesh = bridge.mesh_for_token(param('token')) if mesh_token else bridge.mesh_review
                 if method=='GET' and mesh_token:
                     require(mesh is not None,'Mesh review snapshot expired.')
-                if method=='GET' and u.path=='/':return self.send(200,bridge.page.encode('utf-8'),'text/html; charset=utf-8')
+                if method=='GET' and u.path=='/classic':return self.send(200,bridge.page.encode('utf-8'),'text/html; charset=utf-8')
                 if method=='GET' and u.path=='/api/p1p2/version':
                     from mesh_weather import RENDER_VERSION
                     return self.send(200,{'version':RENDER_VERSION})
@@ -1388,7 +1388,7 @@ def main():
                   state_dir=app.RUNS / 'p1p2_state' if runs_dir is not None else None)
     H=handler(app,bridge)
     if password: H.route=password_gate(H.route,password)
-    server=ThreadingHTTPServer((a.host,a.port),H);server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
+    server=ThreadingHTTPServer((a.host,a.port),H);server.daemon_threads=False;print(f'Scene Studio: http://localhost:{a.port}/   Random P1 + auto RGB P2 (classic UI): http://localhost:{a.port}/classic#thu-nhanh',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.server_close();bridge.close()

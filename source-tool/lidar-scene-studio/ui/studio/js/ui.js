@@ -8,6 +8,8 @@ export const LOCALE = LANG === "en" ? "en-US" : "vi";
 export const t = (vi, en, vars) => { const s = LANG === "en" ? en ?? vi : vi; return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s; };
 export const fmt = (n, d = 0) => Number(n).toLocaleString(LOCALE, { maximumFractionDigits: d });
 export const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+/* Search key: lower case, Vietnamese tone marks removed ("duyet" finds "Duyệt"). */
+export const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 export const keyLabel = (c) => c.replace("Mod", MAC ? "⌘" : "Ctrl").replace("Shift", MAC ? "⇧" : "Shift").replace(/\+/g, MAC ? "" : "+");
 
 const NS = "http://www.w3.org/2000/svg";

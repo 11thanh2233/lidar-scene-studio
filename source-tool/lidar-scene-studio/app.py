@@ -1719,10 +1719,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "chỉ nhận yêu cầu từ chính máy này"})
         TLS.lang = "en" if self.headers.get("X-Lang") == "en" else "vi"
         try:
-            if method == "GET" and not parts:
-                return self.send(200, (ROOT / "app.html").read_bytes(), "text/html; charset=utf-8")
-            if method == "GET" and parts == ["studio"]:   # editor mới; "/" vẫn là giao diện cũ tới khi chuyển hẳn
+            if method == "GET" and parts in ([], ["studio"]):   # Scene Studio là giao diện chính; /studio giữ lại cho đường dẫn cũ
                 return self.send(200, (ROOT / "ui" / "studio" / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and parts == ["classic"]:   # giao diện cũ: nhập dữ liệu, kho vật, nhật ký lỗi, CVAT
+                return self.send(200, (ROOT / "app.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and parts[:1] == ["ui"] and (f := ui_file("/".join(parts[1:]))):
                 return self.send(200, f.read_bytes(), UI_TYPES[f.suffix])
             if parts[:1] != ["api"]:

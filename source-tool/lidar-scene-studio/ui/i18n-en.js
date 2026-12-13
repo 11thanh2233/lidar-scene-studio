@@ -25,7 +25,7 @@ const EN = {
   "Dữ liệu": "Data", "Dữ liệu (Ctrl+1)": "Data (Ctrl+1)", "Tạo lô": "Make batch", "Tạo lô (Ctrl+2)": "Make batch (Ctrl+2)",
   "Kết quả": "Results", "Kết quả (Ctrl+3)": "Results (Ctrl+3)", "Duyệt": "Review", "Duyệt (Ctrl+4)": "Review (Ctrl+4)",
   "Thử nhanh": "Quick try", "Thử nhanh (Ctrl+5)": "Quick try (Ctrl+5)", "Nhật ký MCP": "MCP log", "Nhật ký MCP (Ctrl+6)": "MCP log (Ctrl+6)",
-  "Hướng dẫn nhanh": "Quick tour", "Hướng dẫn nhanh (F1)": "Quick tour (F1)", "Phím tắt": "Shortcuts", "Phím tắt (?)": "Shortcuts (?)",
+  "Về Scene Studio": "Back to Scene Studio", "Hướng dẫn nhanh": "Quick tour", "Hướng dẫn nhanh (F1)": "Quick tour (F1)", "Phím tắt": "Shortcuts", "Phím tắt (?)": "Shortcuts (?)",
   "Đổi giao diện sáng, tối": "Switch light or dark theme", "Giao diện": "Theme", "Cài đặt": "Settings", "Cài đặt (Ctrl+,)": "Settings (Ctrl+,)",
   "Nhật ký lỗi": "Error log", "Thông tin": "About", "Thông tin ứng dụng": "About this app",
   "Giao diện: theo hệ thống": "Theme: system", "Giao diện: tối": "Theme: dark", "Giao diện: sáng": "Theme: light",
