@@ -26,7 +26,7 @@ Toàn bộ số liệu: [Báo cáo tổng quan](source-tool/lidar-scene-studio/d
 
 ## Chạy thử
 
-**Bản desktop (Windows):** tải bộ cài `LiDAR-Scene-Studio-0.8.1-setup.exe` rồi cài. Máy không cần Python.
+**Bản desktop (Windows):** tải bộ cài `LiDAR-Scene-Studio-0.8.2-setup.exe` rồi cài. Máy không cần Python.
 
 **Từ mã nguồn** (Python 3, numpy, scipy, matplotlib):
 
