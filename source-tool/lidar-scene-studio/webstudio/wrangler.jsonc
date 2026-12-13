@@ -1,0 +1,10 @@
+// Bản web của Studio sau lớp mật khẩu. Dựng rồi deploy (từ thư mục tool):
+//   sh webstudio/build.sh && python -X utf8 webstudio/pack_data.py && npx wrangler@4 deploy --config webstudio/wrangler.jsonc
+// Lần đầu đặt mật khẩu chung:  npx wrangler@4 secret put STUDIO_PASSWORD --config webstudio/wrangler.jsonc
+{
+  "name": "lidar-studio",
+  "main": "gate.js",
+  "compatibility_date": "2026-12-03",
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true },
+  "ai": { "binding": "AI" }
+}
