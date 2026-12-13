@@ -1,0 +1,36 @@
+# LiDAR Scene Studio, shared server (team and reviewers; one password for everybody).
+#
+#   1. Put the settings in deploy/.env (git-ignored):
+#        STUDIO_PASSWORD=<12 or more characters, long and random>
+#        NUSCENES_DIR=<folder that holds nuscenes-mini, nuscenes-lidarseg-mini, nuscenes-maps>
+#        ASSETS_DIR=<folder of the GLB models: release p1p2-data-v1, both zips unpacked together>
+#        BANK_DIR=<photo donor bank, optional>
+#   2. docker compose -f deploy/docker-compose.yml up -d --build      (first start indexes nuScenes mini: a few minutes)
+#      Memory with the full model set: 2.3 GB at start, about 4.5 GB once renders have filled the texture cache
+#      (P1P2_TEXTURE_CACHE_MB, default 2048). A host with 8 GB of RAM is enough.
+#   3. Open http://localhost:8932/studio on the host; the browser asks for the password (any user name).
+#
+# The port is published on the host only (127.0.0.1). To let others in, put HTTPS in front of it: a tunnel
+# (cloudflared) or a reverse proxy with a certificate. Without HTTPS the password travels in clear text.
+# nuScenes is CC BY-NC-SA 4.0 and the donor bank is derived from it: keep this instance to the team and reviewers.
+services:
+  studio:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: lidar-scene-studio
+    restart: unless-stopped
+    environment:
+      STUDIO_PASSWORD: ${STUDIO_PASSWORD:?set STUDIO_PASSWORD in deploy/.env}
+    ports:
+      - "127.0.0.1:8932:8932"
+    volumes:
+      - ${NUSCENES_DIR:?set NUSCENES_DIR in deploy/.env}:/nuscenes:ro
+      - ${ASSETS_DIR:?set ASSETS_DIR in deploy/.env}:/assets:ro
+      - ${BANK_DIR:-studio-bank}:/bank
+      - studio-home:/studio-home      # datasets index, batches, projects, settings (the AI key typed in Settings lives here)
+    mem_limit: 8g                     # see the memory note above; batches run inside this limit too
+
+volumes:
+  studio-home:
+  studio-bank:

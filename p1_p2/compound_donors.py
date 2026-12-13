@@ -84,7 +84,7 @@ class MotorcycleCargo:
                 offset_texture_refs(material,len(self.textures))
             offset = len(self.materials)
             self.materials.extend(materials)
-            self.textures.extend(asset.sample_image({"index":i}) for i in range(len(asset.doc.get("textures",[]))))
+            self.textures.extend((asset,i) for i in range(len(asset.doc.get("textures",[]))))   # decoded on demand by the source model
             for part in asset.parts:
                 self.parts.append({key:value for key,value in part.items() if not key.startswith("_")}
                                   | dict(v=part["v"]*factor+translation,mat=part["mat"]+offset))
@@ -100,4 +100,7 @@ class MotorcycleCargo:
         self.contacts = {name:(point-origin,tread-origin) for name,(point,tread) in bike.contacts.items()}
 
     def sample_image(self, ref):
-        return self.textures[ref["index"]] if ref else None
+        if not ref:
+            return None
+        asset,index = self.textures[ref["index"]]
+        return asset.sample_image({"index":index})

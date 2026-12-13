@@ -20,6 +20,28 @@ GLB_LICENSE = "https://creativecommons.org/licenses/by/4.0/"
 FRENCH_VAN_SCALE = 4.28 / 165.116
 from pathlib import PureWindowsPath
 import os
+from collections import OrderedDict
+import threading
+
+# Decoded textures are 10 to 100 times their file size (an 8K map is 256 MB), so a model keeps only its file bytes and
+# decodes a texture when a render samples it. The decoded arrays are shared here and the least recently used ones go
+# first once the budget is passed.
+TEXTURE_BUDGET = int(os.environ.get("P1P2_TEXTURE_CACHE_MB") or 2048) << 20
+_textures, _textures_lock = OrderedDict(), threading.Lock()
+
+
+def decoded_texture(key, data):
+    with _textures_lock:
+        if key in _textures:
+            _textures.move_to_end(key)
+            return _textures[key]
+    with Image.open(io.BytesIO(data)) as img:   # outside the lock: two renders may decode different textures at once
+        image = np.asarray(img.convert("RGBA"))
+    with _textures_lock:
+        _textures[key] = image
+        while len(_textures)>1 and sum(t.nbytes for t in _textures.values())>TEXTURE_BUDGET:
+            _textures.popitem(last=False)   # a render that still holds the array keeps it alive; the cache only forgets it
+    return image
 
 
 def asset_path(path):
@@ -163,7 +185,7 @@ class Candidate:
         self.read_glb(raw)
         self.verify_license()
         self.materials = self.doc["materials"]
-        self.images = self.read_images()
+        self.read_images()
         for index in self.doc["scenes"][self.doc.get("scene", 0)]["nodes"]:
             self.read_node(index, np.eye(4), ())
         require(self.parts, "GLB_WITHOUT_PRIMITIVES")
@@ -250,21 +272,21 @@ class Candidate:
         start = view.get("byteOffset", 0)+offset
         return np.ndarray((acc["count"], width), dtype, self.buffer, start, (stride, dtype.itemsize))
 
+    def image_bytes(self, index):
+        view = self.doc["bufferViews"][self.doc["images"][index]["bufferView"]]
+        offset = view.get("byteOffset", 0)
+        return self.buffer[offset:offset+view["byteLength"]]
+
     def read_images(self):
-        images = []
+        """Audit every embedded image from its header. Pixels are decoded on demand: see sample_image."""
         self.image_audit = []
-        for meta in self.doc.get("images", []):
-            view = self.doc["bufferViews"][meta["bufferView"]]
-            offset = view.get("byteOffset", 0)
-            data = self.buffer[offset:offset+view["byteLength"]]
+        for index, meta in enumerate(self.doc.get("images", [])):
+            data = self.image_bytes(index)
             with Image.open(io.BytesIO(data)) as img:
                 require(img.format in ("PNG", "JPEG") and
                         img.format=={"image/png":"PNG", "image/jpeg":"JPEG"}[meta["mimeType"]], "TEXTURE_FORMAT_MISMATCH")
-                image = np.asarray(img.convert("RGBA"))
                 self.image_audit.append(dict(width=img.width, height=img.height, mime=meta["mimeType"],
                                              sha256=hashlib.sha256(data).hexdigest()))
-            images.append(image)
-        return images
 
     def read_node(self, index, parent, names):
         node = self.doc["nodes"][index]
@@ -492,7 +514,7 @@ class Candidate:
         if not ref:
             return None
         idx = self.doc["textures"][ref["index"]]["source"]
-        return self.images[idx]
+        return decoded_texture((self.sha256, idx), self.image_bytes(idx))
 
     def diagnostic_lod(self):
         if self.triangles<250000:

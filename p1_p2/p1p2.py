@@ -1324,16 +1324,32 @@ def lan_host_ok(hostport, port):
     return True
 
 
+def password_gate(route, password):
+    """HTTP Basic check in front of every route: any user name, one shared password.
+    Plain HTTP shows the password to the network, so serve a shared instance only behind HTTPS (tunnel or proxy)."""
+    import base64, hmac
+    def guarded(self, method):
+        kind, _, value = (self.headers.get('Authorization') or '').partition(' ')
+        try: given = base64.b64decode(value).decode('utf-8').partition(':')[2] if kind.lower() == 'basic' else None
+        except ValueError: given = None
+        if given is None or not hmac.compare_digest(given.encode(), password.encode()):
+            # ponytail: no lockout or rate limit, a long random password is the defence; add a limiter in the proxy if this is exposed widely
+            return self.send(401, {'error': 'Password required'}, extra=[('WWW-Authenticate', 'Basic realm="LiDAR Scene Studio", charset="UTF-8"')])
+        return route(self, method)
+    return guarded
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--project',type=Path,required=True);p.add_argument('--bank-dir',type=Path,required=True);p.add_argument('--ai-python',type=Path,required=True);p.add_argument('--threads',type=int,default=4);p.add_argument('--port',type=int,default=8933);p.add_argument('--cvat',default='http://localhost:8080')
     p.add_argument('--cycles-blender',type=Path,help='Portable Blender executable for optional mesh review')
     p.add_argument('--runs-dir',type=Path,help='Writable directory for Studio batches and quick exports')
     p.add_argument('--assets',type=Path,help='Root of the GLB asset bank')
-    p.add_argument('--host',default='127.0.0.1',help='Bind address; anything but 127.0.0.1 needs --allow')
+    p.add_argument('--host',default='127.0.0.1',help='Bind address; anything but 127.0.0.1 needs --allow, or the STUDIO_PASSWORD environment variable (shared instance)')
     p.add_argument('--allow',action='append',default=[],help='Client IP allowed besides this machine (repeatable), e.g. the Mac that shows the UI')
     a=p.parse_args()
     if a.assets: os.environ['P1P2_ASSETS'] = str(a.assets.resolve())
-    require(a.host=='127.0.0.1' or a.allow,'--host other than 127.0.0.1 needs --allow <client IP>')
+    password=os.environ.get('STUDIO_PASSWORD','')   # from the environment, not an argument: arguments show in the process list
+    require(a.host=='127.0.0.1' or a.allow or password,'--host other than 127.0.0.1 needs --allow <client IP> or STUDIO_PASSWORD')
+    require(not password or len(password)>=12 and not a.allow,'STUDIO_PASSWORD needs 12+ characters and cannot be combined with --allow')
     require(1<=a.threads<=16 and 1024<=a.port<=65535,'Invalid threads/port');require(re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:[0-9]+)?',a.cvat),'CVAT must be local');require(a.ai_python.is_file(),'Missing AI Python: '+str(a.ai_python))
     require(Path(sys.executable).resolve()==a.ai_python.resolve(),'Run this launcher with the camera-ai Python (same as --ai-python).')
     project=a.project.resolve();sys.path.insert(0,str(project));import app
@@ -1344,6 +1360,11 @@ def main():
             origin=self.headers.get('Origin')
             return (self.client_address[0] in allowed and lan_host_ok(self.headers.get('Host'),a.port)
                     and (origin is None or lan_host_ok(origin.split('//')[-1],a.port)))
+        app.Handler.local=local
+    if password:   # shared instance: any Host (a domain behind a tunnel or proxy), every request needs the password, and
+        def local(self):   # a request that names an Origin must come from a page of this same host
+            origin=self.headers.get('Origin')
+            return origin is None or origin.split('//')[-1]==self.headers.get('Host')
         app.Handler.local=local
     runs_dir = a.runs_dir
     if runs_dir is None:
@@ -1364,7 +1385,9 @@ def main():
     bridge=Bridge(app,project,a.bank_dir.resolve(),a.ai_python.resolve(),a.threads,
                   a.cycles_blender.resolve() if a.cycles_blender else None,
                   state_dir=app.RUNS / 'p1p2_state' if runs_dir is not None else None)
-    server=ThreadingHTTPServer((a.host,a.port),handler(app,bridge));server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
+    H=handler(app,bridge)
+    if password: H.route=password_gate(H.route,password)
+    server=ThreadingHTTPServer((a.host,a.port),H);server.daemon_threads=False;print(f'Random P1 + auto RGB P2: http://localhost:{a.port}/#thu-nhanh',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.server_close();bridge.close()

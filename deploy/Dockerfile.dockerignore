@@ -1,0 +1,27 @@
+# Code only. Everything else stays out: data, results, local state, and settings.json (it holds an API key).
+*
+!source-tool/lidar-scene-studio
+!p1_p2
+!deploy/entrypoint.sh
+source-tool/lidar-scene-studio/settings.json
+source-tool/lidar-scene-studio/data
+source-tool/lidar-scene-studio/runs
+source-tool/lidar-scene-studio/projects
+source-tool/lidar-scene-studio/exports
+source-tool/lidar-scene-studio/logs
+source-tool/lidar-scene-studio/cvat
+source-tool/lidar-scene-studio/out*
+source-tool/lidar-scene-studio/results
+source-tool/lidar-scene-studio/docs
+source-tool/lidar-scene-studio/web
+p1_p2/runs/*
+!p1_p2/runs/phase2a
+!p1_p2/runs/phase2c
+p1_p2/runs/phase2a/*
+p1_p2/runs/phase2c/*
+!p1_p2/runs/phase2a/audit.json
+!p1_p2/runs/phase2c/asset_manifest.json
+p1_p2/map_expansion/expansion
+**/__pycache__
+**/.DS_Store
+**/*.log
