@@ -1,6 +1,6 @@
 /* compose.js: the editing workspace around the viewport: toolbar, scene browser, library, object list, inspector, environment,
    camera strip and timeline. Every edit goes through store.commit, so manual work and AI proposals share one history. */
-import { S, on, emit, api, fail, forget, picks, selected, outcome, addPick, patchPick, removePicks, select, gotoFrame, stepFrame, commit, undo, resolvePending, pendingAll, frameOf, wire, newId, scheduleCompute } from "./store.js";
+import { S, on, emit, api, fail, forget, picks, selected, outcome, addPick, patchPick, removePicks, select, gotoFrame, stepFrame, commit, undo, resolvePending, pendingAll, frameOf, wire, newId, scheduleCompute, classOf, sized } from "./store.js";
 import { el, clear, btn, icon, t, fmt, tabs, roving, field, toast, say, dialog, setDisabled, store, keyLabel } from "./ui.js";
 import { createView } from "./view3d.js";
 import { raysThrough } from "./rays.js";
@@ -39,6 +39,21 @@ const fwdYaw = () => (S.flip ? -1 : 1) * Math.PI / 2;
 const toDeg = (yaw) => { const d = Math.round((yaw - fwdYaw()) * 180 / Math.PI) % 360; return d > 180 ? d - 360 : d <= -180 ? d + 360 : d; };   // 0° = same way as the ego vehicle, + = turned left
 const toYaw = (deg) => fwdYaw() + deg * Math.PI / 180;
 const allLabels = () => [...S.classes.map((c) => c.label), ...S.meshes.filter((m) => !S.classes.some((c) => c.label === m))];
+/* Shown name of a label: a 3D-model variant reads "dog · zombie_dog", everything else its own name. */
+export const nameOf = (l) => (classOf(l) === l ? l : `${classOf(l)} · ${l}`);
+/* The Library: one item per class. A class gathers the dataset's real samples and every 3D model of it (dog + zombie_dog,
+   pedestrian_child + baby_standing). label: what a plain click places; models: the 3D models of the class. */
+export function library() {
+  const out = S.classes.map((c) => ({ key: c.label, label: c.label, count: c.count, models: [] }));
+  for (const m of S.meshes) {
+    const k = classOf(m);
+    let g = out.find((x) => x.key === k);
+    if (!g) out.push(g = { key: k, label: m, count: null, models: [] });
+    g.models.push(m);
+    if (m === k && g.count == null) g.label = m;   // the model named after the class is the default one
+  }
+  return out;
+}
 const clamp = (v) => Math.max(-59.5, Math.min(59.5, v));
 let view, rightTabs, leftTabs;
 
@@ -106,8 +121,8 @@ function syncView() {
 
 /* ---- actions (also bound to keys and the command palette in main.js) */
 export const act = {
-  tool(tl) { S.tool = tl; emit("tool"); },
-  label(l) { S.label = l; S.tool = "place"; emit("tool"); },
+  tool(tl) { S.tool = tl; if (tl !== "place") S.place.donor = null; emit("tool"); },
+  label(l) { S.label = l; S.place.donor = null; S.tool = "place"; emit("tool"); },
   del() { const p = selected(); if (p) removePicks([p.id], t("xoá {l}", "delete {l}", { l: p.label })); },
   duplicate() {
     const p = selected(); if (!p) return;
@@ -145,7 +160,10 @@ function place(x, y, yaw) {
   if (!S.label) return toast("err", t("Chọn một lớp ở Thư viện trước.", "Pick a class in the Library first."));
   if (picks().length >= 12) return toast("err", t("Mỗi frame tối đa 12 vật.", "A frame holds at most 12 objects."));
   if (Math.max(Math.abs(x), Math.abs(y)) > 60) return say(t("Ngoài tầm ±60 m quanh xe.", "Outside ±60 m around the vehicle."), "err");
-  addPick({ x: +x.toFixed(2), y: +y.toFixed(2), yaw, label: S.label, ...(S.place.free ? { free: true } : {}), ...(S.place.pose ? { pose: S.place.pose } : {}) });
+  const donor = S.place.donor?.label === S.label ? S.place.donor.id : null;   // a sample chosen in "Choose object" is used for one placement
+  S.place.donor = null;
+  addPick({ x: +x.toFixed(2), y: +y.toFixed(2), yaw, label: S.label, ...(donor ? { donor } : {}), ...(S.place.free ? { free: true } : {}), ...(S.place.pose ? { pose: S.place.pose } : {}) });
+  if (donor) emit("tool");
 }
 async function path(a, b) {
   if (!S.sequence) return toast("err", t("Bộ dữ liệu này không có vị trí xe theo thời gian nên không dựng được quỹ đạo.", "This dataset has no ego pose over time, so a trajectory cannot be built."));
@@ -156,7 +174,8 @@ async function path(a, b) {
   if (!ok) return;
   try {
     const r = await api("trajectory", { dataset: S.dataset, scene: S.fid, label: S.label, a, b, n: Number(n.value), free: S.place.free, pose: S.place.pose });
-    commit(t("quỹ đạo {l} qua {n} frame", "{l} trajectory over {n} frames", { l: S.label, n: r.frames }), (d) => { for (const [fid, p] of Object.entries(r.picks)) (d.frames[fid] ||= []).push({ ...p, id: newId(), author: "human" }); });
+    const scale = sized({ label: S.label }).scale;   // one object across the frames: one size
+    commit(t("quỹ đạo {l} qua {n} frame", "{l} trajectory over {n} frames", { l: S.label, n: r.frames }), (d) => { for (const [fid, p] of Object.entries(r.picks)) (d.frames[fid] ||= []).push({ ...p, ...(scale != null ? { scale } : {}), id: newId(), author: "human" }); });
     toast("ok", t("Đã đặt {n} frame", "Placed {n} frames", { n: Object.keys(r.picks).length }) + (r.speed ? ` · ${fmt(r.speed, 1)} m/s` : "") + (r.outside ? t(", {n} frame ra ngoài tầm", ", {n} outside range", { n: r.outside }) : ""));
     act.tool("select");
   } catch (e) { fail(e); }
@@ -191,7 +210,7 @@ function renderTools() {
     b.top.setAttribute("aria-pressed", String(S.view.top)); b.compare.setAttribute("aria-pressed", String(S.view.compare)); b.zones.setAttribute("aria-pressed", String(S.view.zones)); b.cams.setAttribute("aria-pressed", String(S.view.cams)); b.rays.setAttribute("aria-pressed", String(S.view.rays));
     setDisabled(b.undo, !S.hist.length); setDisabled(b.redo, !S.redo.length);
     b.undo.title = t("Hoàn tác", "Undo") + (S.hist.length ? `: ${S.hist.at(-1).label}` : "") + ` (${keyLabel("Mod+Z")})`;
-    if (cls.value !== S.label) { clear(cls, allLabels().map((l) => el("option", { value: l, text: l }))); cls.value = S.label; }
+    if (cls.value !== S.label) { clear(cls, allLabels().map((l) => el("option", { value: l, text: nameOf(l) }))); cls.value = S.label; }
   };
   for (const ev of ["tool", "viewopts", "doc", "dataset"]) on(ev, sync);
   sync();
@@ -226,7 +245,7 @@ function renderLibrary() {
       const r = await api("place", { dataset: S.dataset, scene: S.fid, seed: S.doc.seed, weather: S.doc.weather, existing: picks().map(wire),   // the document's seed and weather: the engine checks each object exactly as this frame will draw it
         object: { label: S.label, count: [1, n], where: { zone: zone.value, range: [Number(r0.value), Number(r1.value)] }, ...(S.place.pose ? { pose: S.place.pose } : {}) } });
       if (!r.picks.length) return toast("err", t("Không đặt được vật nào: ", "Nothing could be placed: ") + (Object.keys(r.rejects).map(why).join("; ") || t("vùng này không có chỗ trống", "no room in this zone")));
-      commit(t("đặt tự động {n} {l}", "auto-place {n} {l}", { n: r.picks.length, l: S.label }), (d) => { (d.frames[S.fid] ||= []).push(...r.picks.map((p) => ({ ...p, id: newId(), author: "human" }))); });
+      commit(t("đặt tự động {n} {l}", "auto-place {n} {l}", { n: r.picks.length, l: S.label }), (d) => { (d.frames[S.fid] ||= []).push(...r.picks.map((p) => sized({ ...p, id: newId(), author: "human" }))); });
       say(t("Đã đặt {a}/{b} {l}.", "Placed {a}/{b} {l}.", { a: r.picks.length, b: n, l: S.label }), "ok");
     } catch (e) { fail(e); } finally { auto.removeAttribute("aria-busy"); }
   } });
@@ -234,10 +253,23 @@ function renderLibrary() {
   const showBank = (v) => { bank.textContent = t("{a} mẫu của bộ này", "{a} samples of its own", { a: fmt(v.own) }) + (v.sources.length ? t(" + {b} mẫu mượn từ {s}", " + {b} borrowed from {s}", { b: fmt(v.total - v.own), s: v.sources.map((x) => x.replace(/\.json$/, "")).join(", ") }) : ""); };
   const loadBank = () => { bank.textContent = ""; if (S.dataset) api("bank/sources?dataset=" + encodeURIComponent(S.dataset), undefined, true).then(showBank, () => {}); };
   on("dataset", loadBank); loadBank();
+  // the scan chip counts the samples "Choose object" can offer (the object bank), not the dataset's labels
+  let bankN = null;
+  const loadCounts = () => { bankN = null; if (S.dataset) api(`bank?dataset=${encodeURIComponent(S.dataset)}&limit=1`, undefined, true).then((r) => { bankN = Object.fromEntries(r.classes); draw(); }, () => {}); };
+  on("dataset", loadCounts); loadCounts();
   function draw() {
-    const row = (label, meta, i) => el("li", {}, el("button", { type: "button", "aria-current": String(label === S.label), onclick: () => act.label(label) }, icon("cube"), el("span", { class: "name", text: label }), el("span", { class: "meta", text: meta }), i < 9 && el("kbd", { text: i + 1 })));
-    const labels = allLabels();
-    clear(list, labels.map((l, i) => { const c = S.classes.find((x) => x.label === l); return row(l, c ? t("{n} nhãn", "{n} labels", { n: fmt(c.count) }) : t("mô hình 3D", "3D model"), i); }));
+    clear(list, library().map((g, i) => {
+      const n = bankN ? bankN[g.key] ?? 0 : g.count;
+      // the counts are buttons: each opens "Choose object" on that kind (samples cut from scans, or 3D models)
+      const chip = (kind, text, label) => el("button", { type: "button", class: "chip", text, title: label, "aria-label": label, onclick: () => chooseObject(g, kind) });
+      return el("li", { class: "lib", "data-current": String(classOf(S.label) === g.key) },
+        el("button", { type: "button", class: "main", "aria-current": String(classOf(S.label) === g.key), onclick: () => act.label(g.label) },
+          icon("cube"), el("span", { class: "name", text: g.key })),
+        el("span", { class: "chips" },
+          n > 0 && chip("scan", t("{n} mẫu", "{n} samples", { n: fmt(n) }), t("Chọn một trong {n} mẫu {l} cắt từ scan", "Choose one of {n} {l} samples cut from scans", { n: fmt(n), l: g.key })),
+          g.models.length > 0 && chip("mesh", t("{n} 3D", "{n} 3D", { n: g.models.length }), t("Chọn một trong {n} mô hình 3D {l}", "Choose one of {n} {l} 3D models", { n: g.models.length, l: g.key }))),
+        el("kbd", { text: i < 9 ? i + 1 : "", "aria-hidden": i < 9 ? null : "true" }));
+    }));
   }
   for (const ev of ["dataset", "tool"]) on(ev, draw);
   draw();
@@ -248,6 +280,62 @@ function renderLibrary() {
     el("h2", { class: "sec", text: t("Đặt theo vùng", "Place by zone") }),
     field(t("Vùng", "Zone"), zone), el("div", { class: "grid3" }, field(t("Số vật", "Count"), count), field(t("Từ (m)", "From (m)"), r0), field(t("Đến (m)", "To (m)"), r1)), auto,
     el("h2", { class: "sec", text: t("Kho mẫu vật", "Object bank") }), bank, bankBtn);
+}
+
+/* "Choose object": every object of a class as a point cloud — its 3D models, then the real samples cut from scans, densest first.
+   Choosing one arms the Place tool with it for the next click. */
+const decode = (b64) => new Float32Array(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
+function drawCloud(canvas, d) {
+  const dpr = devicePixelRatio || 1, w = Math.round(canvas.clientWidth * dpr);
+  if (!w) return;
+  canvas.width = canvas.height = w;
+  const ctx = canvas.getContext("2d"), p = (d.data ??= decode(d.pts)), [L, W, H] = d.size;
+  const az = -0.65, pitch = 0.35, ca = Math.cos(az), sa = Math.sin(az), cp = Math.cos(pitch), sp = Math.sin(pitch);   // three-quarter view from the front left
+  const s = w / (1.5 * Math.max(Math.hypot(L, W), H, 0.5)), zc = H / 2;
+  const to = (x, y, z) => { const u = x * ca - y * sa, v = x * sa + y * ca; return [w / 2 + s * u, w / 2 - s * ((z - zc) * cp + v * sp), v * cp - (z - zc) * sp]; };
+  const n = p.length / 4, q = Array.from({ length: n }, (_, i) => to(p[4 * i], p[4 * i + 1], p[4 * i + 2]).concat(p[4 * i + 2] / Math.max(H, 1e-3)));
+  q.sort((a, b) => b[2] - a[2]);   // far first
+  const r = Math.max(1.5 * dpr, Math.min(3 * dpr, s * 0.04));
+  ctx.clearRect(0, 0, w, w);
+  for (const [x, y, , h] of q) { ctx.fillStyle = `oklch(${62 + 26 * h}% 0.15 ${250 - 190 * h})`; ctx.fillRect(x - r / 2, y - r / 2, r, r); }   // coloured by height
+  ctx.strokeStyle = "oklch(70% 0 0 / .45)"; ctx.lineWidth = dpr; ctx.beginPath();
+  const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v]) => [u * L / 2, v * W / 2]);
+  for (const z of [0, H]) c.concat([c[0]]).forEach(([x, y], i) => { const [a, b] = to(x, y, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+  for (const [x, y] of c) { const [a, b] = to(x, y, 0), [e, f] = to(x, y, H); ctx.moveTo(a, b); ctx.lineTo(e, f); }
+  ctx.stroke();
+}
+async function chooseObject(g, kind) {   // kind: "scan" | "mesh"
+  const grid = el("ul", { class: "thumbs" }), more = el("button", { type: "button", hidden: true }), note = el("p", { class: "muted", role: "status" });
+  let dlg, off = 0;
+  const choose = (d) => {
+    S.label = d.mesh || g.key; S.place.donor = d.mesh ? null : { id: d.id, label: g.key }; S.tool = "place";
+    dlg?.close(); emit("tool");
+  };
+  const card = (d) => {
+    const cv = el("canvas", { role: "img", "aria-label": t("Point cloud của {l}", "Point cloud of {l}", { l: d.mesh || d.label }) });
+    requestAnimationFrame(() => drawCloud(cv, d));
+    const what = d.mesh ? [d.mesh.replaceAll("_", " "), t("mô hình 3D", "3D model")] : [t("{n} điểm", "{n} pts", { n: fmt(d.n) }), t("cách xe {d} m", "{d} m away", { d: fmt(d.dist, 1) })];
+    return el("li", {}, el("button", { type: "button", onclick: () => choose(d) }, cv, el("span", { class: "name", text: what[0] }),
+      el("span", { class: "meta", text: `${what[1]} · ${d.size.map((v) => fmt(v, 1)).join(" × ")} m` })));
+  };
+  const page = async () => {
+    more.setAttribute("aria-busy", "true");
+    try {
+      const r = await api(`bank?dataset=${encodeURIComponent(S.dataset)}&label=${encodeURIComponent(g.key)}&sort=pts&offset=${off}&limit=24`);
+      grid.append(...r.items.filter((d) => !d.excluded).map(card));
+      off += r.items.length;
+      more.hidden = off >= r.total;
+      more.textContent = t("Xem thêm ({n} mẫu còn lại)", "Show more ({n} left)", { n: fmt(r.total - off) });
+      note.textContent = t("{n} mẫu cắt từ scan, nhiều điểm nhất trước.", "{n} samples cut from scans, densest first.", { n: fmt(r.total) });
+    } catch (e) { note.textContent = e.message; } finally { more.removeAttribute("aria-busy"); }
+  };
+  more.onclick = page;
+  if (kind === "mesh") {
+    const models = await Promise.all(g.models.map((m) => api("meshes/points?name=" + encodeURIComponent(m)).catch(() => null)));
+    grid.append(...models.filter(Boolean).map(card));
+    note.textContent = t("{m} mô hình 3D, LiDAR quét lại theo chùm tia của cảnh.", "{m} 3D models, re-scanned with the scene's own beams.", { m: g.models.length });
+  } else page();
+  dialog({ title: kind === "mesh" ? t("Mô hình 3D: {l}", "3D models: {l}", { l: g.key }) : t("Mẫu từ scan: {l}", "Scan samples: {l}", { l: g.key }), wide: true, body: [note, grid, more], onopen: (d) => { dlg = d; } });
 }
 
 /* The bank of real objects cut from scans can borrow samples from other datasets recorded with the same kind of sensor. */
@@ -278,7 +366,7 @@ function renderObjects() {
     const rows = objects();
     clear(head, t("Vật đã chèn", "Inserted objects"), el("b", { text: `${rows.length}/12` }), el("span", { class: "grow" }), rows.length ? el("button", { type: "button", class: "link", text: t("Xoá hết", "Clear"), onclick: act.clearFrame }) : null);
     clear(list, rows.map((o) => el("li", { class: "row", "aria-selected": String(o.id === S.sel) },
-      el("button", { type: "button", onclick: () => select(o.id), ondblclick: () => view.focus(o) }, el("span", { class: "st", dataset: { state: o.state } }), el("span", { class: "name", text: `${o.n} · ${o.label}` }),
+      el("button", { type: "button", onclick: () => select(o.id), ondblclick: () => view.focus(o) }, el("span", { class: "st", dataset: { state: o.state } }), el("span", { class: "name", text: `${o.n} · ${nameOf(o.label)}` }),
         o.author === "ai" && el("span", { class: "tag", dataset: { kind: "ai" }, title: t("AI đặt", "Placed by AI") + (o.pick.edited ? t(", người đã sửa", ", edited by hand") : ""), text: o.pick.edited ? "AI✎" : "AI" }),
         el("span", { class: "meta", text: o.state === "failed" ? t("không đặt được", "not placed") : o.state === "wait" ? "…" : `${fmt(o.dist, 1)} m · ${fmt(o.points)} ${t("điểm", "pts")}` })),
       o.pending && btn({ icon: "check", cls: "ghost icon sm", title: t("Giữ", "Keep"), onclick: () => resolvePending(true, [o.id]) }),
@@ -292,7 +380,7 @@ function renderObjects() {
     insp.hidden = !o;
     if (!o) return;
     const p = o.pick, num = (v, step, fn, extra = {}) => el("input", { type: "number", step, value: v, onchange: (e) => { if (e.target.value !== "" && e.target.checkValidity()) fn(Number(e.target.value)); }, ...extra });
-    const cls = el("select", { onchange: () => patchPick(p.id, { label: cls.value, donor: undefined, asset: undefined }, t("đổi lớp", "change class")) }, allLabels().map((l) => el("option", { value: l, text: l, selected: l === p.label })));
+    const cls = el("select", { onchange: () => patchPick(p.id, { label: cls.value, donor: undefined, asset: undefined }, t("đổi lớp", "change class")) }, allLabels().map((l) => el("option", { value: l, text: nameOf(l), selected: l === p.label })));
     const auto = el("input", { type: "checkbox", checked: p.yaw == null, onchange: () => patchPick(p.id, { yaw: auto.checked ? null : o.yaw ?? fwdYaw() }, t("đổi hướng", "change heading")) });
     const pose = el("select", { onchange: () => patchPick(p.id, { pose: pose.value || undefined }, t("đổi tư thế", "change pose")) }, [["", t("Đứng", "Upright")], ["side", t("Lật nghiêng", "On its side")], ["roof", t("Lật ngửa", "On its roof")]].map(([v, l]) => el("option", { value: v, text: l, selected: (p.pose || "") === v })));
     const free = el("input", { type: "checkbox", checked: !!p.free, onchange: () => patchPick(p.id, { free: free.checked || undefined }, t("đổi luật vị trí", "change position rules")) });
@@ -376,7 +464,7 @@ function glbView(token, report, c) {
   const rows = (report.records || []).filter((r) => r.camera === c).sort((x, y) => x.object_id - y.object_id);
   dialog({ title: `${CAM[c] || c} · ${t("vật chèn ghép lên ảnh", "inserted objects composited")}`, wide: true, body: [seg, img,
     el("ul", { class: "list", style: "font-size:.75rem" }, rows.map((r) => el("li", { class: "item" }, el("span", { class: "st", dataset: { state: /OUT_OF_VIEW|NOT_RENDERED|FULLY/.test(r.visibility_status || r.status) ? "wait" : /FAILED/.test(r.status) ? "err" : "ok" } }),
-      el("span", { class: "name", text: `${r.class} · ${r.asset || ""}` }), el("span", { class: "meta", text: (r.reason || SEEN[r.visibility_status || r.status] || r.status) + (r.occluded ? ` · ${Math.round(r.occlusion_fraction * 100)}%` : "") + (r.visible_pixels != null ? ` · ${fmt(r.visible_pixels)} px` : "") }))))] });
+      el("span", { class: "name", text: `${r.class} · ${(r.asset || "").replace(/@\d+$/, "")}` }), el("span", { class: "meta", text: (r.reason || SEEN[r.visibility_status || r.status] || r.status) + (r.occluded ? ` · ${Math.round(r.occlusion_fraction * 100)}%` : "") + (r.visible_pixels != null ? ` · ${fmt(r.visible_pixels)} px` : "") }))))] });
 }
 let camKey = "";
 async function renderCams() {
@@ -431,7 +519,8 @@ function renderStage() {
     pend.hidden = !all.length || S.mode !== "compose";
     if (all.length) clear(pend, icon("spark"), el("span", { text: t("AI đề xuất {n} vật trên {f} frame", "AI proposes {n} objects on {f} frames", { n: all.length, f: frames }) + (here !== all.length ? t(" ({h} ở frame này)", " ({h} in this frame)", { h: here }) : "") }),
       btn({ label: t("Giữ tất cả", "Keep all"), cls: "primary", keys: "Mod+Enter", onclick: act.keepAll }), btn({ label: t("Bỏ tất cả", "Discard all"), onclick: act.dropAll }));
-    hint.hidden = S.mode !== "compose"; hint.textContent = S.view.compare ? t("Đang xem scene gốc, chưa chèn gì.", "Showing the original scene, before any insertion.") : TOOLS[S.tool];
+    hint.hidden = S.mode !== "compose"; hint.textContent = S.view.compare ? t("Đang xem scene gốc, chưa chèn gì.", "Showing the original scene, before any insertion.")
+      : S.tool === "place" && S.place.donor ? t("Bấm vào cảnh để đặt mẫu {l} đã chọn (một lần). Esc để thôi.", "Click in the scene to place the chosen {l} sample (once). Esc to stop.", { l: S.place.donor.label }) : TOOLS[S.tool];
     busy.hidden = !S.computing;
   };
   for (const ev of ["doc", "frame", "tool", "viewopts", "computing", "mode", "result"]) on(ev, draw);

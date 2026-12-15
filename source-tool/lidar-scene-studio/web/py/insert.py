@@ -221,7 +221,7 @@ def place_at(d, scene, boxes, g, obst, x, y, why, yaw=None, free=False, pose=Non
 def place_mesh(pk, scene, boxes, g, obst, why, rng):
     """Vật từ mô hình 3D (mesh.py): bắn chùm tia của scene vào mô hình đặt sẵn tại điểm chọn, rồi qua fit như vật khác."""
     yaw = pk["yaw"] if pk.get("yaw") is not None else float(rng.uniform(0, 2 * math.pi))
-    d = mesh.donor(pk["label"], scene, pk["x"], pk["y"], yaw, g.z(pk["x"], pk["y"]), rng)
+    d = mesh.donor(pk["label"], scene, pk["x"], pk["y"], yaw, g.z(pk["x"], pk["y"]), rng, pk.get("scale", 1.0))
     if len(d["pts"]) < MIN_PTS:
         why["occluded"] += 1
         return None

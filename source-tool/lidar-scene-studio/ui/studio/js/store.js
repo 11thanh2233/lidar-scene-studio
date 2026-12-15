@@ -85,8 +85,12 @@ function changed() {
 }
 
 /* ---- placements */
+/* A 3D model that is a variant of a class (zombie_dog of dog) shows under that class; the box is labelled with it too. */
+export const classOf = (l) => S.meshClass?.[l] || l;
+/* Each 3D-model object gets its own size (±15 %), kept in the document so it stays the same when moved or undone. */
+export const sized = (p) => (S.meshes.includes(p.label) && p.scale == null ? { ...p, scale: Math.round((0.85 + Math.random() * 0.3) * 100) / 100 } : p);
 export function addPick(p, fid = S.fid) {
-  const pick = { id: newId(), yaw: null, author: "human", ...p };
+  const pick = sized({ id: newId(), yaw: null, author: "human", ...p });
   commit(t("đặt {l}", "place {l}", { l: pick.label }), (d) => { (d.frames[fid] ||= []).push(pick); });
   if (fid === S.fid) select(pick.id);
   return pick;
@@ -207,7 +211,7 @@ export function outcome(fid = S.fid) {
 export async function openDataset(name) {
   S.dataset = name; store.set("n3.dataset", name); cache.clear();
   const r = await api("frames?dataset=" + encodeURIComponent(name));
-  S.flip = r.flip; S.sequence = r.sequence; S.meshes = r.meshes;
+  S.flip = r.flip; S.sequence = r.sequence; S.meshes = r.meshes; S.meshClass = r.mesh_class || {};
   const seen = {};
   S.frames = r.frames.map((f) => {
     const parts = f.name.split(" · "), group = parts[0];

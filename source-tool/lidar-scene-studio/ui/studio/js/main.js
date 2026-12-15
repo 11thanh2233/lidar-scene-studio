@@ -1,7 +1,7 @@
 /* main.js: boot, top bar, modes, keyboard, command palette, settings. The panels live in compose.js, ai.js, datasets.js, review.js. */
 import { S, on, emit, api, fail, openDataset, gotoFrame, stepFrame, loadDoc, newDoc, save, undo, scheduleCompute, frameOf, pendingAll } from "./store.js";
 import { el, clear, btn, icon, t, fmt, store, LANG, menu, dialog, lightDismiss, confirmBox, toast, say, field, splitters, keyLabel, plain, MAC } from "./ui.js";
-import { initCompose, act } from "./compose.js";
+import { initCompose, act, library } from "./compose.js";
 import { focusPrompt } from "./ai.js";
 import { initDatasets, createRun, refreshRuns } from "./datasets.js";
 import { initReview, reviewKey } from "./review.js";
@@ -316,7 +316,7 @@ function onKey(e) {
     w: () => act.nudge(step, 0), s: () => act.nudge(-step, 0), a: () => act.nudge(0, step), d: () => act.nudge(0, -step), q: () => act.rotate(turn), e: () => act.rotate(-turn),
     n: () => e.shiftKey && act.copyNext(), Delete: act.del, Backspace: act.del, ArrowLeft: () => stepFrame(-1), ArrowRight: () => stepFrame(1), "[": () => act.cycle(-1), "]": () => act.cycle(1),
     "/": () => { compose.leftTabs.show("ai"); focusPrompt(); }, Escape: () => { if (S.tool !== "select") act.tool("select"); else if (S.sel) emitSelect(null); } };
-  if (/^[1-9]$/.test(k)) { const l = [...S.classes.map((c) => c.label), ...S.meshes][Number(k) - 1]; if (l) act.label(l); return; }
+  if (/^[1-9]$/.test(k)) { const g = library()[Number(k) - 1]; if (g) act.label(g.label); return; }   // same order as the Library
   if (k.startsWith("Arrow") && e.target.closest?.("[focusgroup], [role=toolbar], [role=tablist], .ticks")) return;   // arrows move inside the toolbar or tab list
   if (Object.hasOwn(map, k)) { e.preventDefault(); map[k](); }
 }

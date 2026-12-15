@@ -1,7 +1,7 @@
 /* ai.js: the docked AI panel. A prompt becomes a scene spec (the model writes meaning, the engine finds coordinates);
    the result lands in the document as pending objects the user keeps or discards, and a follow-up prompt patches the
    same spec instead of starting over. Nothing here bypasses the engine's placement rules or the checker. */
-import { S, on, emit, api, fail, picks, commit, markLast, rewindTo, gotoFrame, frameOf, newId, wire, pendingAll } from "./store.js";
+import { S, on, emit, api, fail, picks, commit, markLast, rewindTo, gotoFrame, frameOf, newId, wire, pendingAll, sized } from "./store.js";
 import { el, clear, btn, icon, t, fmt, field, toast, dialog, enterSubmits } from "./ui.js";
 import { ZONES, why } from "./compose.js";
 
@@ -27,13 +27,16 @@ function apply(manual, spec, weather, label) {
   const mark = "ai" + (++chat.seq);
   let n = 0, clipped = 0;
   const fids = Object.keys(manual).filter((fid) => frameOf(fid));
+  const tracks = {};
   commit("AI: " + label, (d) => {
     for (const fid of fids) {
       const cur = (d.frames[fid] ||= []), room = 12 - cur.length, add = manual[fid].slice(0, Math.max(0, room));
       clipped += manual[fid].length - add.length; n += add.length;
       // one object seen over several frames (same track) must stay the same GLB model, or it changes shape from frame to frame
       const glb = (p) => { const list = S.p1p2 && p.track != null && !p.asset ? S.glb[p.label] : null; return list?.length ? { asset: list[p.track % list.length] } : {}; };
-      cur.push(...add.map((p) => ({ ...p, ...glb(p), id: newId(), author: "ai", pending: true })));
+      // and the same size: a 3D-model object gets one size per track (or its own when it has none)
+      const size = (p) => { const k = p.track != null ? `${p.label}#${p.track}` : null, q = sized({ ...p, ...(k && k in tracks ? { scale: tracks[k] } : {}) }); if (k && q.scale != null) tracks[k] = q.scale; return q; };
+      cur.push(...add.map((p) => ({ ...size(p), ...glb(p), id: newId(), author: "ai", pending: true })));
     }
     if (weather?.model) Object.assign(d.weather, weather);
     if (spec) d.spec = spec;

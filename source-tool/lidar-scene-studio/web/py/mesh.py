@@ -23,6 +23,8 @@ BUNDLED = Path(__file__).resolve().parent / "meshes"   # mô hình GLB đã xu�
 BUILTIN = {"cow": (2.3, 0.75, 1.45, False), "buffalo": (2.6, 0.95, 1.55, True),   # dài, rộng, cao (m), có sừng
            "dog": (0.9, 0.3, 0.6, False), "goat": (1.2, 0.4, 0.85, False), "deer": (1.8, 0.5, 1.4, False)}
 # ponytail: mọi con dùng chung một khung bốn chân, chỉ khác kích thước; cần dáng riêng (chân hươu dài) thì đặt file .obj
+# Mô hình là một biến thể của lớp có sẵn: hộp nhãn mang tên lớp đó (Thư viện gộp chúng thành một mục).
+CLASS = {"baby_standing": "pedestrian_child", "zombie_dog": "dog", "goat_warrior": "goat", "motorcycle_cargo": "motorcycle"}
 MAX_OBJ = 5 * 1024 * 1024   # file .obj người dùng nhập: tối đa 5 MB, 200 nghìn đỉnh, 400 nghìn mặt
 NOISE_M = 0.015   # nhiễu khoảng cách dọc tia
 MAX_RAYS = 20000  # ponytail: vật sát cảm biến chiếm góc rất rộng; cắt số tia để phép giao tia–tam giác không phình bộ nhớ
@@ -224,9 +226,24 @@ def cast(V: np.ndarray, F: np.ndarray, dirs: np.ndarray) -> np.ndarray:
     return out
 
 
-def donor(name: str, scene: np.ndarray, x: float, y: float, yaw: float, gz: float, rng) -> dict:
-    """Vật nguồn ảo đặt sẵn tại (x, y), hướng yaw, đứng trên mặt đất cao gz: điểm = chùm tia của scene bắn vào mô hình."""
+def surface(name: str, n: int = 400, seed: int = 0) -> np.ndarray:
+    """n điểm rải đều theo diện tích trên mặt lưới (gốc ở giữa đáy): hình nhỏ point cloud của mô hình trong Thư viện."""
+    V, F = get(name)
+    T = V[F]
+    area = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+    rng = np.random.default_rng(seed)
+    k = rng.choice(len(F), n, p=area / area.sum())
+    u, v = rng.random((2, n))
+    flip = u + v > 1
+    u, v = np.where(flip, 1 - u, u), np.where(flip, 1 - v, v)
+    return T[k, 0] + u[:, None] * (T[k, 1] - T[k, 0]) + v[:, None] * (T[k, 2] - T[k, 0])
+
+
+def donor(name: str, scene: np.ndarray, x: float, y: float, yaw: float, gz: float, rng, scale: float = 1.0) -> dict:
+    """Vật nguồn ảo đặt sẵn tại (x, y), hướng yaw, đứng trên mặt đất cao gz: điểm = chùm tia của scene bắn vào mô hình.
+    scale: phóng đều mô hình (mỗi lần đặt một cỡ khác nhau, cùng lớp mà không con nào giống hệt con nào)."""
     V0, F = get(name)
+    V0 = V0 * scale
     c, s = math.cos(yaw), math.sin(yaw)
     V = V0 @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + [x, y, gz]
     r = np.linalg.norm(V, axis=1)
@@ -246,7 +263,8 @@ def donor(name: str, scene: np.ndarray, x: float, y: float, yaw: float, gz: floa
     L, W, H = np.ptp(V0, axis=0)
     return {"id": f"mesh:{name}", "group": None, "gz": gz, "pts": pts,
             "box": {"x": float(x), "y": float(y), "z": float(gz + H / 2), "length": float(L), "width": float(W),
-                    "height": float(H), "yaw": float(yaw % (2 * math.pi)), "label": name, "mesh": name}}
+                    "height": float(H), "yaw": float(yaw % (2 * math.pi)), "label": CLASS.get(name, name), "mesh": name,
+                    **({"scale": round(float(scale), 3)} if scale != 1 else {})}}
 
 
 def demo():
@@ -282,6 +300,11 @@ def demo():
         assert abs(V[:, 2].min()) < 1e-9 and np.allclose(V[:, :2].min(0), -V[:, :2].max(0)) and F.max() < len(V)
     box = donor("cargo_box", scene, 8.0, 0.0, 0.0, -1.8, rng)
     assert len(box["pts"]) and np.all(np.abs(box["pts"][:, 0] - 8) < 0.5)
+    # phóng to 1,2 lần: hộp lớn theo, nhãn là lớp gộp của mô hình
+    big = donor("motorcycle_cargo", scene, 8.0, 0.0, 0.0, -1.8, rng, scale=1.2)["box"]
+    assert abs(big["height"] - 1.85 * 1.2) < 1e-6 and big["label"] == "motorcycle" and big["scale"] == 1.2
+    s = surface("cargo_box", 300)
+    assert s.shape == (300, 3) and s[:, 2].min() >= -1e-9 and s[:, 2].max() <= 0.45 + 1e-9
     # mô hình GLB xuất sẵn (meshes/*.obj): đứng trên mặt đất, giữa vật ở gốc, đủ nhẹ để chiếu tia, nhận được điểm
     (DIR, BUNDLED), _ = folders, get.cache_clear()
     for k in sorted({p.stem for d in folders for p in d.glob("*.obj")}):

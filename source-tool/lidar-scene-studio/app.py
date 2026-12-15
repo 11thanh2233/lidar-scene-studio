@@ -300,6 +300,16 @@ def bank_card(d: dict, ex: set, cap: int | None) -> dict:
             "excluded": d["id"] in ex, "pts": base64.b64encode(box_frame(d, cap).tobytes()).decode()}
 
 
+def mesh_card(name: str) -> dict:
+    """Mô hình 3D dưới dạng thẻ như bank_card: điểm rải trên mặt lưới, để Thư viện vẽ hình nhỏ cạnh mẫu cắt từ scan."""
+    if name not in mesh.names():
+        raise Oops("Không có mô hình 3D này.", "No such 3D model.")
+    P = mesh.surface(name)
+    return {"id": "mesh:" + name, "mesh": name, "label": mesh.CLASS.get(name, name), "n": len(P), "dist": None, "sensor": math.pi,
+            "size": [round(float(v), 2) for v in np.ptp(mesh.get(name)[0], axis=0)],
+            "pts": base64.b64encode(np.column_stack([P, np.zeros(len(P))]).astype("<f4").tobytes()).decode()}
+
+
 def bank_list(q: dict) -> dict:
     """Một trang của kho mẫu vật, kèm điểm thưa (≤ 400) để vẽ hình nhỏ."""
     name, label, sort = q.get("dataset", [""])[0], q.get("label", [""])[0], q.get("sort", ["pts"])[0]
@@ -699,7 +709,7 @@ GLTF_PREVIEW_CLASSES = set()
 
 
 def picks_arg(name: str, v) -> list[dict]:
-    """Các điểm đặt tay của một scene, toạ độ mét trong hệ cảm biến: [{x, y, label, yaw, free, pose, size, track, contra}].
+    """Các điểm đặt tay của một scene, toạ độ mét trong hệ cảm biến: [{x, y, label, yaw, free, pose, size, scale, track, contra}].
     free = cảnh tai nạn (bỏ luật vị trí); pose = side | roof (vật lật); size, track = cùng một vật qua nhiều frame."""
     try:
         out = []
@@ -714,6 +724,8 @@ def picks_arg(name: str, v) -> list[dict]:
                 q["donor"] = str(p["donor"])[:120]   # mã mẫu trong kho: chỉ dùng đúng mẫu này
             if p.get("pose") in ("side", "roof"):
                 q["pose"] = p["pose"]
+            if p.get("scale") is not None:
+                q["scale"] = min(max(float(p["scale"]), 0.5), 2.0)   # mô hình 3D: phóng đều, mỗi vật một cỡ
             if p.get("track") is not None:
                 q["track"] = int(p["track"])
             if p.get("size") is not None:
@@ -1813,7 +1825,7 @@ class Handler(BaseHTTPRequestHandler):
                     seen[fr.get("group")] += 1
                     out.append({"id": fid, "name": f"{fr.get('group') or fid} · " + L(f"khung {seen[fr.get('group')]} · {len(fr['boxes'])} nhãn",
                                                                                    f"frame {seen[fr.get('group')]} · {len(fr['boxes'])} labels")})
-                return self.send(200, {"frames": out, "flip": ds.get("name", "").startswith("vf"), "meshes": mesh.names(),
+                return self.send(200, {"frames": out, "flip": ds.get("name", "").startswith("vf"), "meshes": mesh.names(), "mesh_class": mesh.CLASS,
                                        "sequence": all("pose" in f for f in ds["frames"].values())})
             if method == "GET" and a == ["datasets", "brief"]:
                 return self.send(200, ds_brief(q.get("dataset", [""])[0]))
@@ -1848,6 +1860,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, ai_models(q))
             if a == ["prompt"]:
                 return self.send(200, run_prompt(body) if method == "POST" else prompt_state())
+            if method == "GET" and a == ["meshes", "points"]:
+                return self.send(200, mesh_card(q.get("name", [""])[0]))
             if method == "POST" and a == ["meshes"]:
                 return self.send(200, add_mesh(body))
             if method == "POST" and a == ["place"]:

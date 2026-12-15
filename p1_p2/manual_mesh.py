@@ -316,6 +316,46 @@ def play(service, q, *, random_mixed=False, weather_from=None):
         return dict(view,p1p2_token=token,p1p2_ver=RENDER_VERSION)
 
 
+SHAPE_SLACK = .15   # how far the model may be stretched away from its own proportions to fill the box
+
+
+def fit_size(size, box):
+    """Scale (x, y, z) that brings a model of this size to the box: uniform along the box's longest side, the other two
+    sides within ±SHAPE_SLACK of that, so a model is never squashed out of shape. swap: the model's long side lies
+    across (box length against model width), so it is turned a quarter. cost: how far the shapes still differ."""
+    if size is None:
+        return np.ones(3),False,9.
+    best = None
+    for swap in (False,True):
+        b = np.asarray([box[1],box[0],box[2]] if swap else box,float)
+        m = np.maximum(np.asarray(size,float),1e-3)
+        i = int(np.argmax(b))
+        k = b[i]/m[i]*np.clip(b/m/(b[i]/m[i]),1-SHAPE_SLACK,1+SHAPE_SLACK)
+        cost = float(np.abs(np.log(b/m)).sum())
+        if best is None or cost < best[2]:
+            best = k,swap,cost
+    return best
+
+
+def scaled(asset, k):
+    """Copy of a loaded GLB asset stretched by k = (x, y, z): vertices, contacts and size; normals and tangents follow."""
+    from copy import copy
+    out = copy(asset)
+    def unit(v):
+        return v/np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-12)
+    out.parts = []
+    for part in asset.parts:
+        p = {key:value for key,value in part.items() if key != "_ray_tree"}   # the ray tree belongs to the unscaled mesh
+        p["v"],p["n"] = part["v"]*k,unit(part["n"]/k)
+        p["tangent"] = part["tangent"].copy()
+        p["tangent"][:,:3] = part["tangent"][:,:3]*k
+        out.parts.append(p)
+    out.size = np.asarray(asset.size)*k
+    out.contacts = {n:(v*k,t*k) for n,(v,t) in asset.contacts.items()}
+    out.used_vertices = asset.used_vertices*k
+    return out
+
+
 def studio(service, q):
     """Hand placements with the Studio's own LiDAR engine: the point cloud and the boxes are what a batch exports.
     P1–P2 only composites a GLB model at each placed box into the six photos (MeshReview.report renders them on demand)."""
@@ -341,18 +381,28 @@ def studio(service, q):
             # ponytail: an object tipped on its side or roof gets no model in the photos; rotate the GLB here when needed
             if not box.get("synthetic") or index is None or box.get("pose"):
                 continue
-            names = [n for n,row in bridge.synthetic_assets.catalog.get(box["label"],{}).items()
-                     if row["status"] in ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY")]
-            name = raw[index].get("asset") or (names and min(names,key=[p["asset"] for p in poses].count))
-            if name not in names:   # no model of this class: the object exists in the point cloud only
+            group = box["mesh"] if isinstance(box.get("mesh"),str) else box["label"]   # a 3D-model variant (zombie_dog) keeps its own GLB set
+            rows = {n:row for n,row in bridge.synthetic_assets.catalog.get(group,{}).items()
+                    if row["status"] in ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY")}
+            want = [box[k] for k in ("length","width","height")]
+            # Without a model chosen by hand, take the GLB whose size is closest to the box, then the least used one.
+            name = raw[index].get("asset") or (rows and min(rows,key=lambda n:(fit_size(rows[n].get("dimensions_m"),want)[2],
+                                                                                [p["asset"] for p in poses].count(n))))
+            if name not in rows:   # no model of this class: the object exists in the point cloud only
                 continue
-            asset = assets[name] = bridge.synthetic_assets.asset(box["label"],name)
-            # The model keeps its own size and stands on the base of the Studio box.
-            placed = dict(box,**dict(zip(("length","width","height"),map(float,asset.size))))
+            asset = bridge.synthetic_assets.asset(group,name)
+            # The camera shows the object at the size of the LiDAR box: the model is scaled to the box (and turned a
+            # quarter when its long side lies across), standing on the base of the box.
+            k,swap,_ = fit_size(asset.size,want)
+            placed = dict(box,length=float(box["width" if swap else "length"]),width=float(box["length" if swap else "width"]),
+                          yaw=float(box["yaw"])+(np.pi/2 if swap else 0.))
+            key = f"{name}@{index}"
+            asset = assets[key] = scaled(asset,k)
+            placed["height"] = float(asset.size[2])
             placed["z"] = box["z"]-box["height"]/2+placed["height"]/2
             transform = pose_matrix(placed)
             # ponytail: the shadow falls on level ground at the base of the box; fit scene.model.surface for sloped roads
-            poses.append(dict(index=index,object_id=len(poses)+1,asset=name,box=placed,transform=transform,
+            poses.append(dict(index=index,object_id=len(poses)+1,asset=key,box=placed,transform=transform,scale=[round(float(v),3) for v in k],
                               ground=dict(plane_relative_center=[0.,0.,placed["z"]-placed["height"]/2]),
                               wheel_points_lidar_m={n:transform_points(p,transform) for n,(p,_) in asset.contacts.items()}))
             view["picks"][index]["asset"] = name

@@ -50,6 +50,7 @@ def mesh_world(b: dict):
     """Lưới tam giác của vật chèn từ mô hình 3D, đặt đúng như hộp b (cùng phép lật của insert.tip). Trả (V n×3, F)."""
     import mesh
     V0, F = mesh.get(b["mesh"])
+    V0 = V0 * b.get("scale", 1.0)
     u, v, w = V0[:, 0], V0[:, 1], V0[:, 2] - np.ptp(V0[:, 2]) / 2   # gốc lưới ở giữa đáy, hộp tính từ tâm
     if b.get("pose") == "side":
         v, w = -w, v
