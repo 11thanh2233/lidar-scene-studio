@@ -1354,7 +1354,7 @@ def main():
     require(1<=a.threads<=16 and 1024<=a.port<=65535,'Invalid threads/port');require(re.fullmatch(r'http://(localhost|127\.0\.0\.1)(:[0-9]+)?',a.cvat),'CVAT must be local');require(a.ai_python.is_file(),'Missing AI Python: '+str(a.ai_python))
     require(Path(sys.executable).resolve()==a.ai_python.resolve(),'Run this launcher with the camera-ai Python (same as --ai-python).')
     project=a.project.resolve();sys.path.insert(0,str(project));import app
-    require(Path(app.__file__).resolve()==project/'app.py','Incorrect P1 source');app.PORT=a.port;app.CVAT=a.cvat
+    require(Path(app.__file__).resolve()==project/'app.py','Incorrect P1 source');app.apply_settings();app.PORT=a.port;app.CVAT=a.cvat   # saved Claude key, as app.py's own main
     if a.allow:   # serve the UI to listed LAN clients (render box): client IP allowlist + IP-literal Host/Origin
         allowed={'127.0.0.1','::1',*a.allow}
         def local(self):

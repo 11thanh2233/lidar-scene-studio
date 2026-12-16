@@ -361,6 +361,7 @@ def studio(service, q):
     P1–P2 only composites a GLB model at each placed box into the six photos (MeshReview.report renders them on demand)."""
     import core
     import maps
+    import mesh
     import p2_render as p2
     from phase2b_raster import pose_matrix, transform_points
 
@@ -382,12 +383,16 @@ def studio(service, q):
             if not box.get("synthetic") or index is None or box.get("pose"):
                 continue
             group = box["mesh"] if isinstance(box.get("mesh"),str) else box["label"]   # a 3D-model variant (zombie_dog) keeps its own GLB set
-            rows = {n:row for n,row in bridge.synthetic_assets.catalog.get(group,{}).items()
+            catalog = bridge.synthetic_assets.catalog
+            if group not in catalog:   # a merged class (pedestrian_child) borrows the GLB set of its 3D variant (baby_standing)
+                group = next((m for m,c in mesh.CLASS.items() if c==group and m in catalog),group)
+            rows = {n:row for n,row in catalog.get(group,{}).items()
                     if row["status"] in ("SYNC_REVIEW_AVAILABLE","REVIEW_ONLY")}
             want = [box[k] for k in ("length","width","height")]
             # Without a model chosen by hand, take the GLB whose size is closest to the box, then the least used one.
-            name = raw[index].get("asset") or (rows and min(rows,key=lambda n:(fit_size(rows[n].get("dimensions_m"),want)[2],
-                                                                                [p["asset"] for p in poses].count(n))))
+            used = [p["asset"].rsplit("@",1)[0] for p in poses]
+            name = raw[index].get("asset") or (min(rows,key=lambda n:(fit_size(rows[n].get("dimensions_m"),want)[2],used.count(n)))
+                                               if rows else None)
             if name not in rows:   # no model of this class: the object exists in the point cloud only
                 continue
             asset = bridge.synthetic_assets.asset(group,name)

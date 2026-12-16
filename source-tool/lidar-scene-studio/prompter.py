@@ -106,6 +106,8 @@ def offline(prompt: str, brief: dict, scenarios: list[dict]) -> dict:
         for m in re.finditer(rf"(?<!\w)(?:{rx})(?!\w)", rest):
             found.setdefault(label, _count(rest, m.start()))
         rest = re.sub(rf"(?<!\w)(?:{rx})(?!\w)", " ", rest)
+    alias = {c: m for m, c in brief.get("mesh_class", {}).items() if m in have}   # lớp không có mẫu scan thì dùng mô hình 3D gộp vào lớp đó
+    found = {(l if l in have else alias.get(l, l)): n for l, n in found.items()}
     missing = [l for l in found if l not in have]
     found = {l: n for l, n in found.items() if l in have}
 
@@ -312,7 +314,9 @@ def chat(c: dict, key: str, system: str, messages: list[dict]) -> str:
 
 def _small(brief: dict) -> dict:
     """Phần của ds_brief mà model cần: nhãn kèm số mẫu, mô hình 3D, có pose không, nơi chốn, từ mô tả hay gặp."""
-    return {"labels": {**brief.get("donors", {}), **{m: "3D model" for m in brief.get("meshes", [])}}, "has_pose": brief.get("has_pose"),
+    cls = brief.get("mesh_class", {})   # mô hình 3D gộp vào một lớp (baby_standing → pedestrian_child): nói rõ để model chọn đúng nhãn
+    meshes = {m: f"3D model of {cls[m]}: use this label for {cls[m]}" if m in cls else "3D model" for m in brief.get("meshes", [])}
+    return {"labels": {**brief.get("donors", {}), **meshes}, "has_pose": brief.get("has_pose"),
             "locations": brief.get("locations"), "desc_words": brief.get("desc_words", [])[:40]}
 
 
@@ -370,6 +374,9 @@ def demo():
     assert r["spec"]["weather"] == {"model": "fog", "v": 30}
     r = offline("10 cảnh có trẻ em và chó", brief, scen)   # bộ dữ liệu không có trẻ em: báo thiếu, vẫn làm phần còn lại
     assert r["missing"] == ["pedestrian_child"] and [o["label"] for o in r["spec"]["objects"]] == ["dog"] and r["spec"]["frames"]["scenes"] == 10
+    r = offline("10 cảnh có trẻ em và chó", {**brief, "meshes": brief["meshes"] + ["baby_standing"], "mesh_class": {"baby_standing": "pedestrian_child"}}, scen)
+    assert not r["missing"] and {o["label"] for o in r["spec"]["objects"]} == {"baby_standing", "dog"}   # trẻ em lấy mô hình 3D khi kho không có
+    assert "pedestrian_child" in _small({"meshes": ["baby_standing"], "mesh_class": {"baby_standing": "pedestrian_child"}})["labels"]["baby_standing"]
     assert offline("xin chào", brief, scen)["spec"] is None
     scen.append({"spec": {"name": "Xe tải lật chắn làn", "prompt": "xe tải lật chắn ngang làn của xe mình, trời sương mù", "objects": [{"label": "truck"}]}})
     r = offline("15 cảnh có 3 người đi bộ ở lề đường và 2 xe tải, trời mưa", brief, scen)

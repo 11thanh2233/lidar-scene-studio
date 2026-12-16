@@ -353,7 +353,7 @@ def ds_brief(name: str) -> dict:
         ds = get_ds(name)
         frames = list(ds["frames"].values())
         words = Counter(w.strip().lower() for f in frames for w in str(f.get("desc", "")).split(",") if w.strip())
-        return {**ds_summary(name), "donors": dict(get_bank(name)[1].most_common()), "meshes": mesh.names(),
+        return {**ds_summary(name), "donors": dict(get_bank(name)[1].most_common()), "meshes": mesh.names(), "mesh_class": mesh.CLASS,
                 "has_pose": all("pose" in f for f in frames), "locations": sorted({f["location"] for f in frames if f.get("location")}),
                 "desc_words": [w for w, _ in words.most_common(80)]}
     return cached(("brief", name), ds_path(name), make)
