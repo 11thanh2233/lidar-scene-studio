@@ -65,6 +65,8 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
     "label": a class of the dataset or a 3D model name,
     "count": int | [min, max]   (per scene; a scene that cannot reach min is dropped and reported),
     "where": {"zone": ZONE, "range": [min_m, max_m] from the ego vehicle, "side": "left" | "right" | "any",
+              "ahead": true   (only in the corridor in front of the ego vehicle, within 8 m of its axis, in every frame; crossing and ego_lane are always ahead, so this is for
+              the other zones, e.g. an accident scene "right in front of the car" = zone anywhere + ahead true),
               "hidden_by": {"label": [label], "visible": [lo, hi]}   (optional: stand in the sensor shadow of a real,
               non-moving object of these classes, so only a fraction lo..hi of the object's points stays visible;
               default [0.25, 0.7]; 0.25 is the floor of the occlusion check)},
@@ -83,7 +85,8 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
 
 ZONE: ego_lane (the lane ahead of the ego vehicle), oncoming_lane, road (any drivable place), roadside (within 2 m of
 the road edge; vehicles stay on the road, pedestrians may stand on the sidewalk), crossing (on the road, ahead, within
-8 m of the ego axis), anywhere (no position rules: accident scenes).
+8 m of the ego axis), anywhere (no position rules: accident scenes; anywhere around the car, behind it too, unless
+"ahead": true).
 "objects" may be empty: the run only applies weather to the selected frames.
 Yield: every filter shrinks the pool of usable scenes, and a scene is dropped unless every object reaches its min
 count (in every frame of a multi-frame scene). To get the number of scenes asked for:
@@ -106,7 +109,7 @@ Every object still passes the insertion checks (ground, drivable area, overlap, 
 objects come back with a reason: dz, off_road, overlap, wrong_way, occupied, occluded, no_donor, no_yaw, no_cell
 (no free cell in that zone and range), no_cover (no hidden_by occluder in range), too_visible
 (nothing hides enough of it there), path_off_road (a moving object would leave the road), no_ground (the LiDAR sees too little road
-under a moving object somewhere on its path: usually too far from the ego vehicle or behind something), ego_path (the ego vehicle would drive through the object), or a checker code E1..E5. Change the spec and preview again."""
+under a moving object somewhere on its path: usually too far from the ego vehicle or behind something), ego_path (the ego vehicle would drive through the object), behind (with ahead: the ego vehicle would pass the object), or a checker code E1..E5. Change the spec and preview again."""
 
 
 # ---------------------------------------------------------------- kiểm bản mô tả
@@ -174,7 +177,7 @@ def validate_spec(spec, ds) -> list[str]:
             err.append(f"{at}.label: '{o.get('label')}' không có trong bộ dữ liệu hay mô hình 3D. Có: {', '.join(sorted(have))}.")
         if not _span(o.get("count", 1), 1, MAX_PICKS):
             err.append(f"{at}.count: số nguyên hoặc [nhỏ, lớn], từ 1 tới {MAX_PICKS}.")
-        wh = obj(o.get("where", {}), ("zone", "range", "side", "hidden_by"), f"{at}.where")
+        wh = obj(o.get("where", {}), ("zone", "range", "side", "ahead", "hidden_by"), f"{at}.where")
         if "hidden_by" in wh:
             hb = obj(wh["hidden_by"], ("label", "visible"), f"{at}.where.hidden_by")
             lab = [hb.get("label")] if isinstance(hb.get("label"), str) else hb.get("label")
@@ -189,6 +192,8 @@ def validate_spec(spec, ds) -> list[str]:
             err.append(f"{at}.where.range: [gần, xa] tính bằng mét, 0 ≤ gần < xa ≤ {VIEW_M:.0f}.")
         if wh.get("side", "any") not in ("left", "right", "any"):
             err.append(f"{at}.where.side: 'left', 'right' hoặc 'any'.")
+        if not isinstance(wh.get("ahead", False), bool):
+            err.append(f"{at}.where.ahead: true hoặc false.")
         h = o.get("heading", "random")
         if h not in HEADINGS and not (isinstance(h, (int, float)) and not isinstance(h, bool) and math.isfinite(h)):
             err.append(f"{at}.heading: một trong {', '.join(HEADINGS)}, hoặc góc radian.")
@@ -295,7 +300,7 @@ def drive_side(spec, fr) -> str:
     return spec.get("frames", {}).get("drive_side") or ("left" if "singapore" in str(fr.get("location", "")).lower() else "right")
 
 
-def cells(zone, g, fwd, rng_m=(6.0, 40.0), side="any", drive="right", rng=None) -> np.ndarray:
+def cells(zone, g, fwd, rng_m=(6.0, 40.0), side="any", drive="right", rng=None, front=False) -> np.ndarray:
     """Tâm các ô 1 m (x, y) thuộc vùng `zone`, cách xe trong khoảng rng_m. Không có bản đồ thì làn là dải thẳng trước xe."""
     m = g.road.shape[0]
     ax = (np.arange(m) + 0.5) * g.c - g.r
@@ -305,6 +310,8 @@ def cells(zone, g, fwd, rng_m=(6.0, 40.0), side="any", drive="right", rng=None) 
     ok = (d >= rng_m[0]) & (d <= rng_m[1])
     if side != "any":
         ok &= (lat > 0) if side == "left" else (lat < 0)
+    if front:   # where.ahead: hành lang trước xe, như vùng crossing nhưng không kèm luật mặt đường
+        ok &= (ahead > 0) & (np.abs(lat) <= 8)
     road = g.road
     if zone == "road":
         ok &= road
@@ -486,7 +493,7 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
     """
     g, wh = ctx.g(fid), o.get("where", {})
     zone = wh.get("zone", "road")
-    xy = cells(zone, g, ctx.fwd, wh.get("range", (6.0, 40.0)), wh.get("side", "any"), drive, rng)
+    xy = cells(zone, g, ctx.fwd, wh.get("range", (6.0, 40.0)), wh.get("side", "any"), drive, rng, wh.get("ahead", False))
     if near is not None and len(xy):
         d = np.hypot(xy[:, None, 0] - near[0][None, :, 0], xy[:, None, 1] - near[0][None, :, 1]).min(1)
         xy = xy[(d >= near[1]) & (d <= near[2])]
@@ -527,6 +534,13 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
             at = route(g, x, y, t["yaw"], np.linspace(0.0, 1.0, len(ego)) * reach, k, follows(o))[0] if reach else np.array([x, y])
             if np.hypot(*(at - ego).T).min() < EGO_GAP:
                 why["ego_path"] += 1
+                continue
+            # where.ahead: ở mọi frame vật vẫn trong hành lang trước đầu xe (|lệch ngang| ≤ 8 m), kể cả khi xe rẽ (xét trong hệ cảm biến của từng frame);
+            # chừa 1 m vì thành viên nhóm đi nhanh chậm khác nhau tới 10 %
+            c_, s_ = math.cos(ctx.fwd), math.sin(ctx.fwd)
+            if wh.get("ahead") and seq and any(q["x"] * c_ + q["y"] * s_ < 1.0 or abs(q["y"] * c_ - q["x"] * s_) > 8
+                                               for q in track(ctx, seq, t, o, 0).values()):
+                why["behind"] += 1
                 continue
         res = audit(ctx, fid, [*existing, t], last=True)
         ok, w, seen = res[-1]
@@ -871,6 +885,8 @@ def demo():
     assert len(ego) and (np.abs(ego[:, 0]) <= LANE_HALF).all() and (ego[:, 1] > 0).all()
     assert (cells("oncoming_lane", g, fwd, drive="right")[:, 0] < -LANE_HALF).all() and (cells("oncoming_lane", g, fwd, drive="left")[:, 0] > LANE_HALF).all()
     assert (cells("crossing", g, fwd, side="left")[:, 0] < 0).all() and (np.hypot(*cells("road", g, fwd, (10, 20)).T) <= 20).all()
+    free = cells("anywhere", g, fwd, front=True)
+    assert len(free) and (free[:, 1] > 0).all() and (np.abs(free[:, 0]) <= 8).all() and (cells("anywhere", g, fwd)[:, 1] < 0).any()   # ahead: bỏ nửa sau xe
     assert len(cells("roadside", g, fwd, (6, 59))) and forward_yaw(dict(ds, name="vf")) == -math.pi / 2
     # 1.4 hướng: dọc làn = hướng xe; ngược = quay lại; băng ngang từ bên trái thì đi về bên phải (+x)
     same = lambda a, b: abs(insert.signed(a - b)) < 1e-9

@@ -679,7 +679,7 @@ const REASONS = [["chong", t("Chồng / đè lên vật khác")], ["ngoai_duong"
 const WHY = { no_donor: t("kho không có vật nguồn lớp này ở khoảng cách tương tự"), no_yaw: t("kho không có vật nguồn lớp này nhìn từ góc đó ở khoảng cách tương tự"), off_road: t("nằm ngoài vùng đặt được của lớp này (xem nền tô màu)"), overlap: t("chồng lên vật khác hoặc xe"),
   occupied: t("chỗ đó có vật cản"), donor_unfit: t("mẫu đã chọn không dùng được ở scene này (cùng scene nguồn, hoặc đã bị loại khỏi kho)"), occluded: t("bị che khuất gần hết"), dz: t("mặt đất chênh quá 0,5 m"), wrong_way: t("ngược chiều làn"),
   no_cell: t("vùng yêu cầu không còn ô trống"), path_off_road: t("đường đi của vật ra khỏi mặt đường"),
-  ego_path: t("xe mang cảm biến sẽ chạy qua chỗ vật"), too_many: t("frame đã đủ 12 vật"), out_of_view: t("ra ngoài tầm ±60 m") };
+  ego_path: t("xe mang cảm biến sẽ chạy qua chỗ vật"), behind: t("xe chạy tới sẽ vượt qua vật, vật lọt ra sau xe"), too_many: t("frame đã đủ 12 vật"), out_of_view: t("ra ngoài tầm ±60 m") };
 const LETTER = (i) => String.fromCharCode(65 + i);
 const WX = { none: t("Trời quang"), fog: t("Sương"), rain: t("Mưa"), naive: t("Bỏ điểm đều"), sensor: t("Lỗi cảm biến") };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
