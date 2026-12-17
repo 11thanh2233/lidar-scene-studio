@@ -4,6 +4,7 @@
 import { S, on, emit, api, fail, picks, commit, markLast, rewindTo, gotoFrame, frameOf, newId, wire, pendingAll, sized } from "./store.js";
 import { el, clear, btn, icon, t, fmt, field, toast, dialog, enterSubmits } from "./ui.js";
 import { ZONES, why } from "./compose.js";
+import { comet, tally } from "./fun.js";
 
 const HEAD = { along: t("cùng chiều làn", "along the lane"), against: t("ngược chiều", "against traffic"), across: t("cắt ngang", "across"), random: t("ngẫu nhiên", "random") };
 const MOVE = { static: t("đứng yên", "static"), cross: t("băng qua", "crossing"), along: t("chạy dọc làn", "along the lane"), turn: t("rẽ / quay đầu", "turning") };
@@ -126,7 +127,7 @@ function startTurn(prompt, system = false) {
 
 async function run(prompt) {
   if (chat.busy || !S.dataset) return;
-  chat.busy = true; send.setAttribute("aria-busy", "true");
+  chat.busy = true; send.setAttribute("aria-busy", "true"); comet(send); tally("ai");
   const here = scope.value === "frame", turn = startTurn(prompt);
   try {
     let st = await api("prompt", { dataset: S.dataset, prompt, existing: placed(), ...(chat.spec ? { spec: chat.spec } : {}) });

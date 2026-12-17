@@ -351,3 +351,37 @@ html[data-fun] .job .car::after { content: ""; position: absolute; inset-inline-
   background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 70%, transparent), transparent); animation: fx-beam 1.2s ease-in-out infinite; transform-origin: 0 50%; }
 @keyframes fx-beam { 50% { scale: 1 .55; opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .seg-ink { transition: none; } }
+
+/* fun.js, second batch */
+.fx-undo { position: fixed; z-index: var(--z-tooltip); translate: -50% -50%; pointer-events: none; font: 600 2.75rem/1 var(--font-display); color: var(--color-accent); }
+html[data-fun] button.primary { position: relative; overflow: hidden; }
+.fx-ripple { position: absolute; inline-size: 44px; block-size: 44px; margin: -22px 0 0 -22px; border-radius: 50%; pointer-events: none; border: 2px dotted var(--c); }
+html[data-fun] .toast[data-kind=ok] svg.i { stroke-dasharray: 30; animation: fx-draw .5s .1s ease-out both; }
+@keyframes fx-draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+
+/* badges: new-badge card and the cabinet */
+.medals { position: fixed; inset: var(--space-md) auto auto 50%; translate: -50% 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; display: flex; flex-direction: column; gap: var(--space-xs); }
+.medal-card { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md) var(--space-xs) var(--space-xs); border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); box-shadow: 0 12px 40px oklch(0% 0 0 / .35); cursor: pointer; min-inline-size: 18rem; }
+.medal-card > div { display: grid; line-height: 1.3; }
+.medal-card small { color: var(--color-accent); font-size: 0.6875rem; font-weight: 600; }
+.medal-card span { color: var(--color-muted); font-size: 0.75rem; }
+svg.medal { flex: none; overflow: visible; }
+svg.medal .dots { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0.1 5.4; transform-origin: 24px 24px; }
+svg.medal .disc { fill: var(--color-accent); }
+svg.medal .glyph { fill: none; stroke: var(--color-accent-ink); stroke-width: 2; stroke-linecap: round; }
+svg.medal .glyph-dot { fill: var(--color-accent-ink); }
+html[data-fun] .medal-card svg.medal .dots { animation: fx-turn 6s linear infinite; }
+svg.medal.off .dots { stroke: var(--color-rule-2); } svg.medal.off .disc { fill: var(--color-paper-3); } svg.medal.off .glyph { stroke: var(--color-muted); } svg.medal.off .glyph-dot { fill: var(--color-muted); }
+.cabinet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-md) var(--space-sm); }
+.cabinet li { display: grid; justify-items: center; text-align: center; gap: 2px; padding: var(--space-xs); }
+.cabinet li b { font-size: 0.8125rem; } .cabinet li small { color: var(--color-muted); font-size: 0.6875rem; }
+.cabinet li[data-on=false] b { color: var(--color-ink-2); }
+.cabinet progress { inline-size: 70%; block-size: 4px; accent-color: var(--color-accent); }
+
+/* Catch the points */
+.game { position: fixed; inset: 0; z-index: var(--z-modal); cursor: none; }
+.game > canvas:not(.fx) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.game-hud { position: absolute; inset: var(--space-md) var(--space-lg) auto auto; font: 600 1rem var(--font-mono); color: var(--color-ink); white-space: pre; pointer-events: none; }
+.game-end { position: absolute; left: 50%; top: 45%; translate: -50% -50%; display: grid; justify-items: center; gap: var(--space-xs); padding: var(--space-lg) var(--space-xl); border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); cursor: auto; z-index: 6; }
+.game-end b { font: 700 1.75rem var(--font-display); }
+html[data-fun] .centre { position: relative; overflow: clip; }

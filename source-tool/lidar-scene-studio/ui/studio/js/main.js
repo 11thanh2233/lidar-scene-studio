@@ -6,7 +6,7 @@ import { focusPrompt } from "./ai.js";
 import { initDatasets, createRun, refreshRuns } from "./datasets.js";
 import { initReview, reviewKey } from "./review.js";
 import { openShortcuts, startTour } from "./help.js";
-import { reach, hoop, funOn, setFun, initFun, themeFlip, slider, shine, burstFrom, radar } from "./fun.js";
+import { reach, hoop, funOn, setFun, initFun, themeFlip, slider, shine, burstFrom, radar, tally, openBadges, game, sweep, arm } from "./fun.js";
 
 const app = document.getElementById("app");
 const MODES = [["compose", t("Dựng cảnh", "Compose")], ["review", t("Duyệt", "Review")], ["datasets", t("Bộ dữ liệu", "Datasets")]];
@@ -14,7 +14,7 @@ let compose;
 
 export function setMode(m) {
   if (S.mode === m) return;
-  S.mode = m; S.sel = null; app.dataset.mode = m;
+  S.mode = m; S.sel = null; app.dataset.mode = m; arm(false);
   document.getElementById("page").hidden = m !== "datasets";
   emit("mode"); emit("select");
   if (m === "compose") { compose.syncView(); scheduleCompute(0); }
@@ -210,6 +210,7 @@ function renderBar() {
     { label: t("Tải dữ liệu có sẵn…", "Download ready-made data…"), icon: "download", run: openData },
     { label: t("Mở thư mục dữ liệu", "Open data folder"), icon: "folder", run: () => api("open-folder", { what: "data" }).catch(fail) },
     "-",
+    { label: t("Huy hiệu và trò chơi", "Badges and game"), icon: "check", run: openBadges },
     { label: errNew ? t("Nhật ký lỗi ({n} lỗi mới)", "Error log ({n} new)", { n: errNew }) : t("Nhật ký lỗi", "Error log"), icon: "bug", run: openErrors },
     { label: t("Giao diện cũ (kho vật, CVAT)", "Classic UI (object bank, CVAT)"), icon: "external", run: () => { location.href = "/classic"; } }]) });
   more.id = "btn-more";
@@ -226,7 +227,7 @@ function renderBar() {
   on("doc", () => { if (document.activeElement !== title) title.value = S.doc.title || ""; });
   const slide = slider(nav); addEventListener("resize", slide);
   on("saved", () => { if (!S.dirty && S.saved && saved.textContent.startsWith(t("Đang lưu", "Saving"))) requestAnimationFrame(() => shine(saved)); saved.textContent = S.dirty ? t("Đang lưu…", "Saving…") : S.saved ? t("Đã lưu {t}", "Saved {t}", { t: S.saved }) : ""; });
-  on("mode", () => { for (const b of nav.children) { if (b.dataset.mode === S.mode) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); } slide(); });
+  on("mode", () => { for (const b of nav.children) { if (b.dataset.mode === S.mode) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); } if (slide.done) sweep(document.getElementById("centre")); slide.done = true; slide(); });
   on("job", () => {
     const j = S.job; job.hidden = !j.id;
     if (j.id) clear(job, el("span", { class: "spin" }), el("span", { text: `${j.stage || ""}${j.total ? ` ${j.done}/${j.total}` : ""}` }), j.total ? el("span", { class: "track", style: `--p:${Math.min(1, j.done / j.total)}` }, el("progress", { max: j.total, value: j.done }), el("i", { class: "car", "aria-hidden": "true" })) : null,
@@ -251,7 +252,7 @@ export async function watchJob() {
   if (S.job.id) jobT = setTimeout(watchJob, 1000);
   else if (before) {
     const runs = await refreshRuns(), r = runs.find((x) => x.id === before);
-    if (r?.status === "done") burstFrom(document.querySelector(".bar .primary"), 240);
+    if (r?.status === "done") { burstFrom(document.querySelector(".bar .primary"), 240); tally("batch"); if (r.summary?.scenes && r.summary.valid_official === r.summary.scenes) { setTimeout(() => burstFrom(document.querySelector(".bar .primary"), 300), 600); tally("perfect"); } }
     if (r?.status === "done") toast("ok", t("Xong “{n}”: {s} cảnh, {o} vật chèn.", "“{n}” is done: {s} scenes, {o} inserted objects.", { n: r.name, s: r.summary?.scenes ?? "?", o: r.summary?.objects ?? "?" }), { action: { label: t("Xem", "Open"), run: () => { setMode("datasets"); emit("show-run", before); } } });
     else if (r) toast("err", t("Lô “{n}” dừng: ", "Batch “{n}” stopped: ", { n: r.name }) + ((LANG === "en" && r.error_en) || r.error || ""));
   }
@@ -394,7 +395,7 @@ function commands() {
     [t("Xoá hết vật trong frame", "Clear the frame"), "", act.clearFrame], [t("Giữ mọi đề xuất của AI", "Keep every AI proposal"), "Mod+Enter", act.keepAll], [t("Bỏ mọi đề xuất của AI", "Discard every AI proposal"), "", act.dropAll],
     [t("Xem: 3D / từ trên", "View: 3D / top"), "T", act.top], [t("Xem: tô vùng đặt được", "View: placeable areas"), "Z", act.zones], [t("Xem: ảnh camera", "View: camera images"), "K", act.cams], [t("Xem: tia quét qua vật đang chọn", "View: scan rays through the selected object"), "X", act.rays], [t("Xem: về toàn cảnh", "View: frame all"), "F", act.focus],
     [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects], [t("Thêm bộ dữ liệu…", "Add dataset…"), "", openImport], [t("Tải dữ liệu có sẵn…", "Download ready-made data…"), "", openData],
-    [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Nhật ký lỗi", "Error log"), "", openErrors], [t("Màn quét radar (hiệu ứng vui)", "Radar sweep (playful effect)"), "", () => radar()], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Hướng dẫn nhanh", "Quick guide"), "F1", tour], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
+    [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Nhật ký lỗi", "Error log"), "", openErrors], [t("Màn quét radar (hiệu ứng vui)", "Radar sweep (playful effect)"), "", () => radar()], [t("Huy hiệu", "Badges"), "", openBadges], [t("Trò chơi: Hứng điểm", "Game: Catch the points"), "", game], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Hướng dẫn nhanh", "Quick guide"), "F1", tour], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
     ...S.datasets.filter((d) => d.name !== S.dataset).map((d) => [t("Bộ dữ liệu: ", "Dataset: ") + d.name.replace(/\.json$/, ""), "", () => switchDataset(d.name).catch(fail)]),
     ...S.classes.map((cl) => [t("Đặt: ", "Place: ") + cl.label, "", () => { setMode("compose"); act.label(cl.label); }]),
     ...S.groups.map((g) => [t("Cảnh: ", "Scene: ") + g.name, "", () => { setMode("compose"); gotoFrame(S.frames.find((f) => f.group === g.name).id); }]),

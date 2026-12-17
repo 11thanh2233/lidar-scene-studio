@@ -4,8 +4,11 @@
    pulse / burst / weatherFx / stamp / sweep: point-cloud particles on a canvas over the page or the 3D stage.
    radar(): a full-screen LiDAR sweep that scans a word out of points (logo clicked 5 times, the palette, or idle 5 minutes).
    themeFlip / slider / shine: the theme switch spreads from the click, the mode underline slides, "Saved" glints.
+   watchBadges(): the numbered badges over inserted objects pop green when the checks pass, shake red when they fail,
+   and an AI proposal beams in from a ring of points. dissolve / rewind / whoosh / comet: delete, undo, frame step, AI prompt.
+   Achievements count what the user really did (localStorage); game() is a 30-second catch-the-points mini-game.
    CSS-only effects (error toast glitch, logo radar, the car on the batch progress) key off html[data-fun]. */
-import { el, t, store } from "./ui.js";
+import { el, t, store, dialog, btn } from "./ui.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -221,6 +224,7 @@ export function shine(node) { if (!live()) return; node.classList.remove("fx-shi
    then the word breaks into points. loop: keeps turning until the user moves (the idle screen). */
 export function radar({ text = "LABELKING", loop = false } = {}) {
   if (!live() || document.querySelector("canvas.radar")) return;
+  if (!loop) unlock("radar");
   const W = innerWidth, H = innerHeight, X = W / 2, Y = H / 2, R = Math.hypot(W, H) / 2, d = devicePixelRatio || 1;
   const c = el("canvas", { class: "radar", "aria-hidden": "true" }), g = c.getContext("2d");
   c.width = W * d; c.height = H * d; g.scale(d, d); document.body.append(c);
@@ -273,6 +277,247 @@ export function initFun(logo) {
   let idle = performance.now(), taps = [];
   addEventListener("pointerdown", (e) => { lastX = e.clientX; lastY = e.clientY; }, { capture: true, passive: true });
   for (const e of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(e, () => { idle = performance.now(); }, { capture: true, passive: true });
+  watchBadges(document.getElementById("badges"));
+  addEventListener("pointerdown", (e) => { const b = e.target.closest?.("button.primary"); if (b && live() && e.button === 0) ripple(b, e.clientX, e.clientY); }, { capture: true, passive: true });
+  if (new Date().getHours() >= 23 || new Date().getHours() < 4) setTimeout(() => unlock("night"), 4000);
   logo?.addEventListener("click", () => { const now = performance.now(); taps = [...taps.filter((x) => now - x < 1600), now]; if (taps.length >= 5) { taps = []; radar(); } });
   setInterval(() => { if (performance.now() - idle > 5 * 60e3 && document.visibilityState === "visible" && !document.querySelector("dialog[open]")) radar({ loop: true, text: "LiDAR Scene Studio" }); }, 15e3);
+}
+
+/* ---- reactions to what the engine says about each object (the badges view3d.js keeps over the canvas) */
+let armedUntil = 0;
+export const arm = (on = true) => { armedUntil = on ? performance.now() + 60e3 : 0; };   // an edit just happened: the next check results are news. arm(false) on a frame or mode change
+const center = (n) => { const r = n.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; };
+function watchBadges(host) {
+  if (!host) return;
+  const seen = new WeakMap();
+  new MutationObserver((muts) => {
+    if (!live() || performance.now() > armedUntil) { for (const n of host.children) seen.set(n, [n.dataset.state, n.hasAttribute("data-pending")]); return; }
+    for (const n of host.children) {
+      const [was, wasPending] = seen.get(n) || ["", false], now = n.dataset.state, pending = n.hasAttribute("data-pending");
+      seen.set(n, [now, pending]);
+      if (n.hidden) continue;
+      if (pending && !wasPending) beamIn(n);
+      else if (["wait", "err", "failed"].includes(was) && (now === "ok" || now === "warn")) passed(n, now);
+      else if (was !== now && (now === "err" || now === "failed")) failed(n);
+    }
+  }).observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "data-pending"] });
+}
+function passed(n, state) {
+  const c = center(n); if (!c) return;
+  const col = css(state === "ok" ? "--color-accent" : "--point-hi");
+  n.animate([{ scale: 1 }, { scale: 1.45 }, { scale: 1 }], { duration: 420, easing: "cubic-bezier(.3,1.6,.5,1)", composite: "add" });
+  fx().add([{ draw: ring, x: c[0], y: c[1], r0: 6, r: 30, life: 0.55, color: col, lw: 2.4 },
+    ...Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i - 4.5) * 0.22; return { x: c[0], y: c[1] - 8, vx: Math.cos(a) * rnd(120, 220), vy: Math.sin(a) * rnd(220, 340), grav: 520, drag: 0.97, s: 2.4, life: 0.75, color: col }; })]);
+}
+function failed(n) {
+  const c = center(n); if (!c) return;
+  const bad = css("--color-error");
+  n.animate([{ translate: "0 0" }, { translate: "-5px 0" }, { translate: "5px 0" }, { translate: "-3px 0" }, { translate: "2px 0" }, { translate: "0 0" }], { duration: 380, composite: "add" });
+  fx().add([{ draw: ring, x: c[0], y: c[1] + 10, r0: 30, r: 8, flat: 0.5, life: 0.5, color: bad, lw: 2.2 },
+    ...Array.from({ length: 14 }, () => { const a = rnd(0, TAU); return { x: c[0], y: c[1], vx: Math.cos(a) * rnd(40, 160), vy: Math.sin(a) * rnd(40, 120) + 40, grav: 300, drag: 0.92, s: 2, life: rnd(0.35, 0.6), color: bad, flicker: true }; })]);
+}
+/* An AI proposal arrives: points fall in from a wide ring and condense where the object stands. */
+function beamIn(n) {
+  const c = center(n); if (!c) return;
+  const acc = css("--color-accent"), hi = css("--point-hi"), [x, y] = [c[0], c[1] + 14];
+  fx().add([...Array.from({ length: 46 }, (_, i) => {
+    const a = rnd(0, TAU), r = rnd(70, 130), sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r * 0.55 - rnd(0, 60), life = rnd(0.45, 0.7);
+    return { sx, sy, x: sx, y: sy, life, s: 2, color: i % 3 ? hi : acc, draw(g, p) { const k = p.age / p.life, e = k * k * (3 - 2 * k); p.x = p.sx + (x - p.sx) * e; p.y = p.sy + (y - p.sy) * e; g.globalAlpha = Math.min(1, k * 3); g.fillStyle = p.color; g.fillRect(p.x - 1, p.y - 1, p.s, p.s); } };
+  }), { draw: ring, x, y, r0: 2, r: 26, flat: 0.45, life: 0.5, age: -0.55, color: acc, lw: 2.5 }]);
+}
+
+/* Delete: the object comes apart into points that drift up and fade. nodes: badges of the objects going away. */
+export function dissolve(nodes) {
+  if (!live()) return;
+  const cols = [css("--point-hi"), css("--point-mid"), css("--color-accent")];
+  for (const n of nodes) {
+    const c = n && !n.hidden && center(n); if (!c) continue;
+    fx().add(Array.from({ length: 70 }, () => ({ x: c[0] + rnd(-22, 22), y: c[1] + rnd(6, 40), vx: rnd(-25, 25), vy: rnd(-90, -20), grav: -40, drag: 0.97, s: rnd(1.5, 2.6), life: rnd(0.6, 1.2), age: -rnd(0, 0.25), color: cols[(Math.random() * 3) | 0], flicker: Math.random() < 0.3 })));
+  }
+}
+
+/* Undo / redo: a comet of points runs once round the stage, anticlockwise for undo, clockwise for redo. */
+export function rewind(redo = false, stage = document.getElementById("stage")) {
+  if (!live() || !stage) return;
+  const r = stage.getBoundingClientRect(); if (!r.width) return;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.min(r.width, r.height) * 0.22, dir = redo ? 1 : -1, acc = css("--color-accent");
+  fx().add(Array.from({ length: 36 }, (_, i) => ({ life: 0.8, age: -i * 0.01, s: 4 - i * 0.09, color: i % 4 ? acc : css("--point-hi"),
+    draw(g, p) { const k = p.age / p.life, e = 1 - (1 - k) ** 2, a = -Math.PI / 2 + dir * e * TAU * 0.92; g.globalAlpha = (1 - i / 36) * Math.sin(Math.PI * k); g.fillStyle = p.color; g.beginPath(); g.arc(x + Math.cos(a) * R, y + Math.sin(a) * R * 0.6, p.s, 0, TAU); g.fill(); } })));
+  const head = el("span", { class: "fx-undo", text: redo ? "↻" : "↺", "aria-hidden": "true", style: `left:${x}px;top:${y}px` });
+  document.body.append(head);
+  head.animate([{ opacity: 0, scale: 0.6, rotate: "0deg" }, { opacity: 0.9, scale: 1, offset: 0.3 }, { opacity: 0, scale: 1.2, rotate: `${dir * 90}deg` }], { duration: 650, easing: "ease-out" }).finished.then(() => head.remove(), () => head.remove());
+}
+
+/* Next / previous frame: speed lines stream across the stage the way the frames move. */
+export function whoosh(d, stage = document.getElementById("stage")) {
+  if (!live() || !stage) return;
+  const sys = stageFx.get(stage) || stageFx.set(stage, system(stage)).get(stage);
+  sys.add([]);
+  const { w, h } = sys, hi = css("--point-hi");
+  sys.add(Array.from({ length: 26 }, () => ({ x: d > 0 ? rnd(w * 0.6, w * 1.1) : rnd(-w * 0.1, w * 0.4), y: rnd(0, h), vx: -d * rnd(1600, 2600), len: rnd(40, 140), life: 0.32, age: -rnd(0, 0.1),
+    draw(g, p, dt) { p.x += p.vx * dt; g.globalAlpha = 0.75 * Math.sin(Math.PI * p.age / p.life); g.strokeStyle = hi; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + d * p.len, p.y); g.stroke(); } })));
+}
+
+/* AI prompt sent: a comet flies from the send button into the scene. */
+export function comet(from, stage = document.getElementById("stage")) {
+  if (!live() || !from || !stage) return;
+  const a = from.getBoundingClientRect(), b = stage.getBoundingClientRect(); if (!a.width || !b.width) return;
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = b.left + b.width / 2, y1 = b.top + b.height * 0.55, mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 120, acc = css("--color-accent");
+  const at = (k) => [(1 - k) ** 2 * x0 + 2 * k * (1 - k) * mx + k * k * x1, (1 - k) ** 2 * y0 + 2 * k * (1 - k) * my + k * k * y1];
+  fx().add([{ life: 0.7, draw(g, p, dt, sys) {
+    const k = p.age / p.life, e = k * k * (3 - 2 * k), [x, y] = at(e);
+    sys.add(Array.from({ length: 3 }, () => ({ x: x + rnd(-3, 3), y: y + rnd(-3, 3), vx: rnd(-20, 20), vy: rnd(-20, 20), s: rnd(1.5, 3), life: rnd(0.25, 0.5), color: acc })));
+    g.globalAlpha = 1; g.fillStyle = acc; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill();
+    if (p.age + dt >= p.life) pulse(x1, y1);
+  } }]);
+}
+
+/* A press on a primary button: a ring of dots opens from the finger. */
+function ripple(b, x, y) {
+  const r = b.getBoundingClientRect(), col = css("--color-accent-ink");
+  const dotRing = el("i", { class: "fx-ripple", "aria-hidden": "true", style: `left:${x - r.left}px;top:${y - r.top}px;--c:${col}` });
+  b.append(dotRing);
+  dotRing.animate([{ scale: 0.2, opacity: 0.9 }, { scale: 2.2, opacity: 0 }], { duration: 520, easing: "cubic-bezier(.2,.7,.3,1)" }).finished.then(() => dotRing.remove(), () => dotRing.remove());
+}
+
+/* ---- achievements: counted from what the user really did on this machine */
+const ACH = [
+  ["place1", 1, "place", t("Viên gạch đầu tiên", "First brick"), t("Đặt vật đầu tiên vào cảnh", "Place your first object")],
+  ["place50", 50, "place", t("Kiến trúc sư đường phố", "Street architect"), t("Đặt 50 vật", "Place 50 objects")],
+  ["place300", 300, "place", t("Thành phố của tôi", "My city"), t("Đặt 300 vật", "Place 300 objects")],
+  ["batch1", 1, "batch", t("Lô đầu tiên", "First batch"), t("Tạo xong một bộ dữ liệu", "Finish generating a dataset")],
+  ["batch10", 10, "batch", t("Nhà máy dữ liệu", "Data factory"), t("Tạo xong 10 bộ dữ liệu", "Finish 10 datasets")],
+  ["perfect", 1, "perfect", t("Không tì vết", "Flawless"), t("Một lô hợp lệ 100% (E1–E3)", "A batch 100% valid (E1–E3)")],
+  ["review1", 1, "review", t("Giám khảo tập sự", "Junior judge"), t("Chấm cảnh đầu tiên", "Score your first scene")],
+  ["review100", 100, "review", t("Mắt diều hâu", "Hawk eye"), t("Chấm 100 cảnh", "Score 100 scenes")],
+  ["ai1", 1, "ai", t("Trò chuyện với máy", "Talking to the machine"), t("Gửi câu lệnh AI đầu tiên", "Send your first AI prompt")],
+  ["weather", 4, "weather", t("Thần thời tiết", "Weather maker"), t("Thử 4 kiểu thời tiết khác nhau", "Try 4 different weathers")],
+  ["undo", 25, "undo", t("Cỗ máy thời gian", "Time machine"), t("Hoàn tác 25 lần", "Undo 25 times")],
+  ["radar", 1, "radar", t("Thợ săn trứng", "Egg hunter"), t("Tìm ra màn quét radar", "Find the radar sweep")],
+  ["game20", 20, "game", t("Tay hứng điêu luyện", "Safe hands"), t("Đạt 20 điểm trong Hứng điểm", "Score 20 in Catch the points")],
+  ["game60", 60, "game", t("Huyền thoại LiDAR", "LiDAR legend"), t("Đạt 60 điểm trong Hứng điểm", "Score 60 in Catch the points")],
+  ["night", 1, "night", t("Cú đêm", "Night owl"), t("Mở Studio sau 23 giờ", "Open the Studio after 11 pm")],
+];
+const stats = () => { try { return JSON.parse(store.get("studio.ach", "{}")); } catch { return {}; } };
+const keep = (s) => store.set("studio.ach", JSON.stringify(s));
+/* count: add n to a counter (place, batch, review, ai, undo); max: keep the best (game); set: a set of distinct values (weather). */
+export function tally(key, n = 1, how = "count") {
+  const s = stats();
+  if (how === "max") s[key] = Math.max(s[key] || 0, n);
+  else if (how === "set") { const v = new Set(s[key + "_set"] || []); v.add(n); s[key + "_set"] = [...v]; s[key] = v.size; }
+  else s[key] = (s[key] || 0) + n;
+  keep(s); check(s);
+}
+export const unlock = (key) => tally(key, 1, "max");
+function check(s) {
+  const got = new Set(s.got || []), fresh = ACH.filter(([id, need, key]) => !got.has(id) && (s[key] || 0) >= need);
+  if (!fresh.length) return;
+  fresh.forEach(([id]) => got.add(id)); s.got = [...got]; keep(s);
+  fresh.forEach((a, i) => setTimeout(() => medalToast(a), i * 1400));
+}
+function medal(on = true) {
+  const m = svg("svg", { viewBox: "0 0 48 48", width: 44, height: 44, class: "medal" + (on ? "" : " off"), "aria-hidden": "true" });
+  m.append(svg("circle", { class: "dots", cx: 24, cy: 24, r: 21 }), svg("circle", { class: "disc", cx: 24, cy: 24, r: 15 }),
+    svg("path", { class: "glyph", d: "M15.5 23.5a12 12 0 0 1 17 0M19 27a7 7 0 0 1 10 0" }), svg("circle", { class: "glyph-dot", cx: 24, cy: 30.5, r: 2.4 }));   // a sensor sending scan waves
+  return m;
+}
+function medalToast([, , , name, what]) {
+  let box = document.getElementById("medals");
+  if (!box) { box = el("div", { id: "medals", class: "medals", popover: "manual" }); document.body.append(box); }
+  const card = el("div", { class: "medal-card", role: "status" }, medal(), el("div", {}, el("small", { text: t("Huy hiệu mới", "New badge") }), el("b", { text: name }), el("span", { text: what })));
+  box.append(card); if (!box.matches(":popover-open")) box.showPopover?.();
+  const close = () => card.animate([{ opacity: 1 }, { opacity: 0, translate: "0 -12px" }], { duration: 260, fill: "forwards" }).finished.then(() => { card.remove(); if (!box.children.length) box.hidePopover?.(); });
+  if (live()) {
+    card.animate([{ translate: "0 -40px", opacity: 0, scale: 0.9 }, { translate: "0 4px", opacity: 1, scale: 1.02, offset: 0.6 }, { translate: "0 0", scale: 1 }], { duration: 520, easing: "cubic-bezier(.2,.9,.3,1.2)" });
+    setTimeout(() => { const c = center(card.querySelector(".medal")); if (c) burst(c[0], c[1], 90); }, 300);
+  }
+  card.addEventListener("click", close); setTimeout(close, 5200);
+}
+/* The badge cabinet: what is earned, and how far along the rest are. */
+export function openBadges() {
+  const s = stats(), got = new Set(s.got || []);
+  const grid = el("ul", { class: "cabinet" }, ACH.map(([id, need, key, name, what]) => {
+    const on = got.has(id), have = Math.min(need, s[key] || 0);
+    return el("li", { dataset: { on: String(on) } }, medal(on), el("b", { text: name }), el("small", { text: what }),
+      !on && need > 1 ? el("progress", { max: need, value: have, "aria-label": `${have}/${need}` }) : null, !on && need > 1 ? el("small", { class: "num", text: `${have}/${need}` }) : null);
+  }));
+  dialog({ title: t("Huy hiệu ({n}/{m})", "Badges ({n}/{m})", { n: got.size, m: ACH.length }), wide: true, body: [grid,
+    el("p", { class: "meta", text: t("Đếm trên máy này, từ những việc bạn đã làm trong Studio. Không gửi đi đâu.", "Counted on this machine from what you did in the Studio. Nothing is sent anywhere.") })],
+  actions: [{ label: t("Chơi Hứng điểm", "Play Catch the points"), run: (d) => { d.close(); game(); return false; } }, { label: t("Đóng", "Close"), cls: "primary", value: true }] });
+}
+
+/* ---- Catch the points: 30 seconds; steer the sensor car, catch labelled clusters, dodge rain noise. */
+export function game() {
+  if (document.querySelector(".game")) return;
+  const wrap = el("div", { class: "game", role: "dialog", "aria-modal": "true", "aria-label": t("Trò chơi Hứng điểm", "Catch the points game") });
+  const c = el("canvas", {}), hud = el("div", { class: "game-hud", "aria-live": "polite" });
+  wrap.append(c, hud); document.body.append(wrap);
+  const g = c.getContext("2d"), d = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+  c.width = W * d; c.height = H * d; g.scale(d, d);
+  const sys = system(wrap), acc = css("--color-accent"), hi = css("--point-hi"), mid = css("--point-mid"), bad = css("--color-error"), ink = css("--color-ink"), paper = css("--color-paper");
+  const font = getComputedStyle(document.body).fontFamily, CAR_W = 70, CAR_Y = H - 64, TIME = 30;
+  let carX = W / 2, target = W / 2, keys = 0, items = [], score = 0, combo = 1, t0 = 0, last = 0, spawnIn = 0, shake = 0, raf = 0, over = false, floats = [];
+  const shape = (good) => { const n = good ? 26 : 18, bw = rnd(22, 40), bh = rnd(14, 26); return Array.from({ length: n }, () => good ? [rnd(-bw / 2, bw / 2), rnd(-bh / 2, bh / 2) * (Math.random() < 0.7 ? 1 : 0.3)] : [rnd(-24, 24), rnd(-24, 24)]); };
+  function spawn(sec) { const good = Math.random() < 0.72; items.push({ x: rnd(40, W - 40), y: -30, v: rnd(150, 240) + sec * 7, good, pts: shape(good), spin: rnd(-1, 1) }); }
+  const say = (text, x, y, col) => floats.push({ text, x, y, col, age: 0 });
+  function frame(now) {
+    t0 ||= now; const sec = (now - t0) / 1000, dt = Math.min(0.05, sec - last); last = sec;
+    const left = Math.max(0, TIME - sec);
+    if (!over && left <= 0) end();
+    if (keys) target = Math.max(CAR_W / 2, Math.min(W - CAR_W / 2, target + keys * 620 * dt));
+    carX += (target - carX) * Math.min(1, dt * 14);
+    if (!over && (spawnIn -= dt) <= 0) { spawn(sec); spawnIn = Math.max(0.22, 0.6 - sec * 0.012); }
+    const sx = shake > 0 ? rnd(-6, 6) * shake : 0; shake = Math.max(0, shake - dt * 3);
+    g.setTransform(d, 0, 0, d, sx * d, 0);
+    g.globalAlpha = 0.95; g.fillStyle = paper; g.fillRect(-10, 0, W + 20, H);
+    g.globalAlpha = 0.25; g.fillStyle = mid; for (let y = (sec * 120) % 28; y < H; y += 28) for (let x = 14; x < W; x += 28) g.fillRect(x, y, 1.5, 1.5);   // the road scrolling under the car
+    const cone = g.createLinearGradient(0, CAR_Y, 0, CAR_Y - 260); cone.addColorStop(0, acc); cone.addColorStop(1, "transparent");
+    g.globalAlpha = 0.16; g.fillStyle = cone; g.beginPath(); g.moveTo(carX, CAR_Y - 14); g.lineTo(carX - 90, CAR_Y - 270); g.lineTo(carX + 90, CAR_Y - 270); g.fill();
+    for (const it of items) {
+      it.y += it.v * dt;
+      const lit = it.y > CAR_Y - 270 && it.y < CAR_Y - 14 && Math.abs(it.x - carX) < 8 + 90 * (CAR_Y - 14 - it.y) / 256;   // inside the drawn scan cone: the cluster shows its true colour
+      g.fillStyle = it.good ? (lit ? acc : hi) : (lit ? bad : hi);
+      for (const [px, py] of it.pts) { g.globalAlpha = lit ? 1 : 0.6; g.fillRect(it.x + px + (it.good ? 0 : rnd(-1, 1)), it.y + py, 2.2, 2.2); }
+      if (it.good && lit) { g.globalAlpha = 0.9; g.strokeStyle = acc; g.lineWidth = 1; g.setLineDash([4, 3]); g.strokeRect(it.x - 24, it.y - 16, 48, 32); g.setLineDash([]); }
+      if (!over && it.y > CAR_Y - 18 && it.y < CAR_Y + 14 && Math.abs(it.x - carX) < CAR_W / 2 + 14) {
+        it.dead = true;
+        if (it.good) { score += combo; say(`+${combo}`, it.x, it.y - 20, acc); combo = Math.min(5, combo + 1); sys.add(Array.from({ length: 30 }, () => { const a = rnd(Math.PI, TAU); return { x: it.x, y: it.y, vx: Math.cos(a) * rnd(80, 260), vy: Math.sin(a) * rnd(80, 260), grav: 500, s: 2.4, life: rnd(0.5, 0.9), color: Math.random() < 0.5 ? acc : hi }; })); }
+        else { score = Math.max(0, score - 3); combo = 1; shake = 1; say("−3", it.x, it.y - 20, bad); sys.add(Array.from({ length: 24 }, () => { const a = rnd(0, TAU); return { x: it.x, y: it.y, vx: Math.cos(a) * rnd(60, 220), vy: Math.sin(a) * rnd(60, 220), s: 2.2, life: rnd(0.3, 0.6), color: bad, flicker: true }; })); }
+      } else if (it.y > H + 30) { it.dead = true; if (it.good && !over) combo = 1; }
+    }
+    items = items.filter((x) => !x.dead);
+    // the car: body, roof sensor, wheels
+    g.globalAlpha = 1; g.fillStyle = ink; g.beginPath(); g.roundRect(carX - CAR_W / 2, CAR_Y - 12, CAR_W, 24, 7); g.fill();
+    g.beginPath(); g.roundRect(carX - 20, CAR_Y - 22, 40, 12, 5); g.fill();
+    g.fillStyle = acc; g.beginPath(); g.arc(carX, CAR_Y - 26, 4 + Math.sin(sec * 10), 0, TAU); g.fill();
+    g.fillStyle = paper; for (const wx of [-22, 22]) { g.beginPath(); g.arc(carX + wx, CAR_Y + 12, 6, 0, TAU); g.fill(); }
+    for (const f of floats) { f.age += dt; f.y -= 50 * dt; g.globalAlpha = Math.max(0, 1 - f.age / 0.8); g.fillStyle = f.col; g.font = `700 20px ${font}`; g.textAlign = "center"; g.fillText(f.text, f.x, f.y); }
+    floats = floats.filter((f) => f.age < 0.8);
+    if (sec < 2.2 && !over) { g.globalAlpha = Math.min(1, (2.2 - sec) * 2); g.fillStyle = ink; g.textAlign = "center"; g.font = `600 18px ${font}`;
+      g.fillText(t("Di chuột hoặc phím ← → để lái xe. Hứng cụm điểm có nhãn, né nhiễu mưa.", "Move the mouse or use ← → to steer. Catch labelled clusters, dodge rain noise."), W / 2, H * 0.4);
+      g.font = `400 14px ${font}`; g.fillText(t("Trong vùng quét, vật thật hiện xanh, nhiễu hiện đỏ. Esc để thoát.", "Inside the scan cone, real objects turn green and noise turns red. Esc to quit."), W / 2, H * 0.4 + 28); }
+    hud.textContent = `${t("Điểm", "Score")} ${score}   ×${combo}   ${Math.ceil(left)}s`;
+    raf = requestAnimationFrame(frame);
+  }
+  function end() {
+    over = true;
+    const best = Math.max(score, stats().game || 0), first = score > (stats().game || 0);
+    tally("game", score, "max");
+    const card = el("div", { class: "game-end" }, el("b", { text: t("Hết giờ!", "Time!") }), el("p", { text: t("Bạn hứng được {n} điểm.", "You caught {n} points.", { n: score }) }),
+      el("p", { class: "meta", text: first && score ? t("Kỷ lục mới trên máy này.", "New best on this machine.") : t("Kỷ lục: {b}", "Best: {b}", { b: best }) }),
+      el("div", { class: "row" }, btn({ label: t("Chơi lại", "Play again"), cls: "primary", onclick: () => { quit(); game(); } }), btn({ label: t("Đóng", "Close"), onclick: quit })));
+    wrap.append(card); card.querySelector("button").focus();
+    if (first && score) burst(W / 2, H * 0.35, 220);
+  }
+  function quit() { cancelAnimationFrame(raf); removeEventListener("keydown", key, true); removeEventListener("keyup", key, true); wrap.remove(); }
+  function key(e) {
+    if (e.key === "Escape") { e.preventDefault(); quit(); }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); keys = e.type === "keydown" ? (e.key === "ArrowLeft" ? -1 : 1) : 0; }
+    else if (over && e.key === "Enter" && e.target.tagName !== "BUTTON") { quit(); game(); }
+    if (!e.target.closest?.(".game-end")) e.stopPropagation();   // the Studio's own shortcuts stay quiet while playing
+  }
+  wrap.addEventListener("pointermove", (e) => { target = Math.max(CAR_W / 2, Math.min(W - CAR_W / 2, e.clientX)); });
+  addEventListener("keydown", key, true); addEventListener("keyup", key, true);
+  raf = requestAnimationFrame(frame);
 }

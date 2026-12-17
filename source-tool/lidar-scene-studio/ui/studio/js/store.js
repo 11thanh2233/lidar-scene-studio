@@ -3,6 +3,7 @@
    { id, x, y, yaw, label, donor?, free?, pose?, size?, track?, contra?, author: "human" | "ai", pending? }.
    Every change goes through commit(), so undo/redo covers manual edits and AI edits alike (one prompt = one step). */
 import { LANG, store, t, toast, say } from "./ui.js";
+import { arm, rewind, whoosh, tally } from "./fun.js";
 
 const listeners = {};
 export const on = (name, fn) => { (listeners[name] ||= []).push(fn); };
@@ -49,7 +50,7 @@ const snap = () => JSON.stringify({ frames: S.doc.frames, weather: S.doc.weather
 
 /* Change the document. label is what Undo will say; fn mutates S.doc. */
 export function commit(label, fn) {
-  const before = snap();
+  const before = snap(); arm();
   fn(S.doc);
   for (const [fid, list] of Object.entries(S.doc.frames)) if (!list.length) delete S.doc.frames[fid];
   if (snap() === before) return;
@@ -68,7 +69,7 @@ export function undo(redo = false) {
   const from = redo ? S.redo : S.hist, to = redo ? S.hist : S.redo, step = from.pop();
   if (!step) return say(redo ? t("Không còn gì để làm lại.", "Nothing to redo.") : t("Không còn gì để hoàn tác.", "Nothing to undo."));
   to.push({ label: step.label, state: snap() });
-  restore(step.state);
+  restore(step.state); arm(); rewind(redo); if (!redo) tally("undo");
   say((redo ? t("Làm lại: ", "Redo: ") : t("Hoàn tác: ", "Undo: ")) + step.label);
 }
 /* Roll the document back to just before a given history entry (used by "restore to before this prompt"). */
@@ -238,6 +239,7 @@ export async function openDataset(name) {
 }
 export function gotoFrame(fid) {
   if (!frameOf(fid) || fid === S.fid) return;
+  arm(false);
   travel = S.frames.findIndex((f) => f.id === fid) < S.frames.findIndex((f) => f.id === S.fid) ? -1 : 1;
   S.fid = fid; S.sel = null; store.set("studio.fid." + S.dataset, fid);
   emit("frame"); emit("select");
@@ -246,7 +248,7 @@ export function gotoFrame(fid) {
 export function stepFrame(d) {
   const fr = frameOf(S.fid); if (!fr) return;
   const same = S.frames.filter((f) => f.group === fr.group), i = same.findIndex((f) => f.id === S.fid) + d;
-  if (same[i]) gotoFrame(same[i].id);
+  if (same[i]) { gotoFrame(same[i].id); whoosh(d); }
 }
 
 /* ---- projects: the document on disk, saved a moment after every change */
