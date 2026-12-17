@@ -90,6 +90,11 @@ en.CompBank=Photo source bank for real-photo compositing (about 14 MB)
 vi.CompData=Bộ dữ liệu đầu vào: 7 bộ nuScenes mini và trainval06 (tải khoảng 2 GB, chiếm 3,4 GB; chỉ dùng trong nhóm)
 en.CompData=Input datasets: 7 nuScenes mini and trainval06 sets (about 2 GB to download, 3.4 GB on disk; team use only)
 
+vi.CompHave= (máy đã có, bỏ tích sẵn)
+en.CompHave= (already on this computer, left unticked)
+vi.CompSome= (máy đã có %1/7 bộ; tải thêm sẽ giữ nguyên bộ đã có)
+en.CompSome= (this computer has %1 of 7; downloading keeps the ones already here)
+
 vi.ByeTitle=Rất tiếc khi thấy bạn rời đi
 en.ByeTitle=Sorry to see you go
 vi.ByeBody=Gỡ cài đặt sẽ xoá ứng dụng khỏi máy. Dữ liệu của bạn (bộ dữ liệu, lô đã tạo, nhật ký) vẫn nằm ở %1; cài lại là dùng tiếp được.%n%nNếu app có gì chưa ổn, nhóm rất muốn được nghe: mở Nhật ký lỗi trong app để gửi góp ý trước khi gỡ.
@@ -139,18 +144,31 @@ var
 // Tích sẵn mục máy chưa có (cùng chỗ components.py tìm).
 procedure InitializeWizard();
 var
-  Data: String;
+  Data, Sets: String; Has: array[0..3] of Boolean; I, N, P: Integer;
 begin
   Data := ExpandConstant('{localappdata}\{#AppName}');
+  // quét máy: cùng chỗ components.scan() tìm; bộ dữ liệu đếm theo 7 tên trong desktop/pack_data.py SETS
+  Has[0] := DirExists(ExpandConstant('{commonpf64}\Blender Foundation')) or DirExists(Data + '\blender');
+  Has[1] := DirExists(Data + '\assets\truck') or ((GetEnv('P1P2_ASSETS') <> '') and DirExists(GetEnv('P1P2_ASSETS') + '\truck'));
+  Has[2] := FileExists(Data + '\p1p2_source\generation.json');
+  Sets := 'nusc,nusc_plus,nusc_tv06,nusc_tv06_extra,nusc_tv06_map,rare_test,rare_train,';
+  N := 0;
+  repeat
+    P := Pos(',', Sets);
+    if FileExists(Data + '\data\' + Copy(Sets, 1, P - 1) + '.json') then N := N + 1;
+    Delete(Sets, 1, P);
+  until Sets = '';
+  Has[3] := FileExists(Data + '\data\sources\.lss-datasets-v1') or (N = 7);
   CompPage := CreateInputOptionPage(wpSelectTasks, CustomMessage('CompTitle'), CustomMessage('CompDesc'), CustomMessage('CompSub'), False, False);
   CompPage.Add(CustomMessage('CompBlender'));
   CompPage.Add(CustomMessage('CompAssets'));
   CompPage.Add(CustomMessage('CompBank'));
   CompPage.Add(CustomMessage('CompData'));
-  CompPage.Values[0] := not (DirExists(ExpandConstant('{commonpf64}\Blender Foundation')) or DirExists(Data + '\blender'));
-  CompPage.Values[1] := not DirExists(Data + '\assets\truck');
-  CompPage.Values[2] := not FileExists(Data + '\p1p2_source\generation.json');
-  CompPage.Values[3] := not FileExists(Data + '\data\sources\.lss-datasets-v1');
+  for I := 0 to 3 do begin
+    CompPage.Values[I] := not Has[I];
+    if Has[I] then CompPage.CheckListBox.ItemCaption[I] := CompPage.CheckListBox.ItemCaption[I] + CustomMessage('CompHave');
+  end;
+  if (N > 0) and not Has[3] then CompPage.CheckListBox.ItemCaption[3] := CompPage.CheckListBox.ItemCaption[3] + FmtMessage(CustomMessage('CompSome'), [IntToStr(N)]);
 end;
 
 function CompList(Param: String): String;

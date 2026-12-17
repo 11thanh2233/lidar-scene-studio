@@ -27,6 +27,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (Path(ds["map_root"]) / "expansion" / "x.json").is_file()
     assert "@SRC@" not in (data / "demo.json").read_text()
     assert not components.scan({}, Path(tmp))["datasets"]["ok"]   # dấu cài xong chỉ ghi khi cả hai gói đã giải nén
+    for n in components.SETS:   # đủ 7 bộ trên máy (thêm tay, không có dấu cài) cũng là đã có
+        (data / f"{n}.json").write_text("{}")
+        d = components.scan({}, Path(tmp))["datasets"]
+        assert d["ok"] == (n == components.SETS[-1]) and d["have"][-1] == n, d
 
     # install(): file đã nằm sẵn trong downloads thì không tải lại; lần hai giữ nguyên bộ đã có
     import hashlib

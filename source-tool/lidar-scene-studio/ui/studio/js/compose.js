@@ -5,6 +5,7 @@ import { el, clear, btn, icon, t, fmt, tabs, roving, field, toast, say, dialog, 
 import { createView } from "./view3d.js";
 import { raysThrough } from "./rays.js";
 import { renderAI } from "./ai.js";
+import { pulse, sweep, weatherFx } from "./fun.js";
 
 export const CODE = {
   E1_overlap: t("chồng lên vật khác", "overlaps another object"), E2_off_road: t("không nằm trọn trên vùng lái được", "not fully on the drivable area"), E3_float: t("lơ lửng", "floating"),
@@ -152,7 +153,7 @@ export const act = {
   zones() { S.view.zones = !S.view.zones; emit("viewopts"); syncView(); },
   cams() { S.view.cams = !S.view.cams; store.set("studio.cams", S.view.cams ? "1" : "0"); emit("viewopts"); renderCams(); },
   rays() { S.view.rays = !S.view.rays; emit("viewopts"); drawRays(); },
-  keepAll: () => resolvePending(true), dropAll: () => resolvePending(false),
+  keepAll: () => { if (pendingAll().length) sweep(document.getElementById("stage")); resolvePending(true); }, dropAll: () => resolvePending(false),
   clearFrame() { const ids = picks().map((p) => p.id); if (ids.length) removePicks(ids, t("xoá hết vật trong frame", "clear the frame")); },
 };
 
@@ -164,6 +165,7 @@ function place(x, y, yaw) {
   S.place.donor = null;
   addPick({ x: +x.toFixed(2), y: +y.toFixed(2), yaw, label: S.label, ...(donor ? { donor } : {}), ...(S.place.free ? { free: true } : {}), ...(S.place.pose ? { pose: S.place.pose } : {}) });
   if (donor) emit("tool");
+  pulse();
 }
 async function path(a, b) {
   if (!S.sequence) return toast("err", t("Bộ dữ liệu này không có vị trí xe theo thời gian nên không dựng được quỹ đạo.", "This dataset has no ego pose over time, so a trajectory cannot be built."));
@@ -419,7 +421,7 @@ function renderEnv() {
       el("input", { type: "range", min, max, step, value: S.doc.weather[key], oninput: (e) => { out.textContent = `${e.target.value} ${unit}`; }, onchange: (e) => set({ [key]: Number(e.target.value) }) }));
   };
   function draw() {
-    const w = S.doc.weather, model = el("select", { onchange: () => set({ model: model.value }, t("thời tiết: {m}", "weather: {m}", { m: WX[model.value] })) }, Object.entries(WX).map(([v, l]) => el("option", { value: v, text: l, selected: v === w.model })));
+    const w = S.doc.weather, model = el("select", { onchange: () => { set({ model: model.value }, t("thời tiết: {m}", "weather: {m}", { m: WX[model.value] })); weatherFx(model.value); } }, Object.entries(WX).map(([v, l]) => el("option", { value: v, text: l, selected: v === w.model })));
     const p = S.result?.fid === S.fid ? S.result.stats : null;
     clear(host, el("h2", { class: "sec", text: t("Thời tiết (áp cho mọi frame của dự án)", "Weather (applies to every frame of the project)") }), field(t("Mô hình", "Model"), model),
       w.model === "fog" && slider("v", t("Tầm nhìn", "Visibility"), 20, 600, 10, "m"),

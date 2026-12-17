@@ -4,6 +4,7 @@
 import { S, on, emit, api, fail, decode, bytes } from "./store.js";
 import { el, clear, btn, icon, t, fmt, store, toast, say } from "./ui.js";
 import { CODE, camStrip } from "./compose.js";
+import { stamp, burst } from "./fun.js";
 
 const VERDICT = [["hop_le", t("Hợp lệ", "Valid"), "check"], ["khong_hop_le", t("Không hợp lệ", "Invalid"), "x"], ["khong_chac", t("Không chắc", "Unsure"), "help"]];
 const REASONS = [["chong", t("Chồng lên vật khác", "Overlaps another object")], ["ngoai_duong", t("Không nằm trên mặt đường", "Not on the road")], ["lo_lung", t("Lơ lửng hoặc chìm", "Floating or sunk")],
@@ -67,9 +68,10 @@ async function submit(verdict = R.verdict) {
   const row = { reviewer: who(), scene: R.sid, verdict, reasons: verdict === "khong_hop_le" ? [...R.reasons] : [], seconds: (performance.now() - R.t0) / 1000, note: R.note };
   try {
     await api(`runs/${R.run}/review`, row);
+    stamp(verdict === "hop_le" ? "ok" : verdict === "khong_hop_le" ? "bad" : "unsure", VERDICT.find(([v]) => v === verdict)[1]);
     const s = R.scenes.find((x) => x.id === R.sid); s.review = { ...row, reasons: row.reasons.join(" ") };
     const i = R.scenes.indexOf(s), next = R.scenes.slice(i + 1).find((x) => !x.review) || R.scenes.find((x) => !x.review);
-    if (next) openScene(next.id); else { drawLeft(); drawRight(); toast("ok", t("Đã duyệt hết {n} cảnh của bộ này.", "All {n} scenes of this dataset are reviewed.", { n: R.scenes.length })); }
+    if (next) openScene(next.id); else { setTimeout(() => burst(), 500); drawLeft(); drawRight(); toast("ok", t("Đã duyệt hết {n} cảnh của bộ này.", "All {n} scenes of this dataset are reviewed.", { n: R.scenes.length })); }
   } catch (e) { fail(e); }
 }
 

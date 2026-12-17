@@ -35,6 +35,7 @@ DRIVE = {   # file nằm ở Google Drive: tên -> id. File không có ở đây
     "lss-datasets-trainval06-v1.zip": "1M6ugbekUTLpNDRe7kKOLVJeORTiJ5Q7W",
 }
 DATASETS_MARK = "sources/.lss-datasets-v1"   # ghi sau khi giải nén xong gói bộ dữ liệu
+SETS = ("nusc", "nusc_plus", "nusc_tv06", "nusc_tv06_extra", "nusc_tv06_map", "rare_test", "rare_train")   # các bộ trong hai gói (desktop/pack_data.py SETS)
 UA = {"User-Agent": "LiDAR-Scene-Studio"}
 JOBS = {}   # tên -> {busy, done, total, stage, stage_en, error, error_en, ok}
 
@@ -62,12 +63,13 @@ def scan(settings: dict, home: Path) -> dict:
     """Máy đang có gì; giao diện hiện kèm tiến độ tải (JOBS)."""
     b = blender_exe(settings.get("blender", ""), home)
     a = assets_dir(settings.get("assets", ""), home)
+    have = [n for n in SETS if (home / "data" / f"{n}.json").is_file()]   # bộ đã có trên máy dù không tải qua app (thêm tay, máy cũ)
     return {"blender": {"ok": bool(b), "path": str(b or ""), "size": BLENDER_ZIP[2], "auto": sys.platform == "win32"},
             "assets": {"ok": (a / "truck").is_dir(), "path": str(a), "size": sum(s for *_, s in DATA["assets"]), "auto": True},
             "bank": {"ok": (home / "p1p2_source" / "generation.json").is_file(), "path": str(home / "p1p2_source"),
                      "size": sum(s for *_, s in DATA["bank"]), "auto": True},
-            "datasets": {"ok": (home / "data" / DATASETS_MARK).is_file(), "path": str(home / "data"),
-                         "size": sum(s for *_, s in DATA["datasets"]), "auto": True},
+            "datasets": {"ok": (home / "data" / DATASETS_MARK).is_file() or len(have) == len(SETS), "path": str(home / "data"),
+                         "size": sum(s for *_, s in DATA["datasets"]), "auto": True, "have": have, "of": len(SETS)},
             "token": bool(settings.get("gh_token")), "jobs": JOBS}
 
 

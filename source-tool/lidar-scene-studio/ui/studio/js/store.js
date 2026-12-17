@@ -20,7 +20,7 @@ export const S = {
 };
 
 /* ---- server */
-export class ApiError extends Error {}
+export class ApiError extends Error { constructor(msg, status = 0) { super(msg); this.status = status; } }
 export async function api(path, body, low = false) {   // low: a background request that must not compete with what the user is waiting for
   let r;
   try {
@@ -29,10 +29,15 @@ export async function api(path, body, low = false) {   // low: a background requ
     throw new ApiError(t("Mất kết nối tới phần xử lý của Studio.", "Lost connection to the Studio engine."));
   }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(data.error || `HTTP ${r.status}`);
+  if (!r.ok) throw new ApiError(data.error || `HTTP ${r.status}`, r.status);
   return data;
 }
-export const fail = (e) => { if (!(e instanceof ApiError)) console.error(e); toast("err", e.message || String(e)); };
+/* A 500 is a bug the server already logged: the toast leads to the error log (main.js listens for "open-errors"). */
+export const fail = (e) => {
+  if (!(e instanceof ApiError)) console.error(e);
+  toast("err", e.message || String(e), e.status >= 500 ? { action: { label: t("Xem nhật ký lỗi", "Open the error log"), run: () => emit("open-errors") } } : {});
+  if (e.status >= 500) emit("errors-changed");
+};
 
 /* ---- document */
 let seq = 0;

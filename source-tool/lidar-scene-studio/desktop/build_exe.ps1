@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File source-tool\lidar-scene-studio\desktop\build_exe.ps1
 # Lần đầu tạo môi trường riêng .venv-build (không đụng Python của máy); các lần sau dùng lại.
 # Có Inno Setup 6 thì dựng thêm bộ cài dist\LiDAR-Scene-Studio-<phiên bản>-setup.exe (desktop\installer.iss).
-param([string]$Version = "0.8.4")
+param([string]$Version = "0.8.5")
 $ErrorActionPreference = "Stop"
 $env:PYTHONIOENCODING = "utf-8"   # in tiếng Việt ra console không lỗi
 # (chuỗi in ra để không dấu: PowerShell 5.1 đọc file .ps1 không BOM theo mã ANSI)
