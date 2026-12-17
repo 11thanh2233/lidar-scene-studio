@@ -271,8 +271,19 @@ export function radar({ text = "LABELKING", loop = false } = {}) {
 }
 
 /* Once at boot: html[data-fun] for the CSS effects, the last click for pulse and themeFlip, 5 clicks on the logo, the idle screen. */
+/* The tool's own cursor, so the glove meets a known tip: the system arrow differs per machine (size, scaling, shape) and turns
+   into a hand over buttons. Drawn from the theme tokens, so it is redrawn when the theme changes. Hotspot = arrow tip (2,2). */
+const ARROW = "M2 2v17l4.6-4.2 3.1 6.8 3.1-1.4-3-6.7 6.3-.3z";
+function cursors() {
+  const make = (fill) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="${NS}" width="24" height="24" viewBox="0 0 24 24"><path d="${ARROW}" fill="${fill}" stroke="${css("--color-paper")}" stroke-width="1.6" stroke-linejoin="round"/></svg>`)}") 2 2`;
+  const root = document.documentElement.style;
+  root.setProperty("--cur", make(css("--color-ink")) + ", auto");
+  root.setProperty("--cur-pt", make(css("--color-accent")) + ", pointer");
+}
+
 export function initFun(logo) {
   document.documentElement.toggleAttribute("data-fun", live());
+  cursors(); new MutationObserver(cursors).observe(document.documentElement, { attributeFilter: ["data-mode"] });
   still.addEventListener?.("change", () => document.documentElement.toggleAttribute("data-fun", live()));
   let idle = performance.now(), taps = [];
   addEventListener("pointerdown", (e) => { lastX = e.clientX; lastY = e.clientY; }, { capture: true, passive: true });
