@@ -122,6 +122,7 @@ const PARTS = [
   ["datasets", t("Bộ dữ liệu đầu vào", "Input datasets"), t("7 bộ nuScenes (mini và trainval06) kèm file lidar, ảnh camera của bộ mini và bản đồ", "7 nuScenes datasets (mini and trainval06) with lidar files, the mini set's camera images and maps")],
   ["assets", t("Asset 3D", "3D assets"), t("137 mô hình GLB của 22 lớp vật, để ghép vật vào ảnh camera", "137 GLB models of 22 classes, for compositing objects into the camera images")],
   ["worldmodels", t("Model Cảnh 3D", "3D scene models"), t("62 model GLB nhẹ (xe, người, vật cản, xe mình) cho nút Cảnh 3D; thiếu thì vật thể hiện thành hộp", "62 light GLB models (vehicles, people, obstacles, the ego car) for the 3D scene view; without them objects are drawn as boxes")],
+  ["worldcache", t("Cảnh 3D dựng sẵn", "Ready-made 3D scenes"), t("11 cảnh nuScenes mini đã dựng cho nút Cảnh 3D (10 cảnh của bộ nusc_plus, 1 cảnh của bộ nusc); không có thì máy phải có thư mục nuScenes đầy đủ để tự dựng", "11 nuScenes mini scenes already built for the 3D scene view (the 10 scenes of nusc_plus, 1 scene of nusc); without it the computer needs the full nuScenes folder to build them")],
   ["blender", "Blender 5.3.1", t("Dựng mô hình 3D lên ảnh camera", "Renders the 3D models into the camera images")],
   ["bank", t("Kho ảnh mẫu", "Photo bank"), t("Mask xe cắt từ ảnh nuScenes để ghép ảnh thật", "Vehicle masks cut from nuScenes photos for photo compositing")],
 ];

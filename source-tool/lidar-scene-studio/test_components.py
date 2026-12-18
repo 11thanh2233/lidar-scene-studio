@@ -53,6 +53,25 @@ with tempfile.TemporaryDirectory() as tmp:
     (home / "downloads" / "pack.zip").write_bytes(raw)
     assert run()["kept"] == ["demo.json", "mine.json"]
 
+    # gói cảnh 3D dựng sẵn: tên gói mang đúng VERSION của worldbake; các khúc nối lại thành một zip rồi giải nén, không để lại file
+    import worldbake
+    assert f"-b{worldbake.VERSION}." in components.WORLDCACHE, "đổi worldbake.VERSION thì phải dựng lại cache và đóng gói lại (pack_data.py worldcache)"
+    assert len(components.DATA["worldcache"]) == 57 and all(f in components.DRIVE for f, *_ in components.DATA["worldcache"])
+    wc = io.BytesIO()
+    with zipfile.ZipFile(wc, "w") as z:
+        for i in range(components.WORLDCACHE_SCENES):
+            z.writestr(f"nusc_plus/scene-{i:04d}/meta.json", "{}")
+    cut = [wc.getvalue()[i:i + 700] for i in range(0, len(wc.getvalue()), 700)]
+    components.DATA["worldcache"] = [(f"wc.zip.{i:03d}", hashlib.sha256(c).hexdigest(), len(c)) for i, c in enumerate(cut)]
+    for (f, *_), c in zip(components.DATA["worldcache"], cut):
+        components.DRIVE[f] = "không-dùng-tới"
+        (home / "downloads" / f).write_bytes(c)
+    assert len(cut) > 1 and not components.scan({}, home)["worldcache"]["ok"]
+    job = components.install("worldcache", "", home)
+    while job["busy"]:
+        time.sleep(.02)
+    assert job["ok"] and components.scan({}, home)["worldcache"]["ok"] and not list((home / "downloads").iterdir()), job
+
     # file tải về sai mã kiểm tra: báo lỗi, không để lại file
     try:
         components._fetch(io.BytesIO(b"bad"), home / "downloads" / "bad.zip", "0" * 64, {"done": 0})

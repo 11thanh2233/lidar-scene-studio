@@ -1746,6 +1746,11 @@ def ui_file(rel: str) -> Path | None:
 
 
 # ---------------------------------------------------------------- HTTP
+# Dải 6 camera của Cảnh 3D mở khoảng 70 kết nối mỗi giây khi ảnh chưa nằm trong cache trình duyệt; hàng chờ mặc định (5) làm rớt bớt ảnh.
+# Đặt trên lớp gốc để cả desktop.py và webhost.py (tự tạo ThreadingHTTPServer) cùng hưởng.
+ThreadingHTTPServer.request_queue_size = 128
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, code, body, ctype="application/json", extra=()):
         if not isinstance(body, bytes):
