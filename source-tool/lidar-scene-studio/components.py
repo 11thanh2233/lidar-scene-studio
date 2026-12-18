@@ -1,4 +1,4 @@
-"""components.py — Thành phần bổ sung, bộ cài không đóng kèm: Blender, asset 3D, kho ảnh mẫu (P1–P2) và bộ dữ liệu đầu vào.
+"""components.py — Thành phần bổ sung, bộ cài không đóng kèm: Blender, asset 3D, kho ảnh mẫu (P1–P2), bộ dữ liệu đầu vào, model của màn "Cảnh 3D".
 
 App quét máy; thiếu thì tải về thư mục dữ liệu, kiểm SHA-256, giải nén.
 Chỗ đặt mặc định trùng chỗ desktop.py tìm (<thư mục dữ liệu>/blender, /assets, /p1p2_source), nên không phải ghi cài đặt.
@@ -28,11 +28,26 @@ DATA = {   # tên thành phần: [(file, sha256, byte)], giải nén chồng và
     "bank": [("p1p2-source-bank.zip", "d1c63741b2629fb9f2bcbdf1784fe7dec4e4f6edbde58d558561676a0a3a8c29", 14217166)],
     "datasets": [("lss-datasets-mini-v1.zip", "cc7be4e6cdeca643d2206f7099d60157a1c67336c5337b10b9f85d67f61913b2", 621435604),
                  ("lss-datasets-trainval06-v1.zip", "5890c8c56c9eae9d5fc4d920b289afb994aee7c49fd313bcc586a57da50dc007", 1365035176)],
+    # model nhẹ của màn "Cảnh 3D" (worldmodels.py), 6 gói dưới 7 MB vì connector Drive không nhận file lớn hơn (desktop/pack_data.py worldmodels --part=i/6)
+    "worldmodels": [
+        ("lss-worldmodels-v1-1.zip", "e8b824da4456123193584f9f29abe92a0d3a24ed54e4ea8498ff3bd4e8deef3a", 6747773),
+        ("lss-worldmodels-v1-2.zip", "36d87705e46197bf74c48200a72e3bc16f7071a560e745d0559b063a95ea9a1e", 6113558),
+        ("lss-worldmodels-v1-3.zip", "ad55ca3901ca220b1c59d9a1f5d2f23561cd1945f01aa328143e99d8422d4b47", 5204355),
+        ("lss-worldmodels-v1-4.zip", "cc3a2dcc64e17b4201bc58d9d55f69bdb954472ad07702758e598f42b4cf1382", 5009591),
+        ("lss-worldmodels-v1-5.zip", "a389d52482170f7330379792cb8cc11f110739975a05b55a62ab0410a0b801d5", 4463257),
+        ("lss-worldmodels-v1-6.zip", "5acbea0143b0895dab7041c89aa55cd5fea3853b20e376703bfa5606a7f03acc", 4860009),
+    ],
 }
 DRIVE = {   # file nằm ở Google Drive: tên -> id. File không có ở đây thì lấy từ bản phát hành DATA_TAG trên GitHub.
     "lss-assets-v1.zip": "1Rc2M2l8pt9ttYwZVEc_f25kfhnoNhDMo",
     "lss-datasets-mini-v1.zip": "1IGNICxirBabmiHbWHBPWeET1zhbabSaG",
     "lss-datasets-trainval06-v1.zip": "1M6ugbekUTLpNDRe7kKOLVJeORTiJ5Q7W",
+    "lss-worldmodels-v1-1.zip": "1z6PozlW85JVMH9nWDLdSO_O-VI4xTVe9",
+    "lss-worldmodels-v1-2.zip": "18yZW8oJFe_UWZPQHyAhCJXM5eU3PWrnZ",
+    "lss-worldmodels-v1-3.zip": "1QOzdXwAvcYVsvQ_IpkC1AY92Z__fNWuE",
+    "lss-worldmodels-v1-4.zip": "1ZMdljkgAP6-JaL0pW3_Qa_Ky5h4VsKFR",
+    "lss-worldmodels-v1-5.zip": "1jD_rMResJnOUf4bWAeCBLB5n3Xe90-H2",
+    "lss-worldmodels-v1-6.zip": "1F0C4wPMOsoKR9QOEtz76ZUGeyruBzZBt",
 }
 DATASETS_MARK = "sources/.lss-datasets-v1"   # ghi sau khi giải nén xong gói bộ dữ liệu
 SETS = ("nusc", "nusc_plus", "nusc_tv06", "nusc_tv06_extra", "nusc_tv06_map", "rare_test", "rare_train")   # các bộ trong hai gói (desktop/pack_data.py SETS)
@@ -70,6 +85,8 @@ def scan(settings: dict, home: Path) -> dict:
                      "size": sum(s for *_, s in DATA["bank"]), "auto": True},
             "datasets": {"ok": (home / "data" / DATASETS_MARK).is_file() or len(have) == len(SETS), "path": str(home / "data"),
                          "size": sum(s for *_, s in DATA["datasets"]), "auto": True, "have": have, "of": len(SETS)},
+            "worldmodels": {"ok": (home / "data" / "worldmodels" / "index.json").is_file(), "path": str(home / "data" / "worldmodels"),
+                            "size": sum(s for *_, s in DATA["worldmodels"]), "auto": True},
             "token": bool(settings.get("gh_token")), "jobs": JOBS}
 
 
@@ -156,7 +173,8 @@ def install(name: str, token: str, home: Path) -> dict:
                    f"The disk holding {home} has {free / 1e9:.1f} GB free; about {need / 1e9:.1f} GB is needed to download and unpack.")
     job = JOBS[name] = {"busy": True, "done": 0, "total": total, "stage": "Đang tải", "stage_en": "Downloading",
                         "error": "", "error_en": "", "ok": False, "kept": []}
-    target = {"blender": home / "blender", "assets": home / "assets", "bank": home / "p1p2_source", "datasets": home / "data"}[name]
+    target = {"blender": home / "blender", "assets": home / "assets", "bank": home / "p1p2_source", "datasets": home / "data",
+              "worldmodels": home / "data" / "worldmodels"}[name]
 
     def work():
         down = home / "downloads"

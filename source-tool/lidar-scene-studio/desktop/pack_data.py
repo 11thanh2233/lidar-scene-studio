@@ -4,6 +4,8 @@ Ghi zip ra stdout (nối thẳng vào `rclone rcat`, không tốn ổ đĩa); in
     python3 desktop/pack_data.py assets     | rclone rcat "lssdrive:LiDAR Scene Studio/lss-assets-v1.zip"
     python3 desktop/pack_data.py mini       | rclone rcat "lssdrive:LiDAR Scene Studio/lss-datasets-mini-v1.zip"
     python3 desktop/pack_data.py trainval06 | rclone rcat "lssdrive:LiDAR Scene Studio/lss-datasets-trainval06-v1.zip"
+    python3 desktop/pack_data.py worldmodels --part=1/6 > lss-worldmodels-v1-1.zip     model nhẹ của màn "Cảnh 3D" (worldmodels.py dựng ra
+                                                 data/worldmodels), chia 6 gói cỡ gần bằng nhau: connector Drive chỉ nhận file dưới khoảng 7 MB
     python3 desktop/pack_data.py mini --list     chỉ đếm file và byte, không ghi zip
 
 Gói bộ dữ liệu: <tên>.json ở gốc zip, file nguồn (lidar, lidarseg, ảnh camera, bản đồ) ở sources/<đường dẫn tương đối>.
@@ -61,8 +63,8 @@ class Out:
 
 def entries(what: str) -> list:
     """[(tên trong zip, đường dẫn file | bytes)]"""
-    if what == "assets":
-        root = DATA / "assets"
+    if what in ("assets", "worldmodels"):
+        root = DATA / what
         return [(p.relative_to(root).as_posix(), p) for p in sorted(root.rglob("*")) if p.is_file() and p.name != ".DS_Store"]
     found = {n: refs(n) for names in SETS.values() for n in names}   # gốc chung tính trên mọi bộ: hai gói dùng chung sources/
     base = os.path.commonpath([p for files, m in found.values() for p in [*files, *([m] if m else [])]])
@@ -83,11 +85,16 @@ def entries(what: str) -> list:
 
 if __name__ == "__main__":
     what, dry = sys.argv[1], "--list" in sys.argv
-    if what not in ("assets", *SETS):
+    if what not in ("assets", "worldmodels", *SETS):
         sys.exit(__doc__)
     items = entries(what)
+    size = lambda v: len(v) if isinstance(v, bytes) else v.stat().st_size
+    part = next((a[7:] for a in sys.argv if a.startswith("--part=")), "")
+    if part:   # --part=i/n: xếp file từ lớn tới nhỏ rồi lấy cách n, nên n gói nặng gần bằng nhau và ghép lại là đủ
+        i, n = map(int, part.split("/"))
+        items = sorted(items, key=lambda e: (-size(e[1]), e[0]))[i - 1::n]
     if dry:
-        print(what, len(items), "file,", sum(len(v) if isinstance(v, bytes) else v.stat().st_size for _, v in items), "byte chưa nén", file=sys.stderr)
+        print(what, len(items), "file,", sum(size(v) for _, v in items), "byte chưa nén", file=sys.stderr)
         sys.exit(0)
     out = Out(sys.stdout.buffer)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:

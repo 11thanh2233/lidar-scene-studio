@@ -121,6 +121,7 @@ function openImport() {
 const PARTS = [
   ["datasets", t("Bộ dữ liệu đầu vào", "Input datasets"), t("7 bộ nuScenes (mini và trainval06) kèm file lidar, ảnh camera của bộ mini và bản đồ", "7 nuScenes datasets (mini and trainval06) with lidar files, the mini set's camera images and maps")],
   ["assets", t("Asset 3D", "3D assets"), t("137 mô hình GLB của 22 lớp vật, để ghép vật vào ảnh camera", "137 GLB models of 22 classes, for compositing objects into the camera images")],
+  ["worldmodels", t("Model Cảnh 3D", "3D scene models"), t("62 model GLB nhẹ (xe, người, vật cản, xe mình) cho nút Cảnh 3D; thiếu thì vật thể hiện thành hộp", "62 light GLB models (vehicles, people, obstacles, the ego car) for the 3D scene view; without them objects are drawn as boxes")],
   ["blender", "Blender 5.3.1", t("Dựng mô hình 3D lên ảnh camera", "Renders the 3D models into the camera images")],
   ["bank", t("Kho ảnh mẫu", "Photo bank"), t("Mask xe cắt từ ảnh nuScenes để ghép ảnh thật", "Vehicle masks cut from nuScenes photos for photo compositing")],
 ];
