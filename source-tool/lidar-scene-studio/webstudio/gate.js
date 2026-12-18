@@ -2,6 +2,7 @@
    - Mật khẩu chung (secret STUDIO_PASSWORD): chưa đăng nhập thì không tải được file nào, kể cả dữ liệu nuScenes (CC BY-NC-SA:
      chỉ nhóm và người chấm). Chưa đặt secret thì đóng hẳn.
    - /ai/v1/...: API kiểu OpenAI chạy bằng Workers AI, để ô AI dùng được mà không cần khoá riêng.
+   - PUBLIC=1 (wrangler.public.jsonc): bỏ mật khẩu và /ai, dùng cho đường dẫn công khai.
    - /proxy?u=...: chuyển tiếp yêu cầu tới vài máy chủ cố định (API AI, CVAT online) vì trình duyệt chặn gọi thẳng (CORS). */
 const COOKIE = "lss";
 const DAYS = 30;
@@ -56,6 +57,10 @@ async function proxy(req, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (env.PUBLIC) {   // bản công khai (wrangler.public.jsonc): không mật khẩu, không Workers AI (khỏi tốn hạn mức), vẫn có /proxy cho khoá riêng
+      if (url.pathname === "/proxy") return proxy(req, url);
+      return url.pathname.startsWith("/ai/") ? new Response("not found", { status: 404 }) : env.ASSETS.fetch(req);
+    }
     if (!env.STUDIO_PASSWORD) return new Response("Studio chưa đặt mật khẩu (secret STUDIO_PASSWORD).", { status: 503 });
     const good = await token(env.STUDIO_PASSWORD);
     if (url.pathname === "/login" && req.method === "POST") {

@@ -134,6 +134,7 @@ function drawParts() {
     const c = parts[k], j = parts.jobs[k];
     const state = j?.busy ? [el("progress", { max: j.total || 1, value: j.done, "aria-label": t("Đang tải {n}", "Downloading {n}", { n: name }) }), el("small", { text: j.done < j.total ? `${gb(j.done)} / ${gb(j.total)}` : t(j.stage, j.stage_en) })]
       : j?.error ? el("small", { class: "err", text: t(j.error, j.error_en) })
+      : c.web ? el("small", { text: t(c.web, c.web_en) })
       : c.ok ? el("small", { text: t("Đã có", "Installed") })
       : k === "datasets" && c.have?.length ? [el("small", { text: t("Có {n}/{of} bộ", "{n} of {of} here", { n: c.have.length, of: c.of }), title: c.have.join(", ") }), btn({ label: t("Tải phần còn thiếu", "Download the rest"), onclick: () => startParts([k]) })]
       : !c.auto ? el("small", { text: t("Tự cài từ blender.org", "Install it from blender.org") })
@@ -321,7 +322,7 @@ async function openSettings() {
   const scan = async () => {
     scanAt.textContent = t("Đang quét…", "Scanning…");
     try { parts = await api("components"); } catch (e) { scanAt.textContent = e.message; return; }
-    clear(scanRows, PARTS.map(([k, name]) => { const c = parts[k]; return [el("dt", { text: name }), el("dd", { title: c.path, text: c.ok ? t("Đã có", "Installed") : k === "datasets" && c.have?.length ? t("Có {n}/{of} bộ", "{n} of {of} here", { n: c.have.length, of: c.of }) : t("Chưa có", "Missing") })]; }));
+    clear(scanRows, PARTS.map(([k, name]) => { const c = parts[k]; return [el("dt", { text: name }), el("dd", { title: c.path, text: c.web ? t(c.web, c.web_en) : c.ok ? t("Đã có", "Installed") : k === "datasets" && c.have?.length ? t("Có {n}/{of} bộ", "{n} of {of} here", { n: c.have.length, of: c.of }) : t("Chưa có", "Missing") })]; }));
     scanAt.textContent = t("Quét lúc {t}", "Scanned at {t}", { t: new Date().toLocaleTimeString(LANG === "en" ? "en-US" : "vi") });
   };
   const fun = el("input", { type: "checkbox", checked: funOn() });
