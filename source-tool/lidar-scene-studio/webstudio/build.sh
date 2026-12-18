@@ -16,5 +16,7 @@ cp app.html "$OUT/app/"
 BOOT='<script src="/boot.js" data-main="/ui/studio/js/main.js"></script>'
 sed "s#<script type=\"module\" src=\"/ui/studio/js/main.js\"></script>#$BOOT#" ui/studio/index.html > "$OUT/index.html"
 grep -q boot.js "$OUT/index.html"
+sed 's#<script src="ui/i18n-en.js"></script>#<script src="/boot.js"></script>&#' app.html > "$OUT/classic.html"   # giao diện cũ
+grep -q boot.js "$OUT/classic.html"
 (cd "$OUT/app" && find . -type f | sed 's#^\./##' | sort | python -c "import json,sys; print(json.dumps(sys.stdin.read().split()))" > files.json)
 echo "webstudio/dist: $(find "$OUT" -type f | wc -l | tr -d ' ') file, $(du -sh "$OUT" | cut -f1)"

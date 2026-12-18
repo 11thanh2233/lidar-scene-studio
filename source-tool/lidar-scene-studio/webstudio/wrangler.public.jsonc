@@ -1,0 +1,10 @@
+// Bản web công khai của Studio (đường dẫn trên trang giới thiệu): cùng dist/ với lidar-studio, không mật khẩu, không Workers AI.
+// Dữ liệu nuScenes mini kèm theo: CC BY-NC-SA 4.0, ghi nguồn ở màn hình khởi động. Deploy (từ thư mục tool):
+//   sh webstudio/build.sh && npx wrangler@4 deploy --config webstudio/wrangler.public.jsonc
+{
+  "name": "lidar-scene-studio",
+  "main": "gate.js",
+  "compatibility_date": "2026-12-03",
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true },
+  "vars": { "PUBLIC": "1" }
+}

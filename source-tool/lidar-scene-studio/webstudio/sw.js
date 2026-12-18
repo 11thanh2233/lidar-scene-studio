@@ -6,6 +6,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (u.origin === location.origin && u.pathname.startsWith("/api/")) e.respondWith(relay(e, u));
+  else if (u.origin === location.origin && u.pathname === "/classic") e.respondWith(fetch("/classic.html").then((r) => new Response(r.body, r)));   // giao diện cũ (build.sh dựng từ app.html, kèm boot.js); bọc lại vì Cloudflare chuyển hướng .html, trang không nhận phản hồi đã chuyển hướng
 });
 
 async function relay(e, u) {

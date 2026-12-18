@@ -61,6 +61,44 @@ urllib.request.urlopen = _urlopen
 for _p in ("claude-cli", "codex-cli", "ollama"):   # chạy trên máy người dùng: trang web không gọi tới được
     app.prompter.PROVIDERS.pop(_p, None)
 
+# ---- việc cần máy thật (mở thư mục, tải thành phần, đọc thư mục nuScenes trên ổ): bản web báo rõ và chỉ cách thay thế
+import components
+from support import Oops
+
+
+def _no_folder(*_):
+    raise Oops("Trình duyệt không mở được thư mục. Dữ liệu nằm trong bộ nhớ trình duyệt; tải kết quả về ở tab Bộ dữ liệu.",
+               "A browser cannot open folders. Data lives in the browser's storage; download results from the Datasets tab.")
+
+
+def _no_install(*_):
+    raise Oops("Bản web đã có sẵn bộ nuScenes mini; Blender và asset 3D được thay bằng ảnh ghép xem nhanh. Cần đủ thì cài bản desktop.",
+               "The web version already includes the nuScenes mini dataset; Blender and the 3D assets are replaced by the fast preview composite. Install the desktop app for the full set.")
+
+
+def _no_import(_body):
+    raise Oops("Trình duyệt không đọc được thư mục nuScenes trên ổ. Dùng các bộ có sẵn ở ô chọn bộ dữ liệu, hoặc cài bản desktop để thêm bộ mới.",
+               "A browser cannot read a nuScenes folder from disk. Use the ready datasets in the dataset picker, or install the desktop app to add new ones.")
+
+
+_scan = components.scan
+WEB_NOTE = {"datasets": ("Bản web có bộ nuScenes mini, nạp khi mở", "The web version includes nuScenes mini, loaded on open"),
+            "assets": ("Bản web dùng khối 3D đơn giản", "The web version uses simple 3D blocks"),
+            "blender": ("Bản web ghép ảnh xem nhanh, không cần Blender", "The web version composites a fast preview, no Blender needed"),
+            "bank": ("Chỉ có ở bản desktop", "Desktop app only")}
+
+
+def _web_scan(settings, home):
+    out = _scan(settings, home)
+    for k, (vi, en) in WEB_NOTE.items():
+        out[k] = {**out[k], "ok": k == "datasets", "auto": False, "web": vi, "web_en": en}
+    return out
+
+
+app.support.open_path = app.support.reveal = _no_folder
+components.install, components.scan = _no_install, _web_scan
+app.start_import = _no_import
+
 
 class _Req(app.Handler):
     def __init__(self, method: str, path: str, body: bytes, lang: str):   # không gọi BaseHTTPRequestHandler.__init__ (không có socket)
@@ -78,9 +116,13 @@ def boot():
     """Lần đầu mở trang: ghi cảnh mẫu dựng bằng hình học (webapi.sample) thành data/mau.json."""
     app.RUNS.mkdir(parents=True, exist_ok=True)
     s = app.read_settings()
-    if "ai" not in s:   # mặc định trên web: Workers AI qua gate.js, không cần khoá
-        s.update(ai={**app.prompter.DEFAULT, "provider": "custom", "base": SELF + "/ai/v1", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"},
-                 custom_key="workers-ai", cvat_mode="online", update_check=False)
+    if "ai" not in s:   # mặc định trên web: Workers AI qua gate.js nếu máy chủ có (bản công khai không có: dùng luật có sẵn)
+        try:
+            _urlopen(SELF + "/ai/v1/models")
+            ai = {**app.prompter.DEFAULT, "provider": "custom", "base": SELF + "/ai/v1", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"}
+        except urllib.error.URLError:
+            ai = {**app.prompter.DEFAULT, "provider": "offline"}
+        s.update(ai=ai, custom_key="workers-ai", cvat_mode="online", update_check=False)
         app.write_settings(s)
         app.apply_settings()
     if (app.DATA / "mau.json").is_file():
