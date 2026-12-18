@@ -29,3 +29,11 @@ desktop/wizard/
 # cài đặt người dùng khi chạy từ mã nguồn: có khoá API, không đưa lên repo
 settings.json
 projects/
+site/dl/
+# trang giới thiệu: tạo lại được, không dùng trên trang
+site/hero-video/.hyperframes/
+site/hero-video/AGENTS.md
+site/hero-video/CLAUDE.md
+site/media/hero.mp4
+site/media/hero.webm
+site/media/studio-review.jpg

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LiDAR Scene Studio: insert labelled objects into LiDAR scenes</title>
+  <meta name="description" content="A tool by team Labelking: insert labelled objects into other LiDAR scenes, add rain or fog, then check every scene before you train a detector.">
+  <link rel="alternate" hreflang="en" href="./">
+  <link rel="alternate" hreflang="vi" href="vi.html">
+  <link rel="icon" href="brand/logo-small.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="preload" as="fetch" href="media/lidar.bin" crossorigin>
+  <link rel="stylesheet" href="site.css?v=7">
+  <script>document.documentElement.classList.add('js');</script>
+  <script src="site.js?v=7" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip the navigation</a>
+  <header class="nav">
+    <div class="container nav-in">
+      <a class="wordmark" href="#top" aria-label="LiDAR Scene Studio, back to top"><img src="brand/logo-small.svg" width="28" height="28" alt=""><span>LiDAR Scene Studio</span></a>
+      <nav aria-label="Page sections">
+        <ul>
+        <li><a href="#bai-toan">Problem</a></li>
+        <li><a href="#cach-lam">How it works</a></li>
+        <li><a href="#thu-bat-loi">Spot the error</a></li>
+        <li><a href="#thoi-tiet">Weather</a></li>
+        <li><a href="#ket-qua">Results</a></li>
+        <li><a href="#doi">Team</a></li>
+        </ul>
+      </nav>
+      <a class="nav-action" href="#tai-ve"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-download"/></svg>Download</a>
+      <p class="lang"><a href="vi.html" hreflang="vi" lang="vi"><span class="visually-hidden">Bản tiếng Việt, </span>VI</a><span aria-current="true">EN</span></p>
+      <button class="menu" type="button" popovertarget="toc" aria-label="Contents"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </header>
+  <nav class="toc" id="toc" popover aria-label="Contents">
+    <p>Contents</p>
+    <ul>
+      <li><a href="#bai-toan"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-alert"/></svg>Problem</a></li>
+      <li><a href="#cach-lam"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-cube"/></svg>How it works</a></li>
+      <li><a href="#thu-bat-loi"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-bug"/></svg>Spot the error</a></li>
+      <li><a href="#thoi-tiet"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-rain"/></svg>Weather</a></li>
+      <li><a href="#ket-qua"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-results"/></svg>Results</a></li>
+      <li><a href="#doi"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-review"/></svg>Team</a></li>
+      <li><a href="#tai-ve"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-download"/></svg>Download</a></li>
+    </ul>
+  </nav>
+
+  <main id="main">
+    <section class="hero container" id="top">
+      <div class="hero-text">
+        <h1>Insert labelled objects into LiDAR scenes</h1>
+        <p class="lead">Drag to turn a real nuScenes scene, then insert a car and switch on rain.</p>
+        <div class="actions">
+          <a class="btn" href="download/LiDAR-Scene-Studio-0.8.8-setup.exe" download><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-download"/></svg>Download for Windows</a>
+          <a class="btn btn--quiet" href="https://lidar-scene-studio.lidar-scene-studio.workers.dev/"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-globe"/></svg>Open the web version</a>
+        </div>
+      </div>
+      <figure class="stage" id="hero-stage">
+        <div class="canvas-box">
+          <img class="still" src="media/hero-poster.jpg" width="1280" height="720" alt="">
+          <canvas class="lidar" aria-label="Real LiDAR point cloud of a nuScenes scene in Singapore; turn it with the mouse or the arrow keys" role="img" tabindex="0"></canvas>
+          <ol class="checks" aria-live="polite" hidden>
+            <li>E1 overlaps no other box</li><li>E2 sits on the road</li><li>E3 touches the ground</li><li>E4 spot was empty</li><li>E5 still has visible points</li>
+          </ol>
+        </div>
+        <div class="controls" hidden>
+          <button class="btn btn--quiet btn--small" type="button" aria-pressed="false" data-act="car">Insert a car</button>
+          <button class="btn btn--quiet btn--small" type="button" aria-pressed="false" data-act="rain">Rain 10&nbsp;mm/h</button>
+          <button class="btn btn--quiet btn--small" type="button" aria-pressed="true" data-act="spin">Stop turning</button>
+        </div>
+        <figcaption role="status">A real scene, 34,969 returns in one sweep; the page shows 42% of the points.</figcaption>
+      </figure>
+    </section>
+
+    <section class="problem container" id="bai-toan" aria-labelledby="h-problem">
+      <h2 id="h-problem">With GT-sampling, 97% of scenes break</h2>
+      <p class="intro">Errors across 1,212 inserted objects in nuScenes mini; one object can have several.</p>
+      <dl class="figures">
+        <div><dt>not fully on the road</dt><dd data-count>697</dd></div>
+        <div><dt>floating or sunk into the ground</dt><dd data-count>557</dd></div>
+        <div><dt>missing the part that should be hidden</dt><dd data-count>595</dd></div>
+        <div><dt>placed on top of an existing obstacle</dt><dd data-count>182</dd></div>
+      </dl>
+    </section>
+
+    <section class="how container" id="cach-lam" aria-labelledby="h-how">
+      <div class="how-pin">
+        <h2 id="h-how">Four steps to a valid scene</h2>
+        <figure class="stage" id="how-stage">
+          <div class="canvas-box">
+            <img class="still" src="media/hero-poster.jpg" width="1280" height="720" alt="">
+            <canvas class="lidar" role="img" tabindex="0" aria-label="A nuScenes scene going through four steps: take a car from another scene, set it down, add rain, check. Drag to turn"></canvas>
+            <ol class="checks" hidden>
+              <li>E1 overlaps no other box</li><li>E2 sits on the road</li><li>E3 touches the ground</li><li>E4 spot was empty</li><li>E5 still has visible points</li>
+            </ol>
+            <div class="step-pick" role="group" aria-label="Pick a step" hidden>
+              <button type="button" data-step="0" aria-label="Step 1, take an object">1</button><button type="button" data-step="1" aria-label="Step 2, place it">2</button><button type="button" data-step="2" aria-label="Step 3, add rain">3</button><button type="button" data-step="3" aria-label="Step 4, check">4</button>
+            </div>
+          </div>
+          <figcaption role="status">Scroll through the steps and the scene follows. Drag to turn it.</figcaption>
+        </figure>
+      </div>
+      <ol class="steps">
+        <li data-step="0"><h3>Take an object from another scene</h3><p>A clearly seen sample from nuScenes, or a 3D model for rare classes such as buffalo and cows.</p></li>
+        <li data-step="1"><h3>Put it in the right place</h3><p>Turned to the lane, resting on the ground, with hidden points removed by a z-buffer.</p></li>
+        <li data-step="2"><h3>Add rain or fog</h3><p>Labels left with no points after the rain are dropped and logged.</p></li>
+        <li data-step="3"><h3>Check, then export</h3><p>The checker blocks the five errors E1 to E5, then sends the scene to CVAT.</p></li>
+      </ol>
+    </section>
+
+    <section class="game container" id="thu-bat-loi" aria-labelledby="h-game">
+      <div class="game-head">
+        <h2 id="h-game">Can you spot errors faster than the checker?</h2>
+        <p class="intro">Seven inserted objects from the test set: some carry planted errors, some are clean. Turn the view, then judge.</p>
+      </div>
+      <div class="game-board">
+        <div class="canvas-box">
+          <canvas class="lidar" role="img" tabindex="0" aria-label="A 9 metre area around one inserted object, turnable"></canvas><p class="fallback">The point cloud needs JavaScript.</p>
+        </div>
+        <div class="game-side">
+          <p class="game-count"><span data-g="round">Round 1/7</span><span data-g="score">You 0, checker 0</span></p>
+          <p class="game-q" data-g="q">A car 12&nbsp;m from the sensor. Is this box valid?</p>
+          <div class="game-btns">
+            <button class="btn btn--quiet" type="button" data-ans="ok">Valid</button>
+            <button class="btn btn--quiet" type="button" data-ans="bad">Has an error</button>
+          </div>
+          <p class="game-a" data-g="a" aria-live="polite"></p>
+          <button class="btn btn--quiet" type="button" data-g="next" hidden>Next round</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="weather" id="thoi-tiet" aria-labelledby="h-weather">
+      <div class="container">
+        <h2 id="h-weather">Move the slider and watch LiDAR returns fade</h2>
+        <div class="lab">
+          <div class="canvas-box lab-view">
+            <canvas class="lidar" role="img" aria-label="The scene seen from above, with rings at 10, 25 and 45 metres"></canvas><p class="fallback">The point cloud needs JavaScript.</p>
+          </div>
+          <div class="lab-side">
+            <div class="seg" role="radiogroup" aria-label="Weather type">
+              <label><input type="radio" name="wx" value="rain" checked> Rain</label>
+              <label><input type="radio" name="wx" value="fog"> Fog</label>
+            </div>
+            <label class="slider"><span data-w="label">Dry</span><input type="range" min="0" max="4" step="1" value="0" aria-label="Weather strength"></label>
+            <dl class="readout">
+              <div><dt>points beyond 25&nbsp;m</dt><dd data-w="far">1,767</dd></div>
+              <div><dt>clutter points within 5&nbsp;m</dt><dd data-w="near">10,964</dd></div>
+            </dl>
+            <p class="note">Counts for one scene, computed by the tool’s <code>weather.py</code>. Rain is calibrated on 56 rainy nuScenes scenes; fog meets 4 of 5 criteria against Seeing Through Fog.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="results container" id="ket-qua" aria-labelledby="h-results">
+      <h2 id="h-results">404 of 404 scenes pass the checks</h2>
+      <table>
+        <caption class="visually-hidden">The old insertion method B0 against Studio P1 on nuScenes v1.0-mini</caption>
+        <thead><tr><th scope="col">Measured on nuScenes mini</th><th scope="col">B0, GT-sampling</th><th scope="col">P1, Studio</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Valid scenes (E1 to E5)</th><td class="num" data-col="B0">3%</td><td class="num" data-col="P1">100%</td></tr>
+          <tr><th scope="row">Valid scenes per machine hour</th><td class="num" data-col="B0">3,144</td><td class="num" data-col="P1">44,489</td></tr>
+          <tr><th scope="row">Inserted objects the detector finds</th><td class="num" data-col="B0">41%</td><td class="num" data-col="P1">74%</td></tr>
+          <tr><th scope="row">Rain closer to real rain than dry scenes</th><td data-col="B0">none</td><td class="num" data-col="P1">2.2 to 3.2×</td></tr>
+        </tbody>
+      </table>
+      <p class="note">The checker catches 235 of 236 planted errors and wrongly flags 1 of 972 clean objects; a blind review of 30 scenes agreed on 27. Not yet met: cars at 20 to 50&nbsp;m are found only 0.81 times as often as the originals, below the 0.9 target.</p>
+    </section>
+
+    <section class="team container" id="doi" aria-labelledby="h-team">
+      <h2 id="h-team">Team Labelking</h2>
+      <!-- photos: save each file at its data-slot path, then put <img src="media/team/name.jpg" alt=""> inside span.face; LinkedIn: fill href (an empty link stays hidden). Keep vi.html in step -->
+      <ul class="people">
+        <li>
+          <span class="face" data-i="N" data-slot="media/team/tran-quang-nam.jpg"></span>
+          <p class="who">Trần Quang Nam</p>
+          <p class="role">Team lead; Studio, 3D models on camera</p>
+          <a class="li" href=""><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-external"/></svg>LinkedIn<span class="visually-hidden"> of Trần Quang Nam</span></a>
+        </li>
+        <li>
+          <span class="face" data-i="T" data-slot="media/team/vo-duy-thanh.jpg"></span>
+          <p class="who">Võ Duy Thành</p>
+          <p class="role">Installer, web version, fog validation</p>
+          <a class="li" href=""><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-external"/></svg>LinkedIn<span class="visually-hidden"> of Võ Duy Thành</span></a>
+        </li>
+        <li>
+          <span class="face" data-i="K" data-slot="media/team/le-vinh-khai.jpg"></span>
+          <p class="who">Lê Vĩnh Khải</p>
+          <p class="role">Rain validation, detector training</p>
+          <a class="li" href=""><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-external"/></svg>LinkedIn<span class="visually-hidden"> of Lê Vĩnh Khải</span></a>
+        </li>
+        <li>
+          <span class="face" data-i="D" data-slot="media/team/bui-anh-dung.jpg"></span>
+          <p class="who">Bùi Anh Dũng</p>
+          <p class="role">3D model library</p>
+          <a class="li" href=""><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-external"/></svg>LinkedIn<span class="visually-hidden"> of Bùi Anh Dũng</span></a>
+        </li>
+        <li>
+          <span class="face" data-i="H" data-slot="media/team/nguyen-minh-hieu.jpg"></span>
+          <p class="who">Nguyễn Minh Hiếu</p>
+          <p class="role">Rare-scene data</p>
+          <a class="li" href=""><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-external"/></svg>LinkedIn<span class="visually-hidden"> of Nguyễn Minh Hiếu</span></a>
+        </li>
+      </ul>
+    </section>
+
+    <section class="get container" id="tai-ve" aria-labelledby="h-get">
+      <h2 id="h-get">Three ways to run Studio</h2>
+      <figure class="shot" data-kind="product">
+        <img src="media/studio-place.jpg" width="2880" height="1800" alt="Studio's scene builder: object classes on the left, the point cloud in the middle with a car just placed automatically, the list of inserted objects on the right" loading="lazy">
+      </figure>
+      <dl class="ways">
+        <div>
+          <dt><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-download"/></svg>Windows installer 0.8.8</dt>
+          <dd>76&nbsp;MB, downloaded straight from this page, runs offline. Switch the interface to English in Settings.</dd>
+          <dd><a class="btn" href="download/LiDAR-Scene-Studio-0.8.8-setup.exe" download><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-download"/></svg>Download installer</a></dd>
+        </div>
+        <div id="ban-web">
+          <dt><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-globe"/></svg>Web version</dt>
+          <dd>Runs in the browser with nothing to install. It has no map, so the checker is weaker.</dd>
+          <dd><a class="btn btn--quiet" href="https://lidar-scene-studio.lidar-scene-studio.workers.dev/?sample"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-globe"/></svg>Open with a sample scene</a></dd>
+        </div>
+        <div>
+          <dt><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-server"/></svg>From source</dt>
+          <dd>Python 3, numpy, scipy.</dd>
+          <dd><code>python app.py</code></dd>
+        </div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="foot container">
+    <p class="wordmark"><img src="brand/logo-small.svg" width="28" height="28" alt="">LiDAR Scene Studio</p>
+    <p>Team Labelking, AI20K. nuScenes data, licensed CC BY-NC-SA 4.0.</p>
+    <ul>
+      <li><a href="https://github.com/AI20K-Build-Phase-Cohort-5/A-001"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-folder"/></svg>Source on GitHub</a></li>
+      <li><a href="media/slides.pdf"><svg class="i" aria-hidden="true"><use href="brand/icons.svg#i-play"/></svg>Demo day slides</a></li>
+    </ul>
+  </footer>
+</body>
+</html>

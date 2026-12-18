@@ -1,0 +1,7 @@
+hero-video
+.hallmark
+wrangler.jsonc
+.assetsignore
+media/hero.mp4
+media/hero.webm
+worker.js

@@ -123,7 +123,7 @@ const EN = {
   code: { E1_overlap: "overlaps another object", E2_off_road: "off the drivable area", E3_float: "floating", E3_sink: "sunk into the road", E4_occupied: "on an obstacle",
     E5_empty: "no points left", W5_sparse: "under 5 points", W6_density: "unusual point density", W7_no_shadow: "missing shadow", W8_wrong_way: "against the lane", I_free: "validity checks skipped" },
 };
-let lang = store.get("lss.lang", "vi");
+let lang = store.get("lss.lang", "en");   // mặc định tiếng Anh; ai đã chọn tiếng Việt thì giữ
 for (const n of document.querySelectorAll("[data-i]")) VI[n.dataset.i] ??= n.textContent;
 for (const n of document.querySelectorAll("[data-i-aria]")) VI[n.dataset.iAria] ??= n.getAttribute("aria-label");
 for (const n of document.querySelectorAll("[data-i-tip]")) VI[n.dataset.iTip] ??= n.getAttribute("aria-label");
@@ -185,11 +185,20 @@ function say(text, opt = {}) {
 
 /* ---------------------------------------------------------------- luồng nền Python */
 const worker = new Worker("worker.js");
+// tin tiến độ từ worker.js và webapi.py viết bằng tiếng Việt; bản tiếng Anh tra theo đúng câu
+const PROGRESS_EN = {
+  "Đang tải Python cho trình duyệt (lần đầu khoảng 20 MB, các lần sau lấy từ bộ nhớ đệm)": "Loading Python for the browser (about 20 MB the first time, cached after that)",
+  "Đang tải thư viện tính toán numpy": "Loading the numpy library",
+  "Đang nạp pipeline": "Loading the pipeline",
+  "Dựng kho vật nguồn từ dữ liệu của bạn": "Building the object bank from your data",
+  "Đóng gói từng frame": "Packing each frame",
+};
+const fmtName = (f) => (lang === "en" && f === "Cảnh mẫu dựng sẵn" ? "Built-in sample scene" : f);   // tên định dạng từ webapi.py
 const waiting = new Map();
 let seq = 0, busy = 0;
 worker.onmessage = ({ data: m }) => {
   if (m.type === "progress") {
-    paintMsg(m.text + (m.total ? ` (${m.done}/${m.total})` : "…"));
+    paintMsg((lang === "en" ? PROGRESS_EN[m.text] ?? m.text : m.text) + (m.total ? ` (${m.done}/${m.total})` : "…"));
     $("bar").hidden = false;
     if (m.total) { $("bar").max = m.total; $("bar").value = m.done; } else $("bar").removeAttribute("value");
     return;
@@ -239,7 +248,7 @@ async function loaded(info) {
     const old = JSON.parse(store.get(sig(), "null"));
     if (old && old.frames) { for (const k of Object.keys(old.frames)) if (!S.order.includes(k)) delete old.frames[k]; S.recipe = old; restored = Object.values(old.frames).flat().length; }
   } catch { /* phiên cũ hỏng thì bỏ */ }
-  $("ds-name").textContent = `${info.format} · ${info.frames.length} frame`;
+  $("ds-name").textContent = `${fmtName(info.format)} · ${info.frames.length} frame${lang === "en" && info.frames.length !== 1 ? "s" : ""}`;
   renderDataset();
   say(t("opened", { n: S.order.length }) + (restored ? " " + t("restored", { n: restored }) : ""));
   S.palette = await call("palette");
@@ -250,7 +259,7 @@ async function loaded(info) {
 }
 function renderDataset() {
   const i = S.info;
-  $("ds-format").textContent = i.format;
+  $("ds-format").textContent = fmtName(i.format);
   const fact = (k, v) => el("div", { className: "fact" }, el("b", { textContent: num(v) }), el("span", { textContent: t(k) }));
   $("ds-facts").replaceChildren(fact("frames", i.frames.length), fact("labels", i.labels), fact("points", i.points), fact("images", i.images));
   const max = Math.max(1, ...i.classes.map((c) => c[1]));

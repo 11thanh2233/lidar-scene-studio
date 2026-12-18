@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/scene.js"></script>
+    <style>
+      /* màu lấy từ ui/tokens.css của Studio */
+      :root {
+        --ground: oklch(13.5% 0.012 235);
+        --ink: oklch(95% 0.006 230);
+        --muted: oklch(66% 0.016 230);
+        --accent: oklch(89% 0.19 126);
+        --point-lo: oklch(42% 0.04 245);
+        --point-mid: oklch(70% 0.04 232);
+        --point-hi: oklch(96% 0.02 215);
+        --font-mono: "JetBrains Mono";
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 100%; height: 100%; font-family: var(--font-mono); }
+      #cloud { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+      #checks { position: absolute; left: 1290px; top: 300px; display: grid; gap: 14px; }
+      .row { display: flex; gap: 18px; font-size: 26px; color: var(--ink); }
+      .row b { color: var(--accent); font-weight: 700; min-width: 60px; }
+      .row span { color: var(--muted); }
+      #wx { position: absolute; left: 1290px; top: 300px; font-size: 26px; color: var(--ink); }
+      #wx span { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1920" data-height="1080" data-layout-allow-overlap>
+      <canvas id="cloud" width="1920" height="1080" class="clip" data-start="0" data-duration="10" data-track-index="0"></canvas>
+      <div id="checks" class="clip" data-start="4.1" data-duration="1.6" data-track-index="1">
+        <p class="row" id="c1"><b>E1</b>không chồng hộp khác</p>
+        <p class="row" id="c2"><b>E2</b>nằm trên mặt đường</p>
+        <p class="row" id="c3"><b>E3</b>chạm đất, không lơ lửng</p>
+        <p class="row" id="c4"><b>E4</b>chỗ đặt vốn trống</p>
+        <p class="row" id="c5"><b>E5</b>còn điểm nhìn thấy</p>
+      </div>
+      <div id="wx" class="clip" data-start="6" data-duration="3" data-track-index="1">
+        <p id="wx-t">Mưa 10 mm/h <span>trên cùng scene</span></p>
+      </div>
+    </div>
+    <script>
+      const S = window.SCENE, T = 10, cv = document.getElementById("cloud"), g = cv.getContext("2d");
+      const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+      const C = { lo: css("--point-lo"), mid: css("--point-mid"), hi: css("--point-hi"), acc: css("--accent"), bg: css("--ground") };
+      const car = S.car, cy = Math.cos(car.yaw), sy = Math.sin(car.yaw);
+      const inCar = (p) => { const dx = p[0] - car.x, dy = p[1] - car.y, lx = cy * dx + sy * dy, ly = -sy * dx + cy * dy;
+        return Math.abs(lx) < car.length / 2 + 0.05 && Math.abs(ly) < car.width / 2 + 0.05 && p[2] > car.z - car.height / 2 + 0.12 && p[2] < car.z + car.height / 2; };
+      const az = (p) => (Math.atan2(p[1], p[0]) - Math.PI / 2 + 4 * Math.PI) % (2 * Math.PI);   // 0 = phía trước xe
+      const tone = (z) => (z < -1.45 ? "lo" : z < 0.2 ? "mid" : "hi");
+      const prep = (pts) => pts.map((p) => [p[0], p[1], p[2], az(p), tone(p[2])]);
+      const bg = prep(S.bg), obj = S.obj, rainBg = prep(S.rain.filter((p) => !inCar(p))), rainObj = S.rain.filter(inCar);
+      // giọt mưa: vị trí là hàm của t (PRNG có seed)
+      let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const drops = Array.from({ length: 900 }, () => [rnd() * 60 - 30, rnd() * 60 - 18, rnd() * 9, 7 + rnd() * 3]);
+      const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+      const ease = (v) => 1 - Math.pow(1 - clamp(v), 3);
+      function camera(t) {
+        const tgt = [0, 7, -1], a = -Math.PI / 2 - 0.55 + 0.22 * Math.sin((2 * Math.PI * t) / T), r = 24, h = 10.5;
+        const cam = [tgt[0] + r * Math.cos(a), tgt[1] + r * Math.sin(a), tgt[2] + h];
+        const f = norm(sub(tgt, cam)), rt = norm(cross(f, [0, 0, 1])), up = cross(rt, f);
+        return (p) => { const d = sub(p, cam), z = dot(d, f); if (z < 0.5) return null;
+          return [960 - 140 + (1250 * dot(d, rt)) / z, 600 - (1250 * dot(d, up)) / z, z]; };
+      }
+      const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const norm = (a) => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
+      function dots(P, pts, color, alpha, reveal, dz = 0) {
+        g.fillStyle = color;
+        for (const p of pts) {
+          if (reveal !== undefined && p[3] > reveal) continue;
+          const q = P([p[0], p[1], p[2] + dz]); if (!q) continue;
+          const k = clamp(1.6 - q[2] / 45, 0.15, 1); g.globalAlpha = alpha * k;
+          const r = clamp(46 / q[2], 1.1, 3.2); g.fillRect(q[0], q[1], r, r);
+        }
+      }
+      function box(P, prog, alpha) {
+        const hl = car.length / 2, hw = car.width / 2, z0 = car.z - car.height / 2, z1 = car.z + car.height / 2;
+        const c = [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([l, w]) => [car.x + l * cy - w * sy, car.y + l * sy + w * cy]);
+        const v = [...c.map((q) => [q[0], q[1], z0]), ...c.map((q) => [q[0], q[1], z1])].map(P);
+        const E = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7],[0,5],[1,4]];
+        g.strokeStyle = C.acc; g.lineWidth = 2.5; g.globalAlpha = alpha;
+        const n = prog * E.length;
+        E.forEach(([a, b], i) => { if (i >= n || !v[a] || !v[b]) return; const k = clamp(n - i);
+          g.beginPath(); g.moveTo(v[a][0], v[a][1]); g.lineTo(v[a][0] + (v[b][0] - v[a][0]) * k, v[a][1] + (v[b][1] - v[a][1]) * k); g.stroke(); });
+      }
+      function renderAt(t) {
+        const P = camera(t), out = 1 - clamp((t - 9.2) / 0.8);          // về trạng thái đầu để lặp liền
+        g.globalAlpha = 1; g.fillStyle = C.bg; g.fillRect(0, 0, 1920, 1080);
+        const sweep = ease(t / 2.4) * 2 * Math.PI, wet = clamp((t - 5.8) / 0.8) * (1 - clamp((t - 8.6) / 0.6));
+        for (const k of ["lo", "mid", "hi"]) {
+          const a = k === "lo" ? 0.55 : 0.85;
+          if (wet < 1) dots(P, bg.filter((p) => p[4] === k), C[k], a * (1 - wet) * out, sweep);
+          if (wet > 0) dots(P, rainBg.filter((p) => p[4] === k), C[k], a * wet * out);
+        }
+        if (t < 2.4) {                                                   // tia quét
+          const q0 = P([0, 0, -1.8]), ang = sweep + Math.PI / 2, q1 = P([42 * Math.cos(ang), 42 * Math.sin(ang), -1.8]);
+          if (q0 && q1) { g.strokeStyle = C.acc; g.globalAlpha = 0.5 * (1 - clamp((t - 2) / 0.4)); g.lineWidth = 2; g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke(); }
+        }
+        const drop = ease((t - 2.6) / 0.9);
+        if (t >= 2.6) {
+          dots(P, obj, C.acc, clamp((t - 2.6) / 0.3) * (1 - wet) * out, undefined, (1 - drop) * 4);
+          if (wet > 0) dots(P, rainObj, C.acc, wet * out);
+          box(P, clamp((t - 3.4) / 0.8), 0.9 * out);
+        }
+        if (wet > 0) {                                                   // vệt mưa
+          g.strokeStyle = C.hi; g.lineWidth = 1.2;
+          for (const d of drops) {
+            const z = 7 - ((d[2] + d[3] * t) % 9), a = P([d[0], d[1], z]), b = P([d[0], d[1], z + 0.45]);
+            if (!a || !b) continue; g.globalAlpha = 0.35 * wet * out; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+          }
+        }
+      }
+      window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+      renderAt(0);
+
+      const tl = gsap.timeline({ paused: true });
+      ["#c1", "#c2", "#c3", "#c4", "#c5"].forEach((id, i) => tl.from(id, { opacity: 0, x: -16, duration: 0.3, ease: "power3.out" }, 4.1 + i * 0.12));
+      tl.to("#c1, #c2, #c3, #c4, #c5", { opacity: 0, duration: 0.3, ease: "power2.in" }, 5.35);
+      tl.from("#wx-t", { opacity: 0, x: -16, duration: 0.4, ease: "power3.out" }, 6);
+      tl.to("#wx-t", { opacity: 0, duration: 0.3, ease: "power2.in" }, 8.65);
+      tl.set({}, {}, T);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,272 @@
+{
+ "scene": "9150678870764c1b87a649a25939c61b__p1",
+ "location": "singapore-queenstown",
+ "layers": {
+  "dry": {
+   "off": 0,
+   "n": 0,
+   "rays": 34969,
+   "far": 1767,
+   "near": 10964
+  },
+  "bg": {
+   "off": 0,
+   "n": 12935,
+   "rays": 34969,
+   "far": 1767,
+   "near": 10964
+  },
+  "car": {
+   "off": 77610,
+   "n": 551,
+   "box": {
+    "x": -0.242,
+    "y": 8.228,
+    "z": -0.488,
+    "length": 5.765,
+    "width": 2.078,
+    "height": 2.301,
+    "yaw": 2.817
+   },
+   "n_real": 551,
+   "far": 0,
+   "near": 0
+  },
+  "rain5": {
+   "off": 80916,
+   "n": 12871,
+   "rays": 34272,
+   "car_pts": 551,
+   "far": 1687,
+   "near": 10987
+  },
+  "rain10": {
+   "off": 158142,
+   "n": 12813,
+   "rays": 34127,
+   "car_pts": 551,
+   "far": 1670,
+   "near": 11007
+  },
+  "rain25": {
+   "off": 235020,
+   "n": 12814,
+   "rays": 34131,
+   "car_pts": 551,
+   "far": 1661,
+   "near": 11069
+  },
+  "rain50": {
+   "off": 311904,
+   "n": 12864,
+   "rays": 34246,
+   "car_pts": 551,
+   "far": 1661,
+   "near": 11182
+  },
+  "fog150": {
+   "off": 389088,
+   "n": 13111,
+   "rays": 34143,
+   "car_pts": 551,
+   "far": 1680,
+   "near": 10965
+  },
+  "fog60": {
+   "off": 467754,
+   "n": 12849,
+   "rays": 31541,
+   "car_pts": 551,
+   "far": 1189,
+   "near": 10964
+  },
+  "fog30": {
+   "off": 544848,
+   "n": 12121,
+   "rays": 28913,
+   "car_pts": 550,
+   "far": 213,
+   "near": 10964
+  },
+  "g0": {
+   "off": 617574,
+   "n": 6677,
+   "far": 0,
+   "near": 1849
+  },
+  "g1": {
+   "off": 657636,
+   "n": 1820,
+   "far": 0,
+   "near": 0
+  },
+  "g2": {
+   "off": 668556,
+   "n": 962,
+   "far": 19,
+   "near": 0
+  },
+  "g3": {
+   "off": 674328,
+   "n": 1217,
+   "far": 0,
+   "near": 0
+  },
+  "g4": {
+   "off": 681630,
+   "n": 11569,
+   "far": 0,
+   "near": 14263
+  },
+  "g5": {
+   "off": 751044,
+   "n": 11302,
+   "far": 0,
+   "near": 8654
+  },
+  "g6": {
+   "off": 818856,
+   "n": 1881,
+   "far": 0,
+   "near": 0
+  }
+ },
+ "games": [
+  {
+   "layer": "g0",
+   "label": "car",
+   "box": {
+    "x": -4.73,
+    "y": 8.0,
+    "z": 0.103,
+    "length": 4.727,
+    "width": 1.907,
+    "height": 1.957,
+    "yaw": 2.156
+   },
+   "dist_m": 9.3,
+   "gap_m": 0.66,
+   "n_pts": 289,
+   "trap": "float",
+   "codes": [
+    "E3_float"
+   ]
+  },
+  {
+   "layer": "g1",
+   "label": "car",
+   "box": {
+    "x": 13.352,
+    "y": -3.608,
+    "z": -1.554,
+    "length": 4.313,
+    "width": 1.571,
+    "height": 1.705,
+    "yaw": 4.965
+   },
+   "dist_m": 13.8,
+   "gap_m": -0.53,
+   "n_pts": 76,
+   "trap": "sink",
+   "codes": [
+    "E3_sink"
+   ]
+  },
+  {
+   "layer": "g2",
+   "label": "car",
+   "box": {
+    "x": 17.772,
+    "y": 1.658,
+    "z": -1.323,
+    "length": 4.304,
+    "width": 1.598,
+    "height": 1.485,
+    "yaw": 5.417
+   },
+   "dist_m": 17.8,
+   "gap_m": 0.2,
+   "n_pts": 70,
+   "trap": "overlap",
+   "codes": [
+    "E1_overlap",
+    "E2_off_road",
+    "E4_occupied"
+   ]
+  },
+  {
+   "layer": "g3",
+   "label": "car",
+   "box": {
+    "x": 12.972,
+    "y": 9.929,
+    "z": -0.375,
+    "length": 4.248,
+    "width": 1.716,
+    "height": 1.395,
+    "yaw": 2.735
+   },
+   "dist_m": 16.3,
+   "gap_m": 0.05,
+   "n_pts": 0,
+   "trap": "empty",
+   "codes": [
+    "E5_empty"
+   ]
+  },
+  {
+   "layer": "g4",
+   "label": "car",
+   "box": {
+    "x": -3.409,
+    "y": -8.213,
+    "z": -1.639,
+    "length": 4.832,
+    "width": 1.928,
+    "height": 1.525,
+    "yaw": 5.324
+   },
+   "dist_m": 8.9,
+   "gap_m": -0.04,
+   "n_pts": 230,
+   "trap": null,
+   "codes": []
+  },
+  {
+   "layer": "g5",
+   "label": "car",
+   "box": {
+    "x": 0.6,
+    "y": -7.938,
+    "z": -1.079,
+    "length": 4.782,
+    "width": 1.979,
+    "height": 1.954,
+    "yaw": 1.646
+   },
+   "dist_m": 8.0,
+   "gap_m": 0.09,
+   "n_pts": 484,
+   "trap": null,
+   "codes": []
+  },
+  {
+   "layer": "g6",
+   "label": "car",
+   "box": {
+    "x": -4.0,
+    "y": -12.906,
+    "z": -1.633,
+    "length": 4.663,
+    "width": 1.745,
+    "height": 1.482,
+    "yaw": 3.429
+   },
+   "dist_m": 13.5,
+   "gap_m": -0.01,
+   "n_pts": 190,
+   "trap": null,
+   "codes": []
+  }
+ ]
+}

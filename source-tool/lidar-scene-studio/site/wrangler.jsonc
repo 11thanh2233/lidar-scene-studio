@@ -1,0 +1,7 @@
+// trang giới thiệu: labelking.lidar-scene-studio.workers.dev; file tĩnh trong thư mục này, worker.js chỉ ghép bản cài
+{
+  "name": "labelking",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-18",
+  "assets": { "directory": ".", "binding": "ASSETS" }
+}
