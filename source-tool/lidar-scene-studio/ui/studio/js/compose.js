@@ -124,7 +124,7 @@ function syncView() {
 export const act = {
   tool(tl) { S.tool = tl; if (tl !== "place") S.place.donor = null; emit("tool"); },
   label(l) { S.label = l; S.place.donor = null; S.tool = "place"; emit("tool"); },
-  del() { const p = selected(); if (p) { dissolve([document.querySelector("#badges b[data-sel]")]); removePicks([p.id], t("xoá {l}", "delete {l}", { l: p.label })); } },
+  del() { const p = selected(); if (p) { dissolve([document.querySelector("#badges b[data-sel]")]); removePicks([p.id], t("xoá {l}", "delete {l}", { l: p.label })); tally("delete"); } },
   duplicate() {
     const p = selected(); if (!p) return;
     const { id, pending, ...rest } = p; addPick({ ...rest, x: clamp(p.x + 2), y: clamp(p.y), author: "human" });
@@ -153,8 +153,8 @@ export const act = {
   zones() { S.view.zones = !S.view.zones; emit("viewopts"); syncView(); },
   cams() { S.view.cams = !S.view.cams; store.set("studio.cams", S.view.cams ? "1" : "0"); emit("viewopts"); renderCams(); },
   rays() { S.view.rays = !S.view.rays; emit("viewopts"); drawRays(); },
-  keepAll: () => { if (pendingAll().length) sweep(document.getElementById("stage")); resolvePending(true); }, dropAll: () => resolvePending(false),
-  clearFrame() { const ids = picks().map((p) => p.id); if (ids.length) dissolve([...document.querySelectorAll("#badges b")]); if (ids.length) removePicks(ids, t("xoá hết vật trong frame", "clear the frame")); },
+  keepAll: () => { if (pendingAll().length) { sweep(document.getElementById("stage")); tally("keep"); } resolvePending(true); }, dropAll: () => resolvePending(false),
+  clearFrame() { const ids = picks().map((p) => p.id); if (ids.length) dissolve([...document.querySelectorAll("#badges b")]); if (ids.length) { removePicks(ids, t("xoá hết vật trong frame", "clear the frame")); tally("delete", ids.length); } },
 };
 
 function place(x, y, yaw) {
@@ -165,7 +165,7 @@ function place(x, y, yaw) {
   S.place.donor = null;
   addPick({ x: +x.toFixed(2), y: +y.toFixed(2), yaw, label: S.label, ...(donor ? { donor } : {}), ...(S.place.free ? { free: true } : {}), ...(S.place.pose ? { pose: S.place.pose } : {}) });
   if (donor) emit("tool");
-  pulse(); tally("place");
+  pulse(); tally("place"); tally("label", S.label, "set");
 }
 async function path(a, b) {
   if (!S.sequence) return toast("err", t("Bộ dữ liệu này không có vị trí xe theo thời gian nên không dựng được quỹ đạo.", "This dataset has no ego pose over time, so a trajectory cannot be built."));
@@ -248,7 +248,7 @@ function renderLibrary() {
         object: { label: S.label, count: [1, n], where: { zone: zone.value, range: [Number(r0.value), Number(r1.value)] }, ...(S.place.pose ? { pose: S.place.pose } : {}) } });
       if (!r.picks.length) return toast("err", t("Không đặt được vật nào: ", "Nothing could be placed: ") + (Object.keys(r.rejects).map(why).join("; ") || t("vùng này không có chỗ trống", "no room in this zone")));
       commit(t("đặt tự động {n} {l}", "auto-place {n} {l}", { n: r.picks.length, l: S.label }), (d) => { (d.frames[S.fid] ||= []).push(...r.picks.map((p) => sized({ ...p, id: newId(), author: "human" }))); });
-      tally("place", r.picks.length);
+      tally("place", r.picks.length); tally("label", S.label, "set");
       say(t("Đã đặt {a}/{b} {l}.", "Placed {a}/{b} {l}.", { a: r.picks.length, b: n, l: S.label }), "ok");
     } catch (e) { fail(e); } finally { auto.removeAttribute("aria-busy"); }
   } });

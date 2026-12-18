@@ -68,7 +68,7 @@ async function submit(verdict = R.verdict) {
   const row = { reviewer: who(), scene: R.sid, verdict, reasons: verdict === "khong_hop_le" ? [...R.reasons] : [], seconds: (performance.now() - R.t0) / 1000, note: R.note };
   try {
     await api(`runs/${R.run}/review`, row);
-    tally("review");
+    tally("review"); tally(verdict === "hop_le" ? "review_ok" : verdict === "khong_hop_le" ? "review_bad" : "review_unsure");
     stamp(verdict === "hop_le" ? "ok" : verdict === "khong_hop_le" ? "bad" : "unsure", VERDICT.find(([v]) => v === verdict)[1]);
     const s = R.scenes.find((x) => x.id === R.sid); s.review = { ...row, reasons: row.reasons.join(" ") };
     const i = R.scenes.indexOf(s), next = R.scenes.slice(i + 1).find((x) => !x.review) || R.scenes.find((x) => !x.review);

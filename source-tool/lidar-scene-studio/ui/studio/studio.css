@@ -365,18 +365,31 @@ html[data-fun] .toast[data-kind=ok] svg.i { stroke-dasharray: 30; animation: fx-
 .medal-card > div { display: grid; line-height: 1.3; }
 .medal-card small { color: var(--color-accent); font-size: 0.6875rem; font-weight: 600; }
 .medal-card span { color: var(--color-muted); font-size: 0.75rem; }
+[data-tier=bronze] { --m: var(--medal-bronze); } [data-tier=silver] { --m: var(--medal-silver); } [data-tier=gold] { --m: var(--medal-gold); } [data-tier=diamond] { --m: var(--medal-diamond); }
 svg.medal { flex: none; overflow: visible; }
-svg.medal .dots { fill: none; stroke: var(--color-accent); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0.1 5.4; transform-origin: 24px 24px; }
-svg.medal .disc { fill: var(--color-accent); }
-svg.medal .glyph { fill: none; stroke: var(--color-accent-ink); stroke-width: 2; stroke-linecap: round; }
-svg.medal .glyph-dot { fill: var(--color-accent-ink); }
-html[data-fun] .medal-card svg.medal .dots { animation: fx-turn 6s linear infinite; }
-svg.medal.off .dots { stroke: var(--color-rule-2); } svg.medal.off .disc { fill: var(--color-paper-3); } svg.medal.off .glyph { stroke: var(--color-muted); } svg.medal.off .glyph-dot { fill: var(--color-muted); }
+svg.medal .dots { fill: none; stroke: var(--m); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0.1 5.4; transform-origin: 24px 24px; }
+svg.medal .disc { fill: var(--m); }
+svg.medal .rim { fill: none; stroke: var(--m); stroke-width: 1.2; opacity: .7; }
+svg.medal .rays { fill: var(--m); opacity: .45; transform-origin: 24px 24px; }
+svg.medal .facet { fill: none; stroke: var(--medal-ink); stroke-opacity: .25; }
+svg.medal .glyph { fill: none; stroke: var(--medal-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.medal .glyph-dot { fill: var(--medal-ink); }
+html[data-fun] :is(.medal-card, .cabinet li[data-on=true]) svg.medal .dots { animation: fx-turn 6s linear infinite; }
+html[data-fun] :is(.medal-card, .cabinet li[data-on=true]) svg.medal .rays { animation: fx-turn 14s linear infinite; }
+html[data-fun] :is(.medal-card, .cabinet li[data-on=true]) svg.medal[data-tier=diamond] .disc { animation: fx-gem 2.4s ease-in-out infinite; }
+@keyframes fx-gem { 50% { filter: brightness(1.18) saturate(1.3); } }
+svg.medal.off { --m: var(--color-rule-2); } svg.medal.off .disc { fill: var(--color-paper-3); } svg.medal.off .glyph { stroke: var(--color-muted); } svg.medal.off .glyph-dot { fill: var(--color-muted); } svg.medal.off .rays { opacity: .25; }
+.medal-card small { color: color-mix(in oklch, var(--m, var(--color-accent)) 75%, var(--color-ink)); }
+.medal-card[data-tier=gold], .medal-card[data-tier=diamond] { border-color: var(--m); }
+.tier-sum { list-style: none; margin: 0 0 var(--space-md); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); font-size: 0.8125rem; }
+.tier-sum li { display: flex; align-items: center; gap: var(--space-xs); }
+.cabinet-group h3 { margin: var(--space-md) 0 var(--space-xs); font-size: 0.875rem; color: var(--color-ink-2); }
 .cabinet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-md) var(--space-sm); }
-.cabinet li { display: grid; justify-items: center; text-align: center; gap: 2px; padding: var(--space-xs); }
+.cabinet li { display: grid; justify-items: center; align-content: start; text-align: center; gap: 2px; padding: var(--space-xs); }
 .cabinet li b { font-size: 0.8125rem; } .cabinet li small { color: var(--color-muted); font-size: 0.6875rem; }
-.cabinet li[data-on=false] b { color: var(--color-ink-2); }
-.cabinet progress { inline-size: 70%; block-size: 4px; accent-color: var(--color-accent); }
+.cabinet li small.tier { color: color-mix(in oklch, var(--m) 70%, var(--color-ink)); font-weight: 600; }
+.cabinet li[data-on=false] b { color: var(--color-ink-2); } .cabinet li[data-on=false] small.tier { color: var(--color-muted); }
+.cabinet progress { inline-size: 70%; block-size: 4px; accent-color: var(--m); }
 
 /* Catch the points */
 .game { position: fixed; inset: 0; z-index: var(--z-modal); cursor: none; }
@@ -386,7 +399,13 @@ svg.medal.off .dots { stroke: var(--color-rule-2); } svg.medal.off .disc { fill:
 .game-end b { font: 700 1.75rem var(--font-display); }
 html[data-fun] .centre { position: relative; overflow: clip; }
 
-/* fun.js: the tool's own cursor (the glove of reach() aims at its tip) */
-html[data-fun] { cursor: var(--cur, auto); }
-html[data-fun] :is(button, a[href], summary, select, label, [role=button], [role=tab], .medal-card, input:is([type=checkbox], [type=radio], [type=range])):not(:disabled, [aria-disabled=true], [aria-busy=true]) { cursor: var(--cur-pt, pointer); }
-html[data-fun] :is(input:not([type=checkbox], [type=radio], [type=range], [type=button]), textarea, [contenteditable]) { cursor: text; }
+/* fun.js: the tool's own pointer, an element in the top layer (pointer() in fun.js marks what it takes over with data-nc) */
+:where(html[data-cur]) [data-nc] { cursor: none; }
+.cursor { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; inline-size: 24px; block-size: 24px; }
+.cursor[data-on=false], .cursor:not([data-on]) { visibility: hidden; }
+.cursor svg { display: block; overflow: visible; transform-origin: 2px 2px; transition: scale .12s ease-out, rotate .12s ease-out; }
+.cursor path { fill: var(--color-ink); stroke: var(--color-paper); stroke-width: 1.6; stroke-linejoin: round; transition: fill .12s; }
+.cursor[data-kind=pt] path { fill: var(--color-accent); stroke: var(--color-accent-ink); }
+.cursor[data-kind=pt] svg { scale: 1.1; }
+.cursor[data-down] svg { scale: .82; rotate: -8deg; }
+.cursor[data-big] svg { scale: 2.6; transition-duration: .25s; }

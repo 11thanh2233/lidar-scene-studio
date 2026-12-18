@@ -235,7 +235,7 @@ export async function openDataset(name) {
     }
   }
   if (!S.label || ![...S.classes.map((c) => c.label), ...S.meshes].includes(S.label)) S.label = S.classes.find((c) => c.label === "car")?.label || S.classes[0]?.label || S.meshes[0] || "";
-  emit("dataset");
+  emit("dataset"); tally("dataset", name, "set");
 }
 export function gotoFrame(fid) {
   if (!frameOf(fid) || fid === S.fid) return;
@@ -248,7 +248,7 @@ export function gotoFrame(fid) {
 export function stepFrame(d) {
   const fr = frameOf(S.fid); if (!fr) return;
   const same = S.frames.filter((f) => f.group === fr.group), i = same.findIndex((f) => f.id === S.fid) + d;
-  if (same[i]) { gotoFrame(same[i].id); whoosh(d); }
+  if (same[i]) { gotoFrame(same[i].id); whoosh(d); tally("frame"); }
 }
 
 /* ---- projects: the document on disk, saved a moment after every change */

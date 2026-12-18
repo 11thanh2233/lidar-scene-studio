@@ -226,7 +226,7 @@ function renderBar() {
   on("dataset", () => { ds.value = S.dataset; });
   on("doc", () => { if (document.activeElement !== title) title.value = S.doc.title || ""; });
   const slide = slider(nav); addEventListener("resize", slide);
-  on("saved", () => { if (!S.dirty && S.saved && saved.textContent.startsWith(t("Đang lưu", "Saving"))) requestAnimationFrame(() => shine(saved)); saved.textContent = S.dirty ? t("Đang lưu…", "Saving…") : S.saved ? t("Đã lưu {t}", "Saved {t}", { t: S.saved }) : ""; });
+  on("saved", () => { if (!S.dirty && S.saved && saved.textContent.startsWith(t("Đang lưu", "Saving"))) requestAnimationFrame(() => shine(saved)), tally("save"); saved.textContent = S.dirty ? t("Đang lưu…", "Saving…") : S.saved ? t("Đã lưu {t}", "Saved {t}", { t: S.saved }) : ""; });
   on("mode", () => { for (const b of nav.children) { if (b.dataset.mode === S.mode) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); } if (slide.done) sweep(document.getElementById("centre")); slide.done = true; slide(); });
   on("job", () => {
     const j = S.job; job.hidden = !j.id;
@@ -239,7 +239,7 @@ function renderBar() {
 const tour = () => startTour(setMode);
 function toggleTheme() {
   const m = document.documentElement.dataset.mode === "light" ? "dark" : "light";
-  themeFlip(() => { document.documentElement.dataset.mode = m; store.set("n3.theme", m); emit("theme"); });
+  tally("theme"); themeFlip(() => { document.documentElement.dataset.mode = m; store.set("n3.theme", m); emit("theme"); });
 }
 
 /* ---- background job: poll only while one runs */
@@ -252,7 +252,7 @@ export async function watchJob() {
   if (S.job.id) jobT = setTimeout(watchJob, 1000);
   else if (before) {
     const runs = await refreshRuns(), r = runs.find((x) => x.id === before);
-    if (r?.status === "done") { burstFrom(document.querySelector(".bar .primary"), 240); tally("batch"); if (r.summary?.scenes && r.summary.valid_official === r.summary.scenes) { setTimeout(() => burstFrom(document.querySelector(".bar .primary"), 300), 600); tally("perfect"); } }
+    if (r?.status === "done") { burstFrom(document.querySelector(".bar .primary"), 240); tally("batch"); tally("scenes", r.summary?.scenes || 0); if (r.summary?.scenes && r.summary.valid_official === r.summary.scenes) { setTimeout(() => burstFrom(document.querySelector(".bar .primary"), 300), 600); tally("perfect"); } }
     if (r?.status === "done") toast("ok", t("Xong “{n}”: {s} cảnh, {o} vật chèn.", "“{n}” is done: {s} scenes, {o} inserted objects.", { n: r.name, s: r.summary?.scenes ?? "?", o: r.summary?.objects ?? "?" }), { action: { label: t("Xem", "Open"), run: () => { setMode("datasets"); emit("show-run", before); } } });
     else if (r) toast("err", t("Lô “{n}” dừng: ", "Batch “{n}” stopped: ", { n: r.name }) + ((LANG === "en" && r.error_en) || r.error || ""));
   }

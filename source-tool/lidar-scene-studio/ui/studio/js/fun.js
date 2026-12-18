@@ -8,7 +8,7 @@
    and an AI proposal beams in from a ring of points. dissolve / rewind / whoosh / comet: delete, undo, frame step, AI prompt.
    Achievements count what the user really did (localStorage); game() is a 30-second catch-the-points mini-game.
    CSS-only effects (error toast glitch, logo radar, the car on the batch progress) key off html[data-fun]. */
-import { el, t, store, dialog, btn } from "./ui.js";
+import { el, t, store, dialog, btn, toast, LOCALE } from "./ui.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -22,6 +22,7 @@ const GLOVE = "M-4 -4.5h-7a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 3.5 3.5h7a3 3 0
 
 export function reach(button) {
   const STRANDS = 5, RANGE = 150;
+  let full = 0;   // when the glove last reached all the way: a click soon after is a high five
   const layer = svg("svg", { class: "reach", "aria-hidden": "true" });
   const paths = Array.from({ length: STRANDS }, () => layer.appendChild(svg("path", { class: "strand" })));
   const glove = layer.appendChild(svg("g", { class: "glove" }));
@@ -48,8 +49,10 @@ export function reach(button) {
       p.setAttribute("d", `M${x0} ${y0}C${c1x} ${c1y} ${c2x} ${c2y} ${hx - Math.cos(ang) * 12 + nx * off * 0.5} ${hy - Math.sin(ang) * 12 + ny * off * 0.5}`);
     });
     glove.setAttribute("transform", `translate(${hx} ${hy}) rotate(${ang * 180 / Math.PI}) scale(${0.6 + 0.4 * grow})`);
+    if (grow > 0.8) full = now;
     raf = requestAnimationFrame(frame);
   }
+  button.addEventListener("pointerdown", () => { if (live() && performance.now() - full < 900) { const c = center(button); if (c) burst(c[0], c[1], 90); unlock("highfive"); } });
   addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; px = e.clientX; py = e.clientY; if (!raf && live()) raf = requestAnimationFrame(frame); }, { passive: true });
   document.addEventListener("pointerleave", () => { px = py = -1e4; });
 }
@@ -146,9 +149,8 @@ export function pulse(x = lastX, y = lastY) {
 }
 
 /* Celebration: a cloud of points bursts, falls and twinkles, with two wide scan rings. */
-export function burst(x = innerWidth / 2, y = innerHeight / 2, n = 200) {
+export function burst(x = innerWidth / 2, y = innerHeight / 2, n = 200, cols = [css("--color-accent"), css("--color-accent-hi"), css("--point-hi"), css("--point-mid")]) {
   if (!live()) return;
-  const cols = [css("--color-accent"), css("--color-accent-hi"), css("--point-hi"), css("--point-mid")];
   fx().add([
     ...[0, 1].map((i) => ({ draw: ring, x, y, r0: 10, r: 170 + i * 110, flat: 0.5, life: 1.1, age: -i * 0.15, color: cols[i * 2], lw: 2.2 })),
     ...Array.from({ length: n }, () => { const a = rnd(0, TAU), v = rnd(120, 520); return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 190, grav: 560, drag: 0.982, s: rnd(1.6, 3.6), life: rnd(1.1, 2.1), color: cols[(Math.random() * 4) | 0], flicker: Math.random() < 0.4 }; }),
@@ -271,26 +273,91 @@ export function radar({ text = "LABELKING", loop = false } = {}) {
 }
 
 /* Once at boot: html[data-fun] for the CSS effects, the last click for pulse and themeFlip, 5 clicks on the logo, the idle screen. */
-/* The tool's own cursor, so the glove meets a known tip: the system arrow differs per machine (size, scaling, shape) and turns
-   into a hand over buttons. Drawn from the theme tokens, so it is redrawn when the theme changes. Hotspot = arrow tip (2,2). */
+/* The tool's own pointer, drawn as an element: the desktop window (WebView2) does not show CSS url() cursors, and the
+   system arrow differs per machine (size, scaling) and turns into a hand over buttons, so the glove of reach() missed it.
+   It takes over only where the page would show the plain arrow or the hand; text fields, the 3D tools (crosshair, grab)
+   and resize handles keep the system cursor. It sits in the top layer (a manual popover), raised above any dialog the
+   pointer enters. Fast moves leave a short trail of points; shaking the mouse makes it big for a moment. */
 const ARROW = "M2 2v17l4.6-4.2 3.1 6.8 3.1-1.4-3-6.7 6.3-.3z";
-function cursors() {
-  const make = (fill) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="${NS}" width="24" height="24" viewBox="0 0 24 24"><path d="${ARROW}" fill="${fill}" stroke="${css("--color-paper")}" stroke-width="1.6" stroke-linejoin="round"/></svg>`)}") 2 2`;
-  const root = document.documentElement.style;
-  root.setProperty("--cur", make(css("--color-ink")) + ", auto");
-  root.setProperty("--cur-pt", make(css("--color-accent")) + ", pointer");
+const TYPED = "input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=color],[type=file]), textarea, [contenteditable]:not([contenteditable=false])";
+function pointer() {
+  const root = document.documentElement, natural = new WeakMap();
+  const cur = el("div", { class: "cursor", popover: "manual", "aria-hidden": "true" });
+  const art = svg("svg", { viewBox: "0 0 24 24", width: 24, height: 24 }); art.append(svg("path", { d: ARROW })); cur.append(art);
+  document.body.append(cur); cur.showPopover?.();
+  let layer = null, px = 0, py = 0, pt = 0, flips = [], dir = 0, big = 0;
+  const off = () => { cur.dataset.on = "false"; };
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return off();
+    if (!funOn()) { root.removeAttribute("data-cur"); return off(); }
+    root.setAttribute("data-cur", "");
+    const el0 = e.target, top = el0.closest?.("dialog[open], :popover-open:not(.cursor)") || null;
+    if (top !== layer) { layer = top; cur.hidePopover?.(); cur.showPopover?.(); }   // back on top of whatever the pointer is over
+    const c = getComputedStyle(el0).cursor;
+    if ((c === "auto" || c === "default" || c === "pointer") && !el0.closest?.(TYPED)) { natural.set(el0, c); el0.setAttribute("data-nc", ""); }
+    else if (!(c === "none" && natural.has(el0))) return off();
+    cur.dataset.on = "true"; cur.dataset.kind = natural.get(el0) === "pointer" ? "pt" : "";
+    cur.style.translate = `${e.clientX - 2}px ${e.clientY - 2}px`;
+    const now = performance.now(), dt = Math.max(1, now - pt), dx = e.clientX - px, v = Math.hypot(dx, e.clientY - py) / dt;
+    if (Math.abs(dx) > 6 && Math.sign(dx) !== dir) { dir = Math.sign(dx); flips = [...flips.filter((x) => now - x < 700), now]; }
+    if (flips.length >= 6 && now > big) { flips = []; big = now + 1400; cur.dataset.big = "true"; setTimeout(() => delete cur.dataset.big, 1400); unlock("shake"); }
+    if (live() && v > 1.6 && pt) fx().add([{ x: e.clientX + 2, y: e.clientY + 2, vx: -dx * 2, vy: rnd(-20, 20), drag: 0.9, s: rnd(1.4, 2.4), life: rnd(0.25, 0.45), color: css(v > 3 ? "--color-accent" : "--point-mid") }]);
+    px = e.clientX; py = e.clientY; pt = now;
+  }, { passive: true });
+  addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") cur.dataset.down = "true"; }, { capture: true, passive: true });
+  addEventListener("pointerup", () => delete cur.dataset.down, { capture: true, passive: true });
+  document.addEventListener("pointerout", (e) => { if (!e.relatedTarget) off(); });
+  addEventListener("blur", off);
+}
+
+/* Full-screen rain of points that bounce on the bottom edge (the secret code, a diamond badge). */
+export function downpour(cols = [css("--color-accent"), css("--point-hi"), css("--point-mid")]) {
+  if (!live()) return;
+  const H = innerHeight;
+  fx().add(Array.from({ length: 520 }, () => ({ draw: bounce, x: rnd(0, innerWidth), y: rnd(-H, -10), vx: rnd(-30, 30), vy: rnd(150, 380), floor: H - rnd(2, 46), s: rnd(1.6, 3.4), life: rnd(3, 4.4), color: cols[(Math.random() * cols.length) | 0] })));
+}
+function bounce(g, p, dt) {
+  p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.y > p.floor) { p.y = p.floor; p.vy *= -0.42; p.vx *= 0.7; }
+  const f = p.age / p.life; g.globalAlpha = f > 0.75 ? (1 - f) / 0.25 : 1;
+  g.fillStyle = p.color; g.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+}
+
+/* Habits: distinct days, the longest run of days in a row, active minutes, night owl, early bird, weekend. */
+function habits() {
+  const now = new Date(), day = now.toLocaleDateString("sv"), s = stats();
+  if (s.lastDay !== day) { s.run = s.lastDay === new Date(now - 864e5).toLocaleDateString("sv") ? (s.run || 1) + 1 : 1; s.lastDay = day; keep(s); }
+  setTimeout(() => {
+    tally("day", day, "set"); tally("streak", s.run, "max");
+    const h = now.getHours(); if (h >= 23 || h < 4) unlock("night"); if (h >= 4 && h < 6) unlock("early"); if (now.getDay() % 6 === 0) unlock("weekend");
+  }, 4000);
+  let active = performance.now();
+  for (const e of ["pointermove", "keydown", "wheel"]) addEventListener(e, () => { active = performance.now(); }, { capture: true, passive: true });
+  setInterval(() => { if (document.visibilityState === "visible" && performance.now() - active < 120e3) tally("minutes"); }, 60e3);
+}
+
+/* Keys typed outside a text box: the secret code rains points; typing the team name runs the radar. */
+function secrets() {
+  const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  let keys = [], word = "";
+  addEventListener("keydown", (e) => {
+    if (e.target.closest?.(TYPED) || e.ctrlKey || e.metaKey || e.altKey) return;
+    keys = [...keys, e.key.length === 1 ? e.key.toLowerCase() : e.key].slice(-CODE.length);
+    if (keys.join() === CODE.join()) { keys = []; downpour(); unlock("konami"); }
+    word = (word + (e.key.length === 1 ? e.key.toLowerCase() : " ")).slice(-9);
+    if (word === "labelking") { word = ""; radar(); unlock("word"); }
+  }, { capture: true });
 }
 
 export function initFun(logo) {
   document.documentElement.toggleAttribute("data-fun", live());
-  cursors(); new MutationObserver(cursors).observe(document.documentElement, { attributeFilter: ["data-mode"] });
+  pointer(); habits(); secrets();
   still.addEventListener?.("change", () => document.documentElement.toggleAttribute("data-fun", live()));
   let idle = performance.now(), taps = [];
   addEventListener("pointerdown", (e) => { lastX = e.clientX; lastY = e.clientY; }, { capture: true, passive: true });
   for (const e of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(e, () => { idle = performance.now(); }, { capture: true, passive: true });
   watchBadges(document.getElementById("badges"));
   addEventListener("pointerdown", (e) => { const b = e.target.closest?.("button.primary"); if (b && live() && e.button === 0) ripple(b, e.clientX, e.clientY); }, { capture: true, passive: true });
-  if (new Date().getHours() >= 23 || new Date().getHours() < 4) setTimeout(() => unlock("night"), 4000);
   logo?.addEventListener("click", () => { const now = performance.now(); taps = [...taps.filter((x) => now - x < 1600), now]; if (taps.length >= 5) { taps = []; radar(); } });
   setInterval(() => { if (performance.now() - idle > 5 * 60e3 && document.visibilityState === "visible" && !document.querySelector("dialog[open]")) radar({ loop: true, text: "LiDAR Scene Studio" }); }, 15e3);
 }
@@ -392,27 +459,58 @@ function ripple(b, x, y) {
   dotRing.animate([{ scale: 0.2, opacity: 0.9 }, { scale: 2.2, opacity: 0 }], { duration: 520, easing: "cubic-bezier(.2,.7,.3,1)" }).finished.then(() => dotRing.remove(), () => dotRing.remove());
 }
 
-/* ---- achievements: counted from what the user really did on this machine */
+/* ---- achievements: counted from what the user really did on this machine. Four tiers: bronze = easy, silver, gold = hard, diamond = very hard. */
+const TIERS = [["bronze", "Đồng", "Bronze"], ["silver", "Bạc", "Silver"], ["gold", "Vàng", "Gold"], ["diamond", "Kim cương", "Diamond"]];
+const CATS = [["build", "Dựng cảnh", "Building"], ["data", "Dữ liệu", "Data"], ["review", "Duyệt", "Review"], ["ai", "AI", "AI"], ["habit", "Thói quen", "Habits"], ["play", "Giải trí", "Play"], ["secret", "Bí mật", "Secrets"]];
+const L = (s, n) => { const [vi, en] = s.split("|"); return t(vi, en, { n: Number(n).toLocaleString(LOCALE) }); };
+/* A ladder: one counter, four thresholds (one per tier), what it asks ("vi|en" with {n}), then the four names. */
+const LADDERS = [
+  ["build", "place", [1, 50, 500, 3000], "Đặt {n} vật vào cảnh|Place {n} objects", "Viên gạch đầu tiên|First brick", "Kiến trúc sư đường phố|Street architect", "Thành phố của tôi|My city", "Đấng kiến tạo|World builder"],
+  ["build", "label", [2, 5, 10, 18], "Đặt {n} lớp vật khác nhau|Place {n} different classes", "Thêm chút gia vị|A pinch of variety", "Sở thú mini|Mini zoo", "Bách khoa vật thể|Object encyclopedia", "Con thuyền Noah|Noah's ark"],
+  ["build", "delete", [5, 50, 300, 1500], "Xoá {n} vật|Delete {n} objects", "Cục tẩy|Eraser", "Thợ dọn dẹp|Tidy-up crew", "Máy hút bụi|Vacuum cleaner", "Hố đen|Black hole"],
+  ["build", "undo", [5, 50, 300, 1500], "Hoàn tác {n} lần|Undo {n} times", "Khoan đã|Hold on", "Cỗ máy thời gian|Time machine", "Nhà du hành thời gian|Time traveller", "Chúa tể thời gian|Time lord"],
+  ["build", "weather", [1, 2, 3, 4], "Thử {n} kiểu thời tiết|Try {n} weather types", "Dự báo viên|Forecaster", "Mây kéo đến|Clouds gather", "Thần mưa gió|Storm caller", "Chủ nhân bầu trời|Master of the sky"],
+  ["build", "frame", [20, 300, 2000, 10000], "Chuyển frame {n} lần|Step frames {n} times", "Lật trang|Page turner", "Mọt phim|Film buff", "Chạy marathon frame|Frame marathon", "Cỗ máy thời gian thực|Real-time machine"],
+  ["data", "batch", [1, 10, 50, 200], "Tạo xong {n} bộ dữ liệu|Finish {n} datasets", "Lô đầu tiên|First batch", "Xưởng dữ liệu|Data workshop", "Nhà máy dữ liệu|Data factory", "Tập đoàn dữ liệu|Data empire"],
+  ["data", "scenes", [10, 500, 5000, 50000], "Tạo tổng cộng {n} cảnh|Generate {n} scenes in total", "Mười cảnh đầu|First ten", "Album cảnh|Scene album", "Thư viện cảnh|Scene library", "Vũ trụ song song|Parallel universe"],
+  ["data", "perfect", [1, 5, 20, 100], "{n} lô hợp lệ 100% (E1–E3)|{n} batches 100% valid (E1–E3)", "Không tì vết|Flawless", "Tay nghề vững|Steady hands", "Bậc thầy kiểm định|Validation master", "Hoàn hảo tuyệt đối|Absolute perfection"],
+  ["data", "dataset", [2, 3, 5, 7], "Mở {n} bộ dữ liệu nguồn khác nhau|Open {n} different source datasets", "Khách du lịch|Tourist", "Người khám phá|Explorer", "Nhà thám hiểm|Adventurer", "Công dân toàn cầu|Citizen of the world"],
+  ["data", "save", [10, 200, 2000, 10000], "Dự án được lưu {n} lần|The project saves {n} times", "Cẩn thận|Careful", "Ghi chép đều|Note taker", "Thủ thư|Archivist", "Ổ cứng biết đi|Walking hard drive"],
+  ["review", "review", [1, 100, 1000, 5000], "Chấm {n} cảnh|Score {n} scenes", "Giám khảo tập sự|Junior judge", "Giám khảo|Judge", "Mắt diều hâu|Hawk eye", "Thẩm phán tối cao|Supreme judge"],
+  ["review", "review_ok", [10, 200, 1500, 5000], "Chấm {n} cảnh hợp lệ|Mark {n} scenes valid", "Gật gù|Nod", "Duyệt nhanh tay|Quick approver", "Dấu son|Seal of approval", "Cánh cổng vàng|Golden gate"],
+  ["review", "review_bad", [5, 50, 300, 1500], "Bắt {n} cảnh không hợp lệ|Catch {n} invalid scenes", "Soi lỗi|Bug spotter", "Thám tử|Detective", "Thanh tra|Inspector", "Không lọt một ai|Nothing gets past"],
+  ["review", "review_unsure", [3, 30, 150, 600], "Đánh dấu {n} cảnh không chắc|Mark {n} scenes unsure", "Hừm…|Hmm…", "Để xem lại đã|Let me check", "Triết gia|Philosopher", "Hoài nghi vĩ đại|Great doubter"],
+  ["ai", "ai", [1, 20, 200, 1000], "Gửi {n} câu lệnh AI|Send {n} AI prompts", "Trò chuyện với máy|Talking to the machine", "Bạn của bot|Bot buddy", "Người thì thầm với AI|AI whisperer", "Đạo diễn AI|AI director"],
+  ["ai", "keep", [1, 20, 150, 800], "Giữ đề xuất của AI {n} lần|Keep AI proposals {n} times", "Đồng ý|Deal", "Cộng sự|Partner", "Ăn ý|In sync", "Song kiếm hợp bích|Perfect duo"],
+  ["habit", "day", [2, 7, 30, 100], "Dùng Studio vào {n} ngày khác nhau|Use the Studio on {n} different days", "Quay lại rồi|Back again", "Tròn một tuần|One week", "Khách quen|Regular", "Cư dân|Resident"],
+  ["habit", "streak", [2, 5, 14, 30], "Dùng Studio {n} ngày liền|Use the Studio {n} days in a row", "Hai ngày liền|Two in a row", "Vào guồng|On a roll", "Kỷ luật thép|Iron discipline", "Không ngày nghỉ|No days off"],
+  ["habit", "minutes", [30, 600, 3000, 12000], "Làm việc {n} phút trong Studio|Spend {n} minutes in the Studio", "Khởi động|Warm-up", "Trọn ca|Full shift", "Người của xưởng|Studio regular", "Một với Studio|One with the Studio"],
+  ["habit", "theme", [1, 10, 50, 200], "Đổi sáng/tối {n} lần|Switch light/dark {n} times", "Bật đèn|Lights on", "Ngày và đêm|Day and night", "Tắc kè hoa|Chameleon", "Công tắc vĩnh cửu|Eternal switch"],
+  ["play", "game", [10, 30, 60, 100], "Đạt {n} điểm trong Hứng điểm|Score {n} in Catch the points", "Tay mơ|Rookie", "Tay hứng điêu luyện|Safe hands", "Huyền thoại LiDAR|LiDAR legend", "Bất khả chiến bại|Untouchable"],
+  ["play", "plays", [1, 10, 50, 200], "Chơi {n} ván Hứng điểm|Play {n} rounds of Catch the points", "Chơi thử một ván|Just one round", "Ghiền rồi|Hooked", "Game thủ|Gamer", "Không dừng được|Can't stop"],
+  ["play", "clean", [1, 5, 20, 50], "{n} ván Hứng điểm không chạm cụm đỏ|{n} rounds without touching red", "Sạch sẽ|Clean", "Né giỏi|Dodger", "Bóng ma|Ghost", "Bất khả xâm phạm|Untouched"],
+];
+/* One-offs: id, category, counter, tier, need, name, what, secret (hidden until earned). */
+const SINGLES = [
+  ["night", "habit", "night", 0, 1, "Cú đêm|Night owl", "Mở Studio sau 23 giờ|Open the Studio after 11 pm"],
+  ["weekend", "habit", "weekend", 0, 1, "Cuối tuần vẫn làm|Weekend warrior", "Dùng Studio vào thứ Bảy hoặc Chủ nhật|Use the Studio on a weekend"],
+  ["cabinet", "habit", "cabinet", 0, 1, "Nhà sưu tầm|Collector", "Mở tủ huy hiệu|Open the badge cabinet"],
+  ["medals25", "habit", "medals", 2, 25, "Bộ sưu tập|Collection", "Có {n} huy hiệu|Earn {n} badges"],
+  ["medals75", "habit", "medals", 3, 75, "Viện bảo tàng|Museum", "Có {n} huy hiệu|Earn {n} badges"],
+  ["shake", "secret", "shake", 0, 1, "Chuột đâu rồi?|Where's my pointer?", "Lắc chuột thật nhanh|Shake the mouse hard", true],
+  ["early", "secret", "early", 1, 1, "Chim sớm|Early bird", "Mở Studio trước 6 giờ sáng|Open the Studio before 6 am", true],
+  ["radar", "secret", "radar", 1, 1, "Thợ săn trứng|Egg hunter", "Tìm ra màn quét radar|Find the radar sweep", true],
+  ["highfive", "secret", "highfive", 1, 1, "Đập tay|High five", "Bấm Tạo bộ dữ liệu khi bàn tay đang vươn ra|Click Generate while the glove reaches out", true],
+  ["word", "secret", "word", 2, 1, "Gọi đúng tên|Say the name", "Gõ chữ labelking ở chỗ không phải ô nhập|Type labelking outside a text box", true],
+  ["konami", "secret", "konami", 3, 1, "Mã bí mật|Secret code", "↑ ↑ ↓ ↓ ← → ← → B A|↑ ↑ ↓ ↓ ← → ← → B A", true],
+];
 const ACH = [
-  ["place1", 1, "place", t("Viên gạch đầu tiên", "First brick"), t("Đặt vật đầu tiên vào cảnh", "Place your first object")],
-  ["place50", 50, "place", t("Kiến trúc sư đường phố", "Street architect"), t("Đặt 50 vật", "Place 50 objects")],
-  ["place300", 300, "place", t("Thành phố của tôi", "My city"), t("Đặt 300 vật", "Place 300 objects")],
-  ["batch1", 1, "batch", t("Lô đầu tiên", "First batch"), t("Tạo xong một bộ dữ liệu", "Finish generating a dataset")],
-  ["batch10", 10, "batch", t("Nhà máy dữ liệu", "Data factory"), t("Tạo xong 10 bộ dữ liệu", "Finish 10 datasets")],
-  ["perfect", 1, "perfect", t("Không tì vết", "Flawless"), t("Một lô hợp lệ 100% (E1–E3)", "A batch 100% valid (E1–E3)")],
-  ["review1", 1, "review", t("Giám khảo tập sự", "Junior judge"), t("Chấm cảnh đầu tiên", "Score your first scene")],
-  ["review100", 100, "review", t("Mắt diều hâu", "Hawk eye"), t("Chấm 100 cảnh", "Score 100 scenes")],
-  ["ai1", 1, "ai", t("Trò chuyện với máy", "Talking to the machine"), t("Gửi câu lệnh AI đầu tiên", "Send your first AI prompt")],
-  ["weather", 4, "weather", t("Thần thời tiết", "Weather maker"), t("Thử 4 kiểu thời tiết khác nhau", "Try 4 different weathers")],
-  ["undo", 25, "undo", t("Cỗ máy thời gian", "Time machine"), t("Hoàn tác 25 lần", "Undo 25 times")],
-  ["radar", 1, "radar", t("Thợ săn trứng", "Egg hunter"), t("Tìm ra màn quét radar", "Find the radar sweep")],
-  ["game20", 20, "game", t("Tay hứng điêu luyện", "Safe hands"), t("Đạt 20 điểm trong Hứng điểm", "Score 20 in Catch the points")],
-  ["game60", 60, "game", t("Huyền thoại LiDAR", "LiDAR legend"), t("Đạt 60 điểm trong Hứng điểm", "Score 60 in Catch the points")],
-  ["night", 1, "night", t("Cú đêm", "Night owl"), t("Mở Studio sau 23 giờ", "Open the Studio after 11 pm")],
+  ...LADDERS.flatMap(([cat, key, needs, what, ...names]) => needs.map((need, tier) => ({ id: key + tier, cat, key, need, tier, name: names[tier], what }))),
+  ...SINGLES.map(([id, cat, key, tier, need, name, what, secret]) => ({ id, cat, key, need, tier, name, what, secret })),
 ];
 const stats = () => { try { return JSON.parse(store.get("studio.ach", "{}")); } catch { return {}; } };
 const keep = (s) => store.set("studio.ach", JSON.stringify(s));
-/* count: add n to a counter (place, batch, review, ai, undo); max: keep the best (game); set: a set of distinct values (weather). */
+/* count: add n to a counter; max: keep the best (game, streak); set: distinct values (weather, label, dataset, day). */
 export function tally(key, n = 1, how = "count") {
   const s = stats();
   if (how === "max") s[key] = Math.max(s[key] || 0, n);
@@ -422,38 +520,76 @@ export function tally(key, n = 1, how = "count") {
 }
 export const unlock = (key) => tally(key, 1, "max");
 function check(s) {
-  const got = new Set(s.got || []), fresh = ACH.filter(([id, need, key]) => !got.has(id) && (s[key] || 0) >= need);
+  const got = new Set(s.got || []), fresh = [];
+  for (let again = true; again;) {   // "medals" counts badges, so a new badge can earn another
+    s.medals = ACH.filter((a) => got.has(a.id)).length; again = false;
+    for (const a of ACH) if (!got.has(a.id) && (s[a.key] || 0) >= a.need) { got.add(a.id); fresh.push(a); again = true; }
+  }
   if (!fresh.length) return;
-  fresh.forEach(([id]) => got.add(id)); s.got = [...got]; keep(s);
-  fresh.forEach((a, i) => setTimeout(() => medalToast(a), i * 1400));
+  s.got = [...got]; s.medals = ACH.filter((a) => got.has(a.id)).length; keep(s);
+  fresh.sort((a, b) => b.tier - a.tier).slice(0, 4).forEach((a, i) => setTimeout(() => medalToast(a), i * 1400));
+  if (fresh.length > 4) setTimeout(() => toast("ok", t("Và thêm {n} huy hiệu khác: mở tủ huy hiệu để xem.", "And {n} more badges: open the badge cabinet.", { n: fresh.length - 4 })), 5600);
 }
-function medal(on = true) {
-  const m = svg("svg", { viewBox: "0 0 48 48", width: 44, height: 44, class: "medal" + (on ? "" : " off"), "aria-hidden": "true" });
-  m.append(svg("circle", { class: "dots", cx: 24, cy: 24, r: 21 }), svg("circle", { class: "disc", cx: 24, cy: 24, r: 15 }),
-    svg("path", { class: "glyph", d: "M15.5 23.5a12 12 0 0 1 17 0M19 27a7 7 0 0 1 10 0" }), svg("circle", { class: "glyph-dot", cx: 24, cy: 30.5, r: 2.4 }));   // a sensor sending scan waves
+const GLYPH = {
+  build: "M24 15.5l7.5 4.2v8.6L24 32.5l-7.5-4.2v-8.6zM16.5 19.7l7.5 4.2 7.5-4.2M24 23.9v8.6",
+  data: "M15.5 20.5l8.5-4.5 8.5 4.5-8.5 4.5zM15.5 24.5l8.5 4.5 8.5-4.5M15.5 28.5l8.5 4.5 8.5-4.5",
+  review: "M17 24.5l4.5 4.5 9.5-10",
+  ai: "M16 17.5h16v10.5h-8.5l-5 4v-4H16z",
+  habit: "M24 16.5a7.5 7.5 0 1 0 .01 0M24 19.5V24l3.2 2.2",
+  play: "M15.5 23.5a12 12 0 0 1 17 0M19 27a7 7 0 0 1 10 0",
+  secret: "M20.5 20.5a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.3-1.5 2.3v.8",
+};
+const GLYPH_DOT = { play: [24, 30.5], secret: [24, 30.8] };
+const star = (n, r1, r2, rot = -Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => { const r = i % 2 ? r2 : r1, a = rot + (i * Math.PI) / n; return `${(24 + r * Math.cos(a)).toFixed(2)},${(24 + r * Math.sin(a)).toFixed(2)}`; }).join(" ");
+/* Bronze: a dotted ring. Silver: plus a rim. Gold: a ray crown. Diamond: a cut hexagon. */
+function medal(a, on = true, size = 44) {
+  const m = svg("svg", { viewBox: "0 0 48 48", width: size, height: size, class: "medal" + (on ? "" : " off"), "data-tier": TIERS[a.tier][0], "aria-hidden": "true" });
+  if (a.tier === 2) m.append(svg("polygon", { class: "rays", points: star(16, 23, 18.5) }));
+  m.append(svg("circle", { class: "dots", cx: 24, cy: 24, r: 21 }));
+  if (a.tier === 1) m.append(svg("circle", { class: "rim", cx: 24, cy: 24, r: 18 }));
+  if (a.tier === 3) m.append(svg("polygon", { class: "disc", points: star(3, 17, 17) }), svg("polygon", { class: "facet", points: star(3, 12.5, 12.5) }));
+  else m.append(svg("circle", { class: "disc", cx: 24, cy: 24, r: 15 }));
+  const cat = !on && a.secret ? "secret" : a.cat, d = GLYPH_DOT[cat];
+  m.append(svg("path", { class: "glyph", d: GLYPH[cat] }));
+  if (d) m.append(svg("circle", { class: "glyph-dot", cx: d[0], cy: d[1], r: 2.1 }));
   return m;
 }
-function medalToast([, , , name, what]) {
+const tierName = (a) => t(TIERS[a.tier][1], TIERS[a.tier][2]);
+const waiting = [];   // at most three cards at a time; the rest wait their turn
+function medalToast(a) {
   let box = document.getElementById("medals");
   if (!box) { box = el("div", { id: "medals", class: "medals", popover: "manual" }); document.body.append(box); }
-  const card = el("div", { class: "medal-card", role: "status" }, medal(), el("div", {}, el("small", { text: t("Huy hiệu mới", "New badge") }), el("b", { text: name }), el("span", { text: what })));
-  box.append(card); if (!box.matches(":popover-open")) box.showPopover?.();
-  const close = () => card.animate([{ opacity: 1 }, { opacity: 0, translate: "0 -12px" }], { duration: 260, fill: "forwards" }).finished.then(() => { card.remove(); if (!box.children.length) box.hidePopover?.(); });
+  if (box.children.length >= 3) return waiting.push(a);
+  const card = el("div", { class: "medal-card", role: "status", dataset: { tier: TIERS[a.tier][0] } }, medal(a),
+    el("div", {}, el("small", { text: t("Huy hiệu {t} mới", "New {t} badge", { t: tierName(a) }) }), el("b", { text: L(a.name) }), el("span", { text: L(a.what, a.need) })));
+  box.append(card); if (box.matches(":popover-open")) box.hidePopover(); box.showPopover?.();   // re-shown so it sits above an open dialog
+  const close = () => card.animate([{ opacity: 1 }, { opacity: 0, translate: "0 -12px" }], { duration: 260, fill: "forwards" }).finished.then(() => { card.remove(); if (waiting.length) medalToast(waiting.shift()); else if (!box.children.length) box.hidePopover?.(); });
   if (live()) {
-    card.animate([{ translate: "0 -40px", opacity: 0, scale: 0.9 }, { translate: "0 4px", opacity: 1, scale: 1.02, offset: 0.6 }, { translate: "0 0", scale: 1 }], { duration: 520, easing: "cubic-bezier(.2,.9,.3,1.2)" });
-    setTimeout(() => { const c = center(card.querySelector(".medal")); if (c) burst(c[0], c[1], 90); }, 300);
+    card.animate([{ translate: "0 -40px", opacity: 0, scale: 0.9 }, { translate: "0 4px", opacity: 1, scale: 1.02, offset: 0.6 }, { translate: "0 0", scale: 1 }], { duration: 520 + a.tier * 120, easing: "cubic-bezier(.2,.9,.3,1.2)" });
+    const metal = css(`--medal-${TIERS[a.tier][0]}`), cols = [metal, metal, css("--point-hi"), css("--color-accent")];
+    setTimeout(() => { const c = center(card.querySelector(".medal")); if (c) burst(c[0], c[1], [60, 110, 180, 300][a.tier], cols); }, 300);
+    if (a.tier === 3) setTimeout(() => downpour(cols), 700);   // diamond: the whole screen rains points
   }
-  card.addEventListener("click", close); setTimeout(close, 5200);
+  let shut = false; const once = () => { if (!shut) { shut = true; close(); } };
+  card.addEventListener("click", () => { once(); if (!document.querySelector("dialog[open] .cabinet")) openBadges(); }); setTimeout(once, 5200 + a.tier * 900);
 }
-/* The badge cabinet: what is earned, and how far along the rest are. */
+/* The badge cabinet: totals per tier, then each category, earned first and the rest with how far along they are. */
 export function openBadges() {
+  unlock("cabinet");
   const s = stats(), got = new Set(s.got || []);
-  const grid = el("ul", { class: "cabinet" }, ACH.map(([id, need, key, name, what]) => {
-    const on = got.has(id), have = Math.min(need, s[key] || 0);
-    return el("li", { dataset: { on: String(on) } }, medal(on), el("b", { text: name }), el("small", { text: what }),
-      !on && need > 1 ? el("progress", { max: need, value: have, "aria-label": `${have}/${need}` }) : null, !on && need > 1 ? el("small", { class: "num", text: `${have}/${need}` }) : null);
-  }));
-  dialog({ title: t("Huy hiệu ({n}/{m})", "Badges ({n}/{m})", { n: got.size, m: ACH.length }), wide: true, body: [grid,
+  const sum = el("ul", { class: "tier-sum" }, TIERS.map(([k, vi, en], i) => { const all = ACH.filter((a) => a.tier === i); return el("li", { dataset: { tier: k } }, medal({ tier: i, cat: "habit" }, true, 22), el("span", { text: `${t(vi, en)} ${all.filter((a) => got.has(a.id)).length}/${all.length}` })); }));
+  const groups = CATS.map(([cat, vi, en]) => {
+    const list = ACH.filter((a) => a.cat === cat).sort((a, b) => got.has(b.id) - got.has(a.id) || a.tier - b.tier);
+    return el("section", { class: "cabinet-group" }, el("h3", { text: `${t(vi, en)} (${list.filter((a) => got.has(a.id)).length}/${list.length})` }),
+      el("ul", { class: "cabinet" }, list.map((a) => {
+        const on = got.has(a.id), have = Math.min(a.need, s[a.key] || 0), hide = a.secret && !on;
+        return el("li", { dataset: { on: String(on), tier: TIERS[a.tier][0] } }, medal(a, on),
+          el("b", { text: hide ? "???" : L(a.name) }), el("small", { text: hide ? t("Bí mật: cứ dùng Studio rồi sẽ gặp", "Secret: keep using the Studio") : L(a.what, a.need) }),
+          el("small", { class: "tier", text: tierName(a) }),
+          !on && !hide && a.need > 1 ? el("progress", { max: a.need, value: have, "aria-label": `${have}/${a.need}` }) : null);
+      })));
+  });
+  dialog({ title: t("Huy hiệu ({n}/{m})", "Badges ({n}/{m})", { n: ACH.filter((a) => got.has(a.id)).length, m: ACH.length }), wide: true, body: [sum, ...groups,
     el("p", { class: "meta", text: t("Đếm trên máy này, từ những việc bạn đã làm trong Studio. Không gửi đi đâu.", "Counted on this machine from what you did in the Studio. Nothing is sent anywhere.") })],
   actions: [{ label: t("Chơi Hứng điểm", "Play Catch the points"), run: (d) => { d.close(); game(); return false; } }, { label: t("Đóng", "Close"), cls: "primary", value: true }] });
 }
@@ -468,7 +604,7 @@ export function game() {
   c.width = W * d; c.height = H * d; g.scale(d, d);
   const sys = system(wrap), acc = css("--color-accent"), hi = css("--point-hi"), mid = css("--point-mid"), bad = css("--color-error"), ink = css("--color-ink"), paper = css("--color-paper");
   const font = getComputedStyle(document.body).fontFamily, CAR_W = 70, CAR_Y = H - 64, TIME = 30;
-  let carX = W / 2, target = W / 2, keys = 0, items = [], score = 0, combo = 1, t0 = 0, last = 0, spawnIn = 0, shake = 0, raf = 0, over = false, floats = [];
+  let hitRed = false, carX = W / 2, target = W / 2, keys = 0, items = [], score = 0, combo = 1, t0 = 0, last = 0, spawnIn = 0, shake = 0, raf = 0, over = false, floats = [];
   const shape = (good) => { const n = good ? 26 : 18, bw = rnd(22, 40), bh = rnd(14, 26); return Array.from({ length: n }, () => good ? [rnd(-bw / 2, bw / 2), rnd(-bh / 2, bh / 2) * (Math.random() < 0.7 ? 1 : 0.3)] : [rnd(-24, 24), rnd(-24, 24)]); };
   function spawn(sec) { const good = Math.random() < 0.72; items.push({ x: rnd(40, W - 40), y: -30, v: rnd(150, 240) + sec * 7, good, pts: shape(good), spin: rnd(-1, 1) }); }
   const say = (text, x, y, col) => floats.push({ text, x, y, col, age: 0 });
@@ -494,7 +630,7 @@ export function game() {
       if (!over && it.y > CAR_Y - 18 && it.y < CAR_Y + 14 && Math.abs(it.x - carX) < CAR_W / 2 + 14) {
         it.dead = true;
         if (it.good) { score += combo; say(`+${combo}`, it.x, it.y - 20, acc); combo = Math.min(5, combo + 1); sys.add(Array.from({ length: 30 }, () => { const a = rnd(Math.PI, TAU); return { x: it.x, y: it.y, vx: Math.cos(a) * rnd(80, 260), vy: Math.sin(a) * rnd(80, 260), grav: 500, s: 2.4, life: rnd(0.5, 0.9), color: Math.random() < 0.5 ? acc : hi }; })); }
-        else { score = Math.max(0, score - 3); combo = 1; shake = 1; say("−3", it.x, it.y - 20, bad); sys.add(Array.from({ length: 24 }, () => { const a = rnd(0, TAU); return { x: it.x, y: it.y, vx: Math.cos(a) * rnd(60, 220), vy: Math.sin(a) * rnd(60, 220), s: 2.2, life: rnd(0.3, 0.6), color: bad, flicker: true }; })); }
+        else { score = Math.max(0, score - 3); combo = 1; hitRed = true; shake = 1; say("−3", it.x, it.y - 20, bad); sys.add(Array.from({ length: 24 }, () => { const a = rnd(0, TAU); return { x: it.x, y: it.y, vx: Math.cos(a) * rnd(60, 220), vy: Math.sin(a) * rnd(60, 220), s: 2.2, life: rnd(0.3, 0.6), color: bad, flicker: true }; })); }
       } else if (it.y > H + 30) { it.dead = true; if (it.good && !over) combo = 1; }
     }
     items = items.filter((x) => !x.dead);
@@ -514,7 +650,7 @@ export function game() {
   function end() {
     over = true;
     const best = Math.max(score, stats().game || 0), first = score > (stats().game || 0);
-    tally("game", score, "max");
+    tally("game", score, "max"); tally("plays"); if (score && !hitRed) tally("clean");
     const card = el("div", { class: "game-end" }, el("b", { text: t("Hết giờ!", "Time!") }), el("p", { text: t("Bạn hứng được {n} điểm.", "You caught {n} points.", { n: score }) }),
       el("p", { class: "meta", text: first && score ? t("Kỷ lục mới trên máy này.", "New best on this machine.") : t("Kỷ lục: {b}", "Best: {b}", { b: best }) }),
       el("div", { class: "row" }, btn({ label: t("Chơi lại", "Play again"), cls: "primary", onclick: () => { quit(); game(); } }), btn({ label: t("Đóng", "Close"), onclick: quit })));

@@ -25,6 +25,8 @@
   /* bóng và mặt sáng của khối low poly trên canvas (độ đậm đặt bằng globalAlpha) */
   --shade: oklch(0% 0 0); --lit: oklch(100% 0 0); --edge-shade: oklch(0% 0 0 / 0.28);
   --hairline-plate: var(--color-paper-2); --hairline-hi: var(--color-focus); --hairline-edge: var(--color-muted); --hairline-mid: var(--color-rule-2); --hairline-lo: var(--color-rule);
+  /* huy hiệu của Scene Studio: bốn hạng (fun.js) */
+  --medal-bronze: oklch(70% 0.11 55); --medal-silver: oklch(84% 0.015 250); --medal-gold: oklch(85% 0.15 90); --medal-diamond: oklch(86% 0.09 205); --medal-ink: oklch(22% 0.02 250);
   /* tên cũ mà phần vẽ canvas trong app.html đọc bằng getComputedStyle */
   --bg: var(--color-paper); --surface: var(--color-paper-2); --fg: var(--color-ink); --muted: var(--color-muted); --line: var(--color-rule-2);
   --ok: var(--color-accent); --bad: var(--color-error); --ground: var(--point-lo); --pt: var(--point-mid); --real: var(--color-real); --on-ok: var(--color-accent-ink);
