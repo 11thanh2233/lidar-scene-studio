@@ -26,7 +26,7 @@ a = Analysis(
     datas=[(str(ROOT / "app.html"), "."), (str(ROOT / "ui"), "ui"), (str(ROOT / "scenarios"), "scenarios"), (str(ROOT / "meshes"), "meshes")] + P1P2_FILES,
     # adapters và cvatio được import trong hàm (lúc nhập dữ liệu, lúc xuất CVAT): ghi rõ cho chắc
     hiddenimports=["adapters", "cvatio", "assistant", "prompter", "support", "scenespec", "tools", "maps", "mesh", "core", "insert",
-                   "validate", "weather", "nd"] + P1P2_MODULES,
+                   "validate", "weather", "nd", "worldbake"] + P1P2_MODULES,
     # Linux dùng Qt WebEngine cho cửa sổ app nên giữ Qt; Windows (WebView2) và macOS (WKWebView) thì bỏ cho nhẹ
     excludes=["tkinter", "IPython", "pytest", "torch", "torchvision", "ultralytics"] + ([] if sys.platform.startswith("linux") else ["PyQt5", "PyQt6", "PySide2", "PySide6"]),
     noarchive=False,
