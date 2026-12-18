@@ -400,7 +400,8 @@ svg.medal.off { --m: var(--color-rule-2); } svg.medal.off .disc { fill: var(--co
 html[data-fun] .centre { position: relative; overflow: clip; }
 
 /* fun.js: the tool's own pointer, an element in the top layer (pointer() in fun.js marks what it takes over with data-nc) */
-:where(html[data-cur]) [data-nc] { cursor: none; }
+:where(html[data-cur]) [data-nc] { cursor: none !important; }   /* !important: some rules (.brand, table rows) are more specific */
+:where(html[data-cur]) :is(input:not([type=button], [type=checkbox], [type=radio], [type=range], [type=submit], [type=color], [type=file]), textarea, [contenteditable]:not([contenteditable=false])) { cursor: text; }
 .cursor { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; inline-size: 24px; block-size: 24px; }
 .cursor[data-on=false], .cursor:not([data-on]) { visibility: hidden; }
 .cursor svg { display: block; overflow: visible; transform-origin: 2px 2px; transition: scale .12s ease-out, rotate .12s ease-out; }

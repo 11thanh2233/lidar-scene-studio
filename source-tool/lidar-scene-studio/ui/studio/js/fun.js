@@ -293,10 +293,16 @@ function pointer() {
     root.setAttribute("data-cur", "");
     const el0 = e.target, top = el0.closest?.("dialog[open], :popover-open:not(.cursor)") || null;
     if (top !== layer) { layer = top; cur.hidePopover?.(); cur.showPopover?.(); }   // back on top of whatever the pointer is over
+    if (el0.closest?.(".game")) return off();   // the game hides the pointer on purpose
     const c = getComputedStyle(el0).cursor;
-    if ((c === "auto" || c === "default" || c === "pointer") && !el0.closest?.(TYPED)) { natural.set(el0, c); el0.setAttribute("data-nc", ""); }
-    else if (!(c === "none" && natural.has(el0))) return off();
-    cur.dataset.on = "true"; cur.dataset.kind = natural.get(el0) === "pointer" ? "pt" : "";
+    let kind;
+    if ((c === "auto" || c === "default" || c === "pointer") && !el0.closest?.(TYPED)) {
+      const mark = el0.tagName === "CANVAS" ? el0.parentElement : el0;   // a canvas keeps its own crosshair / grab: mark its box instead
+      natural.set(mark, c); mark.setAttribute("data-nc", ""); kind = c;
+    } else if (c === "none") {   // marked here, or inherited from a marked box (text inside a button, a heading in a panel)
+      const m = el0.closest?.("[data-nc]"); if (!m) return off(); kind = natural.get(m);
+    } else return off();
+    cur.dataset.on = "true"; cur.dataset.kind = kind === "pointer" ? "pt" : "";
     cur.style.translate = `${e.clientX - 2}px ${e.clientY - 2}px`;
     const now = performance.now(), dt = Math.max(1, now - pt), dx = e.clientX - px, v = Math.hypot(dx, e.clientY - py) / dt;
     if (Math.abs(dx) > 6 && Math.sign(dx) !== dir) { dir = Math.sign(dx); flips = [...flips.filter((x) => now - x < 700), now]; }
