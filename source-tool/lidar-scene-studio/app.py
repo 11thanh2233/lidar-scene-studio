@@ -1697,6 +1697,47 @@ def project_delete(name: str) -> dict:
     return {"deleted": name}
 
 
+# ---------------------------------------------------------------- cảnh 3D (worldbake.py, worldmodels.py)
+WORLD = {"key": None, "stage": "", "failed": None, "error": ""}   # một cảnh bake một lúc, chạy nền; giao diện hỏi lại
+WORLD_FILE = re.compile(r"ground\.jpg|height\.bin|points\.bin|colors\.bin|cam/CAM_[A-Z_]+_[0-9]{4}\.jpg")
+WORLD_MODEL = re.compile(r"[a-z_]+/[A-Za-z0-9_]+\.glb")
+WORLD_TYPES = {".jpg": "image/jpeg", ".bin": "application/octet-stream", ".glb": "model/gltf-binary"}
+KEEP = [("Cache-Control", "private, max-age=31536000, immutable")]   # địa chỉ kèm ?v=<lần bake> nên file không bao giờ đổi
+
+
+def world_dir(name: str, scene: str) -> Path:
+    ds_path(name)
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}", scene):
+        raise Oops("Tên cảnh không hợp lệ.", "Invalid scene name.")
+    return DATA / "worldcache" / Path(name).stem / scene
+
+
+def world_state(name: str, scene: str) -> dict:
+    """Cảnh 3D đã bake thì trả meta; chưa thì bake nền (khoảng nửa phút) và trả tiến độ để giao diện hỏi lại."""
+    import worldbake
+    d, key = world_dir(name, scene), f"{name}/{scene}"
+    mf = d / "meta.json"
+    if WORLD["key"] != key and mf.is_file():
+        meta = json.loads(mf.read_text(encoding="utf-8"))
+        if meta.get("version") == worldbake.VERSION:
+            return {"ready": True, "meta": meta, "v": int(mf.stat().st_mtime)}
+    if WORLD["failed"] == key:
+        WORLD["failed"] = None
+        raise Oops(f"Không dựng được cảnh 3D: {WORLD['error']}", f"Could not build the 3D scene: {WORLD['error']}")
+    if WORLD["key"] is None:
+        WORLD.update(key=key, stage="", failed=None, error="")
+
+        def run():
+            try:
+                worldbake.bake(get_ds(name), scene, d, say=lambda s: WORLD.update(stage=s))
+            except Exception as e:
+                support.log_exception("server", f"worldbake {key}", e)
+                WORLD.update(failed=key, error=str(e))
+            WORLD["key"] = None
+        threading.Thread(target=run, daemon=True).start()
+    return {"ready": False, "stage": WORLD["stage"], "waiting": WORLD["key"] != key}
+
+
 def ui_file(rel: str) -> Path | None:
     """File tĩnh của giao diện trong ui/; chặn đường dẫn ra ngoài thư mục và đuôi lạ."""
     base = (ROOT / "ui").resolve()
@@ -1712,7 +1753,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if not any(k == "Cache-Control" for k, _ in extra):   # file của cảnh 3D đã bake tự đặt hạn lưu riêng
+            self.send_header("Cache-Control", "no-store")
         for k, v in extra:
             self.send_header(k, v)
         self.end_headers()
@@ -1870,6 +1912,17 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and a == ["trajectory"]:
                 with COMPUTE:
                     return self.send(200, make_trajectory(body))
+            if method == "GET" and a == ["world"]:
+                return self.send(200, world_state(q.get("dataset", [""])[0], q.get("scene", [""])[0]))
+            if method == "GET" and a == ["world", "file"] and WORLD_FILE.fullmatch(q.get("name", [""])[0]) \
+                    and (f := world_dir(q.get("dataset", [""])[0], q.get("scene", [""])[0]) / q["name"][0]).is_file():
+                return self.send(200, f.read_bytes(), WORLD_TYPES[f.suffix], KEEP)
+            if method == "GET" and a == ["world", "models"]:
+                f = DATA / "worldmodels" / "index.json"
+                return self.send(200, json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {})
+            if method == "GET" and a == ["world", "model"] and WORLD_MODEL.fullmatch(q.get("file", [""])[0]) \
+                    and (f := DATA / "worldmodels" / q["file"][0]).is_file():
+                return self.send(200, f.read_bytes(), WORLD_TYPES[f.suffix], KEEP)
             if method == "GET" and a == ["play"]:
                 if q.get("mode") == ["none"] and q.get("weather", ["none"]) == ["none"]:
                     return self.send(200, play(q))

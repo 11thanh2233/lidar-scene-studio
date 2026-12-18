@@ -35,6 +35,8 @@
   <symbol id="x-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/></symbol>
   <symbol id="x-prev" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
   <symbol id="x-next" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="x-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol>
+  <symbol id="x-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
   <symbol id="x-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.900 7 5.5"/></symbol>
   </g>
 </svg>
@@ -47,6 +49,8 @@
     <div class="tools" id="tools"></div>
     <div class="stage" id="stage">
       <canvas id="view" aria-describedby="view-help"></canvas>
+      <canvas id="world" hidden></canvas>
+      <div class="world-ui" id="world-ui" hidden></div>
       <p class="visually-hidden" id="view-help"></p>
       <div class="badges" id="badges" aria-hidden="true"></div>
       <div class="pending" id="pending" hidden></div>

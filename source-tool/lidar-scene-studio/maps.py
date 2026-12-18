@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 from functools import lru_cache
+from itertools import groupby
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +41,17 @@ def load(root: str, location: str) -> dict:
     marks = {"road_divider": [line[d["line_token"]] for d in m["road_divider"]],   # dải phân cách giữa hai chiều
              "lane_divider": [line[d["line_token"]] for d in m["lane_divider"]],   # vạch chia làn
              "crossing": [rings(d["polygon_token"])[0] for d in m["ped_crossing"]]}  # vạch qua đường
-    return {"marks": marks, "road": [rings(t) for d in m["drivable_area"] for t in d["polygon_tokens"]],
+    # Vạch chia làn cắt theo kiểu sơn: mỗi nút của đường ghi kiểu của đoạn bắt đầu từ nó (nút cuối có bản đồ ghi, có bản đồ không).
+    # NIL là đoạn không sơn (qua giao lộ), bỏ. Dùng cho màn "Cảnh 3D".
+    toks, paint = {x["token"]: x["node_tokens"] for x in m["line"]}, []
+    for d in m["lane_divider"]:
+        kind, i = {s["node_token"]: s["segment_type"] for s in d["lane_divider_segments"]}, 0
+        for k, run in groupby(kind.get(t, "NIL") for t in toks[d["line_token"]][:-1]):
+            n = len(list(run))
+            if k != "NIL":
+                paint.append((k, line[d["line_token"]][i:i + n + 1]))
+            i += n
+    return {"marks": marks, "paint": paint, "road": [rings(t) for d in m["drivable_area"] for t in d["polygon_tokens"]],
             "walk": [rings(d["polygon_token"]) for k in ("walkway", "ped_crossing") for d in m[k]],
             "lane": lanes}
 

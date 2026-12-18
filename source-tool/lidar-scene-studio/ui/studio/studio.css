@@ -410,3 +410,32 @@ html[data-fun] .centre { position: relative; overflow: clip; }
 .cursor[data-kind=pt] svg { scale: 1.1; }
 .cursor[data-down] svg { scale: .82; rotate: -8deg; }
 .cursor[data-big] svg { scale: 2.6; transition-duration: .25s; }
+
+/* ---- 3D scene view (world.js): its own canvas over the stage, the editor's overlays and frame strip step aside */
+.app[data-world] :is(#view, .badges, .pending, .hint, .rays, .busy, .legend, .cams, .timeline) { display: none; }
+.app[data-world] .centre { grid-template-rows: auto minmax(0, 1fr); }
+.world-ui { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto auto; pointer-events: none; }
+.world-ui[hidden] { display: none; }
+.world-ui > * { pointer-events: auto; }
+.world-note { place-self: start center; margin: var(--space-sm); padding: 4px var(--space-sm); background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: var(--radius-card); font-size: 0.75rem; }
+.world-note[hidden] { display: none; }
+.world-note[data-kind=err] { color: var(--color-error); }
+.world-cams { grid-row: 2; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 2px; background: color-mix(in oklab, var(--color-paper-2) 85%, transparent); }
+.world-cams[hidden] { display: none; }
+.world-cams figure { margin: 0; position: relative; aspect-ratio: 16 / 9; background: var(--color-paper-3); overflow: hidden; }
+.world-cams img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.world-cams img:not([src]) { visibility: hidden; }
+.world-cams figcaption { position: absolute; inset: auto auto 2px 4px; font-size: 0.625rem; color: #fff; text-shadow: 0 0 3px #000; }
+.world-bar { grid-row: 3; display: flex; align-items: center; gap: var(--space-xs); padding: 4px var(--space-xs); background: var(--color-paper-2); border-block-start: 1px solid var(--color-rule); }
+.world-bar select { inline-size: auto; }
+.world-bar output { font-size: 0.75rem; color: var(--color-ink-2); min-inline-size: 7.5rem; text-align: center; }
+.world-bar button[aria-pressed=true]:not(.icon) { background: var(--color-paper-3); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.world-bar input[type=range] { --track: 4px; --thumb: 14px; --attr-min: 0; --attr-max: 20; --control-value: 0;
+  --fill: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+  flex: 1; min-inline-size: 6rem; appearance: none; block-size: 1.75rem; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.world-bar input[type=range]::-webkit-slider-runnable-track { block-size: var(--track); border-radius: 999px; background: linear-gradient(to right, var(--color-accent) var(--fill), var(--color-rule-2) var(--fill)); }
+.world-bar input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; inline-size: var(--thumb); block-size: var(--thumb); margin-block-start: calc((var(--track) - var(--thumb)) / 2); border: 0; border-radius: 50%; background: var(--color-ink); }
+.world-bar input[type=range]::-moz-range-track { block-size: var(--track); border-radius: 999px; background: var(--color-rule-2); }
+.world-bar input[type=range]::-moz-range-progress { block-size: var(--track); border-radius: 999px; background: var(--color-accent); }
+.world-bar input[type=range]::-moz-range-thumb { inline-size: var(--thumb); block-size: var(--thumb); border: 0; border-radius: 50%; background: var(--color-ink); }
+.world-bar input[type=range]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

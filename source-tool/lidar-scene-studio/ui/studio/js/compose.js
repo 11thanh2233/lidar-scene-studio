@@ -6,6 +6,7 @@ import { createView } from "./view3d.js";
 import { raysThrough } from "./rays.js";
 import { renderAI } from "./ai.js";
 import { pulse, sweep, weatherFx, dissolve, tally } from "./fun.js";
+import { initWorld } from "./world.js";
 
 export const CODE = {
   E1_overlap: t("chồng lên vật khác", "overlaps another object"), E2_off_road: t("không nằm trọn trên vùng lái được", "not fully on the drivable area"), E3_float: t("lơ lửng", "floating"),
@@ -56,7 +57,7 @@ export function library() {
   return out;
 }
 const clamp = (v) => Math.max(-59.5, Math.min(59.5, v));
-let view, rightTabs, leftTabs;
+let view, rightTabs, leftTabs, world;
 
 /* ---- objects on screen: placement + what the engine made of it */
 export function objects() {
@@ -153,6 +154,7 @@ export const act = {
   zones() { S.view.zones = !S.view.zones; emit("viewopts"); syncView(); },
   cams() { S.view.cams = !S.view.cams; store.set("studio.cams", S.view.cams ? "1" : "0"); emit("viewopts"); renderCams(); },
   rays() { S.view.rays = !S.view.rays; emit("viewopts"); drawRays(); },
+  world() { world.toggle(); },
   keepAll: () => { if (pendingAll().length) { sweep(document.getElementById("stage")); tally("keep"); } resolvePending(true); }, dropAll: () => resolvePending(false),
   clearFrame() { const ids = picks().map((p) => p.id); if (ids.length) dissolve([...document.querySelectorAll("#badges b")]); if (ids.length) { removePicks(ids, t("xoá hết vật trong frame", "clear the frame")); tally("delete", ids.length); } },
 };
@@ -198,18 +200,20 @@ function renderTools() {
     cams: btn({ icon: "x-camera", title: t("Ảnh camera", "Camera images"), keys: "K", pressed: false, onclick: act.cams }),
     rays: btn({ icon: "x-rays", title: t("Tia quét qua vật đang chọn", "Scan rays through the selected object"), keys: "X", pressed: false, onclick: act.rays }),
     home: btn({ icon: "x-focus", title: t("Về vật đang chọn / toàn cảnh", "Frame selection / whole scene"), keys: "F", onclick: act.focus }),
+    world: btn({ icon: "x-persp", label: t("Cảnh 3D", "3D scene"), title: t("Phát lại cả cảnh dựng 3D từ ảnh camera và LiDAR", "Play back the whole scene, rebuilt in 3D from the camera images and LiDAR"), keys: "G", pressed: false, onclick: act.world }),
     undo: btn({ icon: "x-undo", title: t("Hoàn tác", "Undo"), keys: "Mod+Z", onclick: () => undo() }),
     redo: btn({ icon: "x-redo", title: t("Làm lại", "Redo"), keys: "Mod+Shift+Z", onclick: () => undo(true) }),
   };
   for (const k of ["select", "place", "path", "top", "compare", "zones", "cams", "rays", "home", "undo", "redo"]) b[k].classList.add(k === "place" ? "ghost" : "ghost", ...(k === "place" ? [] : ["icon"]));
+  b.world.classList.add("ghost");
   clear(host, el("div", { role: "toolbar", "aria-label": t("Công cụ", "Tools"), class: "row", style: "gap:4px; flex:1" },
     el("div", { role: "group", "aria-label": t("Công cụ", "Tools") }, b.select, b.place, cls, b.path), sep(),
     el("div", { role: "group", "aria-label": t("Kiểu xem", "View") }, b.top, b.compare, b.zones, b.cams, b.rays, b.home), sep(),
-    el("div", { role: "group", "aria-label": t("Lịch sử", "History") }, b.undo, b.redo)));
+    el("div", { role: "group", "aria-label": t("Lịch sử", "History") }, b.undo, b.redo), sep(), b.world));
   roving(host.firstChild);
   const sync = () => {
     for (const k of ["select", "place", "path"]) b[k].setAttribute("aria-pressed", String(S.tool === k));
-    b.top.setAttribute("aria-pressed", String(S.view.top)); b.compare.setAttribute("aria-pressed", String(S.view.compare)); b.zones.setAttribute("aria-pressed", String(S.view.zones)); b.cams.setAttribute("aria-pressed", String(S.view.cams)); b.rays.setAttribute("aria-pressed", String(S.view.rays));
+    b.top.setAttribute("aria-pressed", String(S.view.top)); b.compare.setAttribute("aria-pressed", String(S.view.compare)); b.zones.setAttribute("aria-pressed", String(S.view.zones)); b.cams.setAttribute("aria-pressed", String(S.view.cams)); b.rays.setAttribute("aria-pressed", String(S.view.rays)); b.world.setAttribute("aria-pressed", String(!!S.view.world));
     setDisabled(b.undo, !S.hist.length); setDisabled(b.redo, !S.redo.length);
     b.undo.title = t("Hoàn tác", "Undo") + (S.hist.length ? `: ${S.hist.at(-1).label}` : "") + ` (${keyLabel("Mod+Z")})`;
     if (cls.value !== S.label) { clear(cls, allLabels().map((l) => el("option", { value: l, text: nameOf(l) }))); cls.value = S.label; }
@@ -554,9 +558,10 @@ export function initCompose() {
   on("select", () => { view.setSelection(S.sel); drawRays(); });
   on("frame", drawRays); on("mode", drawRays);
   initRays(document.getElementById("rays"));
+  world = initWorld({ onPlace: place });
   on("tool", () => { view.setTool(S.tool, S.label); syncView(); });
   on("dataset", () => view.setForward(S.flip ? -1 : 1));
   on("theme", () => view.retheme());
-  return { view, leftTabs, rightTabs, syncView };
+  return { view, leftTabs, rightTabs, syncView, world };
 }
 export const getView = () => view;
