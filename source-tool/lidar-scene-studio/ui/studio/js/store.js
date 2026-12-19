@@ -139,7 +139,7 @@ export const wire = (p) => {
 };
 /* Results by query. A query names the frame, its placements, the seed and the weather, and the engine gives the same answer for the same
    query, so going back to a frame (or undo, redo) shows at once instead of asking the server again. Each entry is { p: promise, v: value once loaded }. */
-const cache = new Map(), CACHE_MAX = 40;   // about 1 MB each
+const cache = new Map(), CACHE_MAX = 64;   // about 1 MB each; more than the longest scene (41 frames), or a looping playback evicts each frame just before it comes round again
 const ask = (query, low) => api("play?" + query, undefined, low).then((r) => {
   const mm = (b64) => Float32Array.from(new Int16Array(bytes(b64).buffer), (v) => v / 1000);   // true z of each point, sent in millimetres
   const { after, before, zones, z, ...rest } = r;
@@ -155,6 +155,10 @@ function load(query, low = false, first = null) {   // first: an answer already 
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return e.p;
 }
+/* Playback: fill the cache with these frames in order, one request at a time (the server computes one at a time); a new call drops the old list. */
+let filling = 0;
+export async function preload(fids) { const my = ++filling; for (const fid of fids) { if (my !== filling) return; await load(playQuery(fid), true).catch(() => {}); } }
+export const loaded = (fid) => !!cache.get(playQuery(fid))?.v;
 export const forget = (query) => cache.delete(query);   // the server no longer has what this result points to (P1–P2 keeps only a few camera snapshots)
 
 /* Load the next frame in the direction of travel while the user looks at this one.

@@ -1,12 +1,12 @@
 /* compose.js: the editing workspace around the viewport: toolbar, scene browser, library, object list, inspector, environment,
    camera strip and timeline. Every edit goes through store.commit, so manual work and AI proposals share one history. */
-import { S, on, emit, api, fail, forget, picks, selected, outcome, addPick, patchPick, removePicks, select, gotoFrame, stepFrame, commit, undo, resolvePending, pendingAll, frameOf, wire, newId, scheduleCompute, classOf, sized } from "./store.js";
+import { S, on, emit, api, fail, forget, preload, loaded, picks, selected, outcome, addPick, patchPick, removePicks, select, gotoFrame, stepFrame, commit, undo, resolvePending, pendingAll, frameOf, wire, newId, scheduleCompute, classOf, sized } from "./store.js";
 import { el, clear, btn, icon, t, fmt, tabs, roving, field, toast, say, dialog, setDisabled, store, keyLabel } from "./ui.js";
 import { createView } from "./view3d.js";
 import { raysThrough } from "./rays.js";
 import { renderAI } from "./ai.js";
 import { pulse, sweep, weatherFx, dissolve, tally } from "./fun.js";
-import { initWorld } from "./world.js";
+import { initWorld, toScene, toEditor } from "./world.js";
 
 export const CODE = {
   E1_overlap: t("chồng lên vật khác", "overlaps another object"), E2_off_road: t("không nằm trọn trên vùng lái được", "not fully on the drivable area"), E3_float: t("lơ lửng", "floating"),
@@ -532,29 +532,51 @@ async function renderCams() {
 }
 
 /* ---- timeline */
-/* Point cloud playback: one keyframe every half second (nuScenes keyframes are 2 Hz), back to the first after the last.
-   A step waits while the engine is still computing the frame on screen. */
-let playT = 0;
-function playPC(on = !playT) {
-  clearTimeout(playT); playT = 0;
-  const step = () => {
-    playT = setTimeout(() => {
-      const fr = frameOf(S.fid);
-      if (fr && !S.computing) { const same = S.frames.filter((f) => f.group === fr.group); gotoFrame((same[same.findIndex((f) => f.id === S.fid) + 1] || same[0]).id); }
-      step();
-    }, 500);
+/* Point cloud playback, looping. The scene's keyframes (2 Hz in nuScenes) are loaded ahead into the cache, and a frame not loaded yet holds
+   the clock. When the scene has been baked for the 3D view, the camera also glides with the ego vehicle between two keyframes, along their
+   poses, as the 3D view does: the picture moves at the screen's rate instead of in half-second jumps. Without it the frames just step. */
+let playing = false, raf = 0;
+const lerpPose = (A, B, u) => {   // translation straight, rotation rows blended then made orthonormal again
+  const m = A.map((v, j) => v + (B[j] - v) * u), n = (o) => { const l = Math.hypot(m[o], m[o + 1], m[o + 2]); m[o] /= l; m[o + 1] /= l; m[o + 2] /= l; };
+  n(0); const d = m[0] * m[3] + m[1] * m[4] + m[2] * m[5]; m[3] -= d * m[0]; m[4] -= d * m[1]; m[5] -= d * m[2]; n(3);
+  m[6] = m[1] * m[5] - m[2] * m[4]; m[7] = m[2] * m[3] - m[0] * m[5]; m[8] = m[0] * m[4] - m[1] * m[3];
+  return m;
+};
+async function playPC(on = !playing) {
+  cancelAnimationFrame(raf); playing = on; emit("pcplay");
+  const fr = frameOf(S.fid); if (!on || !fr) return;
+  const same = S.frames.filter((f) => f.group === fr.group), i0 = same.findIndex((f) => f.id === S.fid);
+  preload([...same.slice(i0 + 1), ...same.slice(0, i0)].map((f) => f.id));
+  const w = await api(`world?dataset=${encodeURIComponent(S.dataset)}&scene=${encodeURIComponent(fr.group)}`).catch(() => null);
+  if (!playing || frameOf(S.fid)?.group !== fr.group) return;
+  const keys = w?.ready ? w.meta.frames : same.map((f, i) => ({ id: f.id, t: i / 2 }));
+  const end = keys.at(-1).t + 0.5, at = (fid) => keys.find((f) => f.id === fid);
+  let s = at(S.fid)?.t ?? 0, mine = S.fid, last = performance.now(), prev = null;
+  const step = (now) => {
+    if (!playing) return;
+    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    if (S.fid !== mine) { s = at(S.fid)?.t ?? s; mine = S.fid; prev = null; }   // the user picked a frame: play on from there
+    const k = keys.reduce((a, b) => (Math.abs(b.t - s) < Math.abs(a.t - s) ? b : a));
+    if (k.id !== S.fid && loaded(k.id)) { gotoFrame(k.id); mine = S.fid; }
+    if (k.id === S.fid) s = (s + dt) % end;
+    const M = at(S.fid)?.pose;
+    if (M) {   // keep the camera where it was relative to the ego vehicle, which has moved on along the interpolated pose
+      const a = keys.findLast((f) => f.t <= s) || keys[0], b = keys[keys.indexOf(a) + 1] || a, P = lerpPose(a.pose, b.pose, b === a ? 0 : Math.min(1, (s - a.t) / (b.t - a.t)));
+      if (prev) { const c = view.getCam(), move = (q) => toEditor(M, toScene(P, toEditor(prev.P, toScene(prev.M, q)))); view.setCam(move(c.p), move(c.t)); }
+      prev = { P, M };
+    }
+    raf = requestAnimationFrame(step);
   };
-  if (on) step();
-  emit("pcplay");
+  raf = requestAnimationFrame(step);
 }
 function renderTimeline() {
   const host = document.getElementById("timeline"), ticks = el("div", { class: "ticks", role: "group", "aria-label": t("Các frame của cảnh", "Frames of the scene") }), label = el("span", { class: "num muted" });
   const playB = btn({ icon: "x-play", cls: "ghost icon", title: t("Phát", "Play"), keys: "Space", onclick: () => playPC() });
   on("pcplay", () => {   // a play button that becomes a pause button: the name says what a press does, so no aria-pressed
-    const name = playT ? t("Dừng", "Pause") : t("Phát", "Play");
-    playB.querySelector("use").setAttribute("href", playT ? "#x-pause" : "#x-play"); playB.title = `${name} (Space)`; playB.setAttribute("aria-label", name);
+    const name = playing ? t("Dừng", "Pause") : t("Phát", "Play");
+    playB.querySelector("use").setAttribute("href", playing ? "#x-pause" : "#x-play"); playB.title = `${name} (Space)`; playB.setAttribute("aria-label", name);
   });
-  for (const ev of ["mode", "dataset", "viewopts"]) on(ev, () => { if (playT && (S.mode !== "compose" || ev === "dataset" || S.view.world)) playPC(false); });
+  for (const ev of ["mode", "dataset", "viewopts"]) on(ev, () => { if (playing && (S.mode !== "compose" || ev === "dataset" || S.view.world)) playPC(false); });
   clear(host, btn({ icon: "x-prev", cls: "ghost icon", title: t("Frame trước", "Previous frame"), keys: "←", onclick: () => stepFrame(-1) }), playB, btn({ icon: "x-next", cls: "ghost icon", title: t("Frame sau", "Next frame"), keys: "→", onclick: () => stepFrame(1) }), ticks, label);
   function draw() {
     const fr = frameOf(S.fid); if (!fr) return clear(ticks);

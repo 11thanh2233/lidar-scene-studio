@@ -5,6 +5,10 @@ import { el, clear, btn, t, fmt, say, LANG } from "./ui.js";
 
 const CAMS = ["CAM_FRONT_LEFT", "CAM_FRONT", "CAM_FRONT_RIGHT", "CAM_BACK_LEFT", "CAM_BACK", "CAM_BACK_RIGHT"];
 const MODES = [false, "full", "split"];
+/* frame.pose (worldbake) takes a keyframe's LiDAR coordinates to scene coordinates; the editor draws z as height above the ground, and the
+   sensor sits pose[11] above the scene's ground. */
+export const toScene = (M, [x, y, z]) => { z -= M[11]; return [M[0] * x + M[1] * y + M[2] * z + M[9], M[3] * x + M[4] * y + M[5] * z + M[10], M[6] * x + M[7] * y + M[8] * z + M[11]]; };
+export const toEditor = (M, [x, y, z]) => { x -= M[9]; y -= M[10]; z -= M[11]; return [M[0] * x + M[3] * y + M[6] * z, M[1] * x + M[4] * y + M[7] * z, M[2] * x + M[5] * y + M[8] * z + M[11]]; };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor(s * 10 % 10)}`;
 
 export function initWorld({ onPlace, view }) {
@@ -94,12 +98,8 @@ export function initWorld({ onPlace, view }) {
     onPlace(M[0] * dx + M[3] * dy + M[6] * dz, M[1] * dx + M[4] * dy + M[7] * dz, null);
   });
 
-  /* ---- split view: one camera for both sides
-     The editor draws the open keyframe in its LiDAR frame with z = height above the ground; frame.pose (worldbake) takes LiDAR
-     to scene coordinates, and the sensor sits pose[11] above the scene's ground. Whichever side moved is copied to the other. */
+  /* ---- split view: one camera for both sides, through the open keyframe's pose; whichever side moved is copied to the other */
   let echo = false;
-  const toScene = (M, [x, y, z]) => { z -= M[11]; return [M[0] * x + M[1] * y + M[2] * z + M[9], M[3] * x + M[4] * y + M[5] * z + M[10], M[6] * x + M[7] * y + M[8] * z + M[11]]; };
-  const toEditor = (M, [x, y, z]) => { x -= M[9]; y -= M[10]; z -= M[11]; return [M[0] * x + M[3] * y + M[6] * z, M[1] * x + M[4] * y + M[7] * z, M[2] * x + M[5] * y + M[8] * z + M[11]]; };
   function link(from) {
     if (echo || S.view.world !== "split" || !world?.loaded || !meta) return;
     const M = meta.frames.find((f) => f.id === S.fid)?.pose; if (!M) return;
