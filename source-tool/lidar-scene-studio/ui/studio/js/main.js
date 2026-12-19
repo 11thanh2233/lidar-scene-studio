@@ -372,7 +372,7 @@ function onKey(e) {
   if (k === "F1") { e.preventDefault(); return tour(); }
   if (S.mode === "review") { if (reviewKey(e, k)) e.preventDefault(); return; }
   if (S.mode !== "compose") return;
-  if (S.view.world && !k.startsWith("Arrow") && !(/^[pv1-9]$/.test(k) && !mod && !e.altKey)) {   // 3D scene: Space plays, Esc leaves; arrows step frames; P, V and 1–9 still choose what a click places; nothing else edits the hidden editor
+  if (S.view.world === "full" && !k.startsWith("Arrow") && !(/^[pv1-9]$/.test(k) && !mod && !e.altKey)) {   // 3D scene alone: G switches mode, Space plays, Esc leaves; arrows step frames; P, V and 1–9 still choose what a click places; nothing else edits the hidden editor
     if (!mod && !e.altKey && !(k === " " && e.target.closest?.("button, a, summary")) && compose.world.key(k)) e.preventDefault();
     return;
   }
@@ -380,12 +380,13 @@ function onKey(e) {
   if (mod && k === "Enter") { e.preventDefault(); return pendingAll().length && act.keepAll(); }
   if (mod || e.altKey) return;
   const step = e.shiftKey ? 1 : 0.25, turn = e.shiftKey ? 15 : 5;
-  const map = { v: () => act.tool("select"), p: () => act.tool("place"), l: () => act.tool("path"), t: act.top, z: act.zones, k: act.cams, x: act.rays, f: act.focus, g: act.world, c: () => { if (!e.repeat) act.compare(true); },
+  const map = { v: () => act.tool("select"), p: () => act.tool("place"), l: () => act.tool("path"), t: act.top, z: act.zones, k: act.cams, x: act.rays, f: act.focus, g: act.world, " ": act.play, c: () => { if (!e.repeat) act.compare(true); },
     w: () => act.nudge(step, 0), s: () => act.nudge(-step, 0), a: () => act.nudge(0, step), d: () => act.nudge(0, -step), q: () => act.rotate(turn), e: () => act.rotate(-turn),
     n: () => e.shiftKey && act.copyNext(), Delete: act.del, Backspace: act.del, ArrowLeft: () => stepFrame(-1), ArrowRight: () => stepFrame(1), "[": () => act.cycle(-1), "]": () => act.cycle(1),
     "/": () => { compose.leftTabs.show("ai"); focusPrompt(); }, Escape: () => { if (S.tool !== "select") act.tool("select"); else if (S.sel) emitSelect(null); } };
   if (/^[1-9]$/.test(k)) { const g = library()[Number(k) - 1]; if (g) act.label(g.label); return; }   // same order as the Library
   if (k.startsWith("Arrow") && e.target.closest?.("[focusgroup], [role=toolbar], [role=tablist], .ticks")) return;   // arrows move inside the toolbar or tab list
+  if (k === " " && e.target.closest?.("button, a, summary, input, select")) return;   // Space presses the focused control; elsewhere it plays
   if (Object.hasOwn(map, k)) { e.preventDefault(); map[k](); }
 }
 const emitSelect = (id) => { S.sel = id; emit("select"); };
@@ -400,7 +401,7 @@ function commands() {
     [t("Hoàn tác", "Undo"), "Mod+Z", () => undo()], [t("Làm lại", "Redo"), "Mod+Shift+Z", () => undo(true)],
     [t("Nhân bản vật đang chọn", "Duplicate selection"), "Mod+D", act.duplicate], [t("Chép vật sang frame sau", "Copy object to the next frame"), "Shift+N", act.copyNext], [t("Xoá vật đang chọn", "Delete selection"), "Del", act.del],
     [t("Xoá hết vật trong frame", "Clear the frame"), "", act.clearFrame], [t("Giữ mọi đề xuất của AI", "Keep every AI proposal"), "Mod+Enter", act.keepAll], [t("Bỏ mọi đề xuất của AI", "Discard every AI proposal"), "", act.dropAll],
-    [t("Xem: 3D / từ trên", "View: 3D / top"), "T", act.top], [t("Xem: tô vùng đặt được", "View: placeable areas"), "Z", act.zones], [t("Xem: ảnh camera", "View: camera images"), "K", act.cams], [t("Xem: tia quét qua vật đang chọn", "View: scan rays through the selected object"), "X", act.rays], [t("Xem: về toàn cảnh", "View: frame all"), "F", act.focus], [t("Xem: cảnh 3D dựng từ camera", "View: 3D scene rebuilt from the cameras"), "G", act.world],
+    [t("Xem: 3D / từ trên", "View: 3D / top"), "T", act.top], [t("Xem: tô vùng đặt được", "View: placeable areas"), "Z", act.zones], [t("Xem: ảnh camera", "View: camera images"), "K", act.cams], [t("Xem: tia quét qua vật đang chọn", "View: scan rays through the selected object"), "X", act.rays], [t("Xem: về toàn cảnh", "View: frame all"), "F", act.focus], [t("Xem: đổi point cloud / cảnh 3D / chia đôi", "View: switch point cloud / 3D scene / split"), "G", act.world], [t("Phát / dừng", "Play / pause"), "Space", act.play],
     [t("Dự án mới", "New project"), "", async () => { await save(); newDoc(); setMode("compose"); }], [t("Mở dự án…", "Open project…"), "", openProjects], [t("Thêm bộ dữ liệu…", "Add dataset…"), "", openImport], [t("Tải dữ liệu có sẵn…", "Download ready-made data…"), "", openData],
     [t("Cài đặt", "Settings"), "Mod+,", openSettings], [t("Nhật ký lỗi", "Error log"), "", openErrors], [t("Màn quét radar (hiệu ứng vui)", "Radar sweep (playful effect)"), "", () => radar()], [t("Huy hiệu", "Badges"), "", openBadges], [t("Trò chơi: Hứng điểm", "Game: Catch the points"), "", game], [t("Phím tắt", "Keyboard shortcuts"), "?", openShortcuts], [t("Hướng dẫn nhanh", "Quick guide"), "F1", tour], [t("Đổi giao diện sáng / tối", "Toggle light / dark theme"), "", toggleTheme],
     ...S.datasets.filter((d) => d.name !== S.dataset).map((d) => [t("Bộ dữ liệu: ", "Dataset: ") + d.name.replace(/\.json$/, ""), "", () => switchDataset(d.name).catch(fail)]),

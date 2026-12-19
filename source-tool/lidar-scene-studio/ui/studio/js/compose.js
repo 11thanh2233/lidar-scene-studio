@@ -154,7 +154,8 @@ export const act = {
   zones() { S.view.zones = !S.view.zones; emit("viewopts"); syncView(); },
   cams() { S.view.cams = !S.view.cams; store.set("studio.cams", S.view.cams ? "1" : "0"); emit("viewopts"); renderCams(); },
   rays() { S.view.rays = !S.view.rays; emit("viewopts"); drawRays(); },
-  world() { world.toggle(); },
+  world() { world.cycle(); },
+  play() { if (S.view.world) world.play(); else playPC(); },
   keepAll: () => { if (pendingAll().length) { sweep(document.getElementById("stage")); tally("keep"); } resolvePending(true); }, dropAll: () => resolvePending(false),
   clearFrame() { const ids = picks().map((p) => p.id); if (ids.length) dissolve([...document.querySelectorAll("#badges b")]); if (ids.length) { removePicks(ids, t("xoá hết vật trong frame", "clear the frame")); tally("delete", ids.length); } },
 };
@@ -225,20 +226,23 @@ function renderTools() {
     cams: btn({ icon: "x-camera", title: t("Ảnh camera", "Camera images"), keys: "K", pressed: false, onclick: act.cams }),
     rays: btn({ icon: "x-rays", title: t("Tia quét qua vật đang chọn", "Scan rays through the selected object"), keys: "X", pressed: false, onclick: act.rays }),
     home: btn({ icon: "x-focus", title: t("Về vật đang chọn / toàn cảnh", "Frame selection / whole scene"), keys: "F", onclick: act.focus }),
-    world: btn({ icon: "x-persp", label: t("Cảnh 3D", "3D scene"), title: t("Phát lại cả cảnh dựng 3D từ ảnh camera và LiDAR", "Play back the whole scene, rebuilt in 3D from the camera images and LiDAR"), keys: "G", pressed: false, onclick: act.world }),
+    pc: btn({ label: "Point cloud", title: t("Chỉ point cloud, để chỉnh sửa. G đổi chế độ", "Point cloud only, for editing. G switches mode"), pressed: true, onclick: () => world.set(false) }),
+    world: btn({ icon: "x-persp", label: t("Cảnh 3D", "3D scene"), title: t("Phát lại cả cảnh dựng 3D từ ảnh camera và LiDAR. G đổi chế độ", "Play back the whole scene, rebuilt in 3D from the camera images and LiDAR. G switches mode"), pressed: false, onclick: () => world.set("full") }),
+    split: btn({ icon: "x-compare", label: t("Chia đôi", "Split"), title: t("Nửa trái point cloud, nửa phải cảnh 3D, phát cùng nhau. G đổi chế độ", "Point cloud on the left, 3D scene on the right, played together. G switches mode"), pressed: false, onclick: () => world.set("split") }),
     undo: btn({ icon: "x-undo", title: t("Hoàn tác", "Undo"), keys: "Mod+Z", onclick: () => undo() }),
     redo: btn({ icon: "x-redo", title: t("Làm lại", "Redo"), keys: "Mod+Shift+Z", onclick: () => undo(true) }),
   };
   for (const k of ["select", "place", "path", "top", "compare", "zones", "cams", "rays", "home", "undo", "redo"]) b[k].classList.add(k === "place" ? "ghost" : "ghost", ...(k === "place" ? [] : ["icon"]));
-  b.world.classList.add("ghost");
+  for (const k of ["pc", "world", "split"]) b[k].classList.add("ghost");
   clear(host, el("div", { role: "toolbar", "aria-label": t("Công cụ", "Tools"), class: "row", style: "gap:4px; flex:1" },
     el("div", { role: "group", "aria-label": t("Công cụ", "Tools") }, b.select, b.place, cls, b.path), sep(),
     el("div", { role: "group", "aria-label": t("Kiểu xem", "View") }, b.top, b.compare, b.zones, b.cams, b.rays, b.home), sep(),
-    el("div", { role: "group", "aria-label": t("Lịch sử", "History") }, b.undo, b.redo), sep(), b.world));
+    el("div", { role: "group", "aria-label": t("Lịch sử", "History") }, b.undo, b.redo), sep(),
+    el("div", { role: "group", "aria-label": t("Chế độ xem", "View mode") }, b.pc, b.world, b.split)));
   roving(host.firstChild);
   const sync = () => {
     for (const k of ["select", "place", "path"]) b[k].setAttribute("aria-pressed", String(S.tool === k));
-    b.top.setAttribute("aria-pressed", String(S.view.top)); b.compare.setAttribute("aria-pressed", String(S.view.compare)); b.zones.setAttribute("aria-pressed", String(S.view.zones)); b.cams.setAttribute("aria-pressed", String(S.view.cams)); b.rays.setAttribute("aria-pressed", String(S.view.rays)); b.world.setAttribute("aria-pressed", String(!!S.view.world));
+    b.top.setAttribute("aria-pressed", String(S.view.top)); b.compare.setAttribute("aria-pressed", String(S.view.compare)); b.zones.setAttribute("aria-pressed", String(S.view.zones)); b.cams.setAttribute("aria-pressed", String(S.view.cams)); b.rays.setAttribute("aria-pressed", String(S.view.rays)); b.pc.setAttribute("aria-pressed", String(!S.view.world)); b.world.setAttribute("aria-pressed", String(S.view.world === "full")); b.split.setAttribute("aria-pressed", String(S.view.world === "split"));
     setDisabled(b.undo, !S.hist.length); setDisabled(b.redo, !S.redo.length);
     b.undo.title = t("Hoàn tác", "Undo") + (S.hist.length ? `: ${S.hist.at(-1).label}` : "") + ` (${keyLabel("Mod+Z")})`;
     if (cls.value !== S.label) { clear(cls, allLabels().map((l) => el("option", { value: l, text: nameOf(l) }))); cls.value = S.label; }
@@ -528,9 +532,30 @@ async function renderCams() {
 }
 
 /* ---- timeline */
+/* Point cloud playback: one keyframe every half second (nuScenes keyframes are 2 Hz), back to the first after the last.
+   A step waits while the engine is still computing the frame on screen. */
+let playT = 0;
+function playPC(on = !playT) {
+  clearTimeout(playT); playT = 0;
+  const step = () => {
+    playT = setTimeout(() => {
+      const fr = frameOf(S.fid);
+      if (fr && !S.computing) { const same = S.frames.filter((f) => f.group === fr.group); gotoFrame((same[same.findIndex((f) => f.id === S.fid) + 1] || same[0]).id); }
+      step();
+    }, 500);
+  };
+  if (on) step();
+  emit("pcplay");
+}
 function renderTimeline() {
   const host = document.getElementById("timeline"), ticks = el("div", { class: "ticks", role: "group", "aria-label": t("Các frame của cảnh", "Frames of the scene") }), label = el("span", { class: "num muted" });
-  clear(host, btn({ icon: "x-prev", cls: "ghost icon", title: t("Frame trước", "Previous frame"), keys: "←", onclick: () => stepFrame(-1) }), btn({ icon: "x-next", cls: "ghost icon", title: t("Frame sau", "Next frame"), keys: "→", onclick: () => stepFrame(1) }), ticks, label);
+  const playB = btn({ icon: "x-play", cls: "ghost icon", title: t("Phát", "Play"), keys: "Space", onclick: () => playPC() });
+  on("pcplay", () => {   // a play button that becomes a pause button: the name says what a press does, so no aria-pressed
+    const name = playT ? t("Dừng", "Pause") : t("Phát", "Play");
+    playB.querySelector("use").setAttribute("href", playT ? "#x-pause" : "#x-play"); playB.title = `${name} (Space)`; playB.setAttribute("aria-label", name);
+  });
+  for (const ev of ["mode", "dataset", "viewopts"]) on(ev, () => { if (playT && (S.mode !== "compose" || ev === "dataset" || S.view.world)) playPC(false); });
+  clear(host, btn({ icon: "x-prev", cls: "ghost icon", title: t("Frame trước", "Previous frame"), keys: "←", onclick: () => stepFrame(-1) }), playB, btn({ icon: "x-next", cls: "ghost icon", title: t("Frame sau", "Next frame"), keys: "→", onclick: () => stepFrame(1) }), ticks, label);
   function draw() {
     const fr = frameOf(S.fid); if (!fr) return clear(ticks);
     const same = S.frames.filter((f) => f.group === fr.group);

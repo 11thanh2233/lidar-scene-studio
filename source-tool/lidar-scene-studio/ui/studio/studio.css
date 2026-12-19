@@ -413,8 +413,19 @@ html[data-fun] .centre { position: relative; overflow: clip; }
 .cursor[data-big] svg { scale: 2.6; transition-duration: .25s; }
 
 /* ---- 3D scene view (world.js): its own canvas over the stage, the editor's overlays and frame strip step aside */
-.app[data-world] :is(#view, .badges, .pending, .hint, .rays, .busy, .legend, .cams, .timeline) { display: none; }
+.app[data-world=full] :is(#view, .badges, .pending, .hint, .rays, .busy, .legend) { display: none; }
+.app[data-world] :is(.cams, .timeline) { display: none; }   /* the 3D play bar and its six cameras stand in for both */
 .app[data-world] .centre { grid-template-rows: auto minmax(0, 1fr); }
+/* split: point cloud and its overlays in the left half, 3D scene in the right half */
+.app[data-world=split] :is(#view, .badges, .stage-empty) { inset-inline-end: 50%; inline-size: 50%; }
+.app[data-world=split] :is(#world, .world-ui) { inset-inline-start: 50%; inline-size: 50%; }
+.app[data-world=split] .world-ui { border-inline-start: 1px solid var(--color-rule); }
+.app[data-world=split] .pending { inset-inline-start: 25%; }
+.app[data-world=split] :is(.busy, .legend) { inset-inline-end: calc(50% + var(--space-sm)); }
+.app[data-world=split] .hint { max-inline-size: 30%; }
+.app[data-world=split] .rays { inline-size: min(17rem, calc(50% - 1rem)); }
+.app[data-world=split] .world-cams { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app[data-world=split] .world-bar { flex-wrap: wrap; }
 .world-ui { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto auto; pointer-events: none; }
 .world-ui[hidden] { display: none; }
 .world-ui > * { pointer-events: auto; }

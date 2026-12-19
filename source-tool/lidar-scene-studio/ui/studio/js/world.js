@@ -4,11 +4,12 @@ import { S, on, emit, api, fail, frameOf, gotoFrame, picks, outcome, classOf } f
 import { el, clear, btn, t, fmt, say, LANG } from "./ui.js";
 
 const CAMS = ["CAM_FRONT_LEFT", "CAM_FRONT", "CAM_FRONT_RIGHT", "CAM_BACK_LEFT", "CAM_BACK", "CAM_BACK_RIGHT"];
+const MODES = [false, "full", "split"];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor(s * 10 % 10)}`;
 
 export function initWorld({ onPlace }) {
   const app = document.getElementById("app"), canvas = document.getElementById("world"), ui = document.getElementById("world-ui");
-  let world = null, meta = null, key = "", base = "", poll = 0, index = null, showCams = true;
+  let world = null, meta = null, key = "", base = "", poll = 0, index = null, showCams = true, following = false;
   const note = el("p", { class: "world-note", role: "status" });
   const strip = el("div", { class: "world-cams" }), imgs = {};
   for (const c of CAMS) { imgs[c] = el("img", { alt: c.replace("CAM_", "").replace("_", " ").toLowerCase(), decoding: "async" }); strip.append(el("figure", {}, imgs[c], el("figcaption", { text: imgs[c].alt }))); }
@@ -35,6 +36,10 @@ export function initWorld({ onPlace }) {
     if (playB.dataset.on !== String(playing)) {   // a play button that becomes a pause button: the name says what a press does, so no aria-pressed
       playB.dataset.on = String(playing); playB.querySelector("use").setAttribute("href", playing ? "#x-pause" : "#x-play");
       playB.title = `${playing ? t("Dừng", "Pause") : t("Phát", "Play")} (Space)`; playB.setAttribute("aria-label", playing ? t("Dừng", "Pause") : t("Phát", "Play"));
+    }
+    if (S.view.world === "split") {   // the point cloud beside follows to the nearest keyframe, playing or scrubbing
+      const f = meta.frames.reduce((a, b) => (Math.abs(b.t - s) < Math.abs(a.t - s) ? b : a));
+      if (f.id !== S.fid) { following = true; gotoFrame(f.id); following = false; }
     }
     if (!showCams) return;
     for (const c of CAMS) {
@@ -125,11 +130,13 @@ export function initWorld({ onPlace }) {
     ask();
   }
 
-  function set(on_) {
-    if (!!S.view.world === on_) return;
-    S.view.world = on_; app.toggleAttribute("data-world", on_); canvas.hidden = ui.hidden = !on_;
-    if (on_) open();
-    else {
+  /* mode: false = point cloud only, "full" = 3D scene only, "split" = point cloud on the left, 3D scene on the right */
+  function set(mode) {
+    const was = S.view.world || false; if (was === mode) return;
+    S.view.world = mode; canvas.hidden = ui.hidden = !mode;
+    if (mode) app.dataset.world = mode; else delete app.dataset.world;
+    if (mode && !was) open();
+    else if (!mode) {
       clearTimeout(poll);
       if (world?.loaded) {   // leave the editor on the keyframe nearest to where playback stopped
         world.pause();
@@ -139,12 +146,12 @@ export function initWorld({ onPlace }) {
     }
     emit("viewopts");
   }
-  on("frame", () => { if (S.view.world && !world?.playing) open(); });
+  on("frame", () => { if (S.view.world && !world?.playing && !following) open(); });
   on("mode", () => { if (S.mode !== "compose") set(false); });
   on("dataset", () => { key = ""; set(false); });
   return {
-    toggle: () => set(!S.view.world),
-    /* Keys while the 3D scene is up. true = handled here, so the editing keys never reach the hidden editor. */
-    key(k) { if (k === " ") toggle(); else if (k === "Escape") set(false); return true; },
+    set, cycle: () => set(MODES[(MODES.indexOf(S.view.world || false) + 1) % MODES.length]), play: toggle,
+    /* Keys while the 3D scene fills the stage. true = handled here, so the editing keys never reach the hidden editor. */
+    key(k) { if (k === " ") toggle(); else if (k === "Escape") set(false); else if (k === "g") this.cycle(); return true; },
   };
 }
