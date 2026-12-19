@@ -417,8 +417,7 @@ export function createWorld(canvas, onTime) {
     if (playing) {
       const dt = Math.min((now - last) / 1000, 0.1), s = time + dt * rate; last = now;
       rain.material.uniforms.t.value += dt;
-      if (s >= meta.duration) playing = false;
-      seek(s); onTime(time, playing);
+      seek(s >= meta.duration ? 0 : s); onTime(time, playing);   // loop: past the last frame, start over
     }
     raf = playing ? requestAnimationFrame(frame) : 0;   // only now: moving the camera with the car asks for a redraw from inside seek, and that must not start a second loop
     if (resolve.visible) {
