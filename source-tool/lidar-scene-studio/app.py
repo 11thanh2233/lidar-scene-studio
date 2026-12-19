@@ -783,7 +783,8 @@ def place_zone(body: dict) -> dict:
 
 
 def make_trajectory(body: dict) -> dict:
-    """Quỹ đạo thẳng đều qua n frame liên tiếp: trả các điểm đặt tay cho từng frame, chung một mã quỹ đạo và một kích thước hộp."""
+    """Quỹ đạo thẳng đều qua n frame liên tiếp (whole: cả scene; speed: theo vận tốc m/s thay vì tới điểm cuối, xem insert.trajectory):
+    trả các điểm đặt tay cho từng frame, chung một mã quỹ đạo và một kích thước hộp."""
     name, fid, label = body.get("dataset", ""), body.get("scene", ""), str(body.get("label") or "")
     ds = get_ds(name)
     if fid not in ds["frames"]:
@@ -794,7 +795,13 @@ def make_trajectory(body: dict) -> dict:
         raise Oops("Cần điểm đầu và điểm cuối của quỹ đạo.", "A trajectory needs a start and an end point.") from None
     if not all(math.isfinite(v) and abs(v) <= VIEW_M for v in a + b) or len(a + b) != 4:
         raise Oops(f"Điểm đầu và điểm cuối phải nằm trong ô ±{VIEW_M:.0f} m.", f"Start and end must lie within ±{VIEW_M:.0f} m.")
-    pts = insert.trajectory(ds, fid, a, b, int(num(body, "n", 6, 2, 40)))
+    speed = body.get("speed")
+    if speed is not None and not (isinstance(speed, (int, float)) and not isinstance(speed, bool) and 0 < speed <= 60):
+        raise Oops("Vận tốc phải lớn hơn 0 và không quá 60 m/s.", "Speed must be above 0 and at most 60 m/s.")
+    try:
+        pts = insert.trajectory(ds, fid, a, b, int(num(body, "n", 6, 2, 40)), speed, bool(body.get("whole")))
+    except ValueError as e:
+        raise Oops(str(e), str(e)) from None
     base = picks_arg(name, [{"x": a[0], "y": a[1], "label": label, "free": body.get("free"), "pose": body.get("pose")}])[0]
     base["track"] = int(time.time() * 1000) % 10 ** 9
     if label and label not in mesh.names():  # cùng một vật thì hộp phải như nhau ở mọi frame: lấy kích thước của vật nguồn gần nhất về khoảng cách
@@ -805,7 +812,7 @@ def make_trajectory(body: dict) -> dict:
     ts = [ds["frames"][k].get("ts") for k in pts]
     secs = ts[-1] - ts[0] if len(ts) > 1 and all(v is not None for v in ts) else None
     return {"picks": keep, "frames": len(pts), "outside": len(pts) - len(keep), "seconds": secs,
-            "speed": round(math.hypot(b[0] - a[0], b[1] - a[1]) / secs, 2) if secs else None}
+            "speed": speed if speed is not None else round(math.hypot(b[0] - a[0], b[1] - a[1]) / secs, 2) if secs else None}
 
 
 def play_compute(name: str, fid: str, mode: str, wx: dict, k: int, seed: int, labels=None, picks=None):

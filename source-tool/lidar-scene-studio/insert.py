@@ -258,26 +258,36 @@ def in_frame(ds, fid: str, k: str, p) -> dict:
     return {"x": round(float(q[0]), 2), "y": round(float(q[1]), 2)}
 
 
-def trajectory(ds, fid: str, a, b, n: int) -> dict:
+def trajectory(ds, fid: str, a, b, n: int, speed: float | None = None, whole: bool = False) -> dict:
     """Vật đi thẳng đều từ a tới b (mét, hệ cảm biến của frame fid) qua n frame liên tiếp của cùng scene.
 
     Trả {id frame: {x, y, yaw}} trong hệ cảm biến của từng frame: vị trí nội suy trong hệ toàn cục theo thời gian, nên
     chuyển động của xe mang cảm biến đã được bù. Cần pose của từng frame (và ts; thiếu ts thì coi các frame cách đều).
+    whole: lấy mọi frame của scene (kể cả các frame trước fid) thay cho n frame kể từ fid; vật ở a tại frame đầu, ở b tại frame cuối.
+    speed (m/s): đặt theo vận tốc. Vật ở a tại frame fid và đi theo hướng a→b với vận tốc này; b chỉ cho hướng. Cần ts.
     """
     f0 = ds["frames"][fid]
     if "pose" not in f0:
         raise ValueError("Bộ dữ liệu này không có pose của xe nên chưa nội suy được quỹ đạo qua nhiều frame.")
     seq = scene_frames(ds, f0)
-    seq = seq[seq.index(fid):][:n]
+    seq = seq if whole else seq[seq.index(fid):][:n]
     R0, t0 = np.array(f0["pose"]["R"]), np.array(f0["pose"]["t"])
     A, B = R0 @ [a[0], a[1], 0.0] + t0, R0 @ [b[0], b[1], 0.0] + t0
     ts = [ds["frames"][k].get("ts") for k in seq]
-    ts = ts if all(v is not None for v in ts) else list(range(len(seq)))
+    if speed is None:
+        ts = ts if all(v is not None for v in ts) else list(range(len(seq)))
+        frac = lambda t: (t - ts[0]) / (ts[-1] - ts[0]) if len(seq) > 1 else 0.0
+    else:
+        dist = float(np.linalg.norm(B - A))
+        if any(v is None for v in ts):
+            raise ValueError("Bộ dữ liệu này không có thời gian của từng frame nên chưa đặt được quỹ đạo theo vận tốc.")
+        if dist < 1e-6:
+            raise ValueError("Đặt theo vận tốc cần điểm thứ hai khác điểm đầu để biết hướng đi.")
+        frac = lambda t: (t - ts[seq.index(fid)]) * speed / dist
     out = {}
     for k, t in zip(seq, ts):
         R, tr = np.array(ds["frames"][k]["pose"]["R"]), np.array(ds["frames"][k]["pose"]["t"])
-        frac = (t - ts[0]) / (ts[-1] - ts[0]) if len(seq) > 1 else 0.0
-        p, d = R.T @ (A + frac * (B - A) - tr), R.T @ (B - A)
+        p, d = R.T @ (A + frac(t) * (B - A) - tr), R.T @ (B - A)
         out[k] = {"x": round(float(p[0]), 2), "y": round(float(p[1]), 2), "yaw": round(math.atan2(d[1], d[0]), 3)}
     return out
 

@@ -169,15 +169,40 @@ function place(x, y, yaw) {
   if (donor) emit("tool");
   pulse(); tally("place"); tally("label", S.label, "set");
 }
+let pathLast = { how: "ends", span: "whole", n: 6 };   // the dialog opens on the choices made last time
 async function path(a, b) {
   if (!S.sequence) return toast("err", t("Bộ dữ liệu này không có vị trí xe theo thời gian nên không dựng được quỹ đạo.", "This dataset has no ego pose over time, so a trajectory cannot be built."));
   const fr = frameOf(S.fid), same = S.frames.filter((f) => f.group === fr.group), left = same.length - same.findIndex((f) => f.id === S.fid);
-  const n = el("input", { type: "number", min: 2, max: Math.min(40, left), value: Math.min(6, left) });
-  const ok = await dialog({ title: t("Quỹ đạo qua nhiều frame", "Trajectory across frames"), body: [field(t("Số frame (còn {n} frame trong cảnh)", "Frames ({n} left in this scene)", { n: left }), n)],
-    actions: [{ label: t("Huỷ", "Cancel"), run: (d) => { d.close(); return false; } }, { label: t("Tạo quỹ đạo", "Create"), cls: "primary", value: true }] });
-  if (!ok) return;
+  const dist = Math.hypot(b[0] - a[0], b[1] - a[1]), still = dist < 0.05;   // the two clicks on one spot: an object that stays put, no direction for a speed
+  const how = still ? "ends" : pathLast.how;
+  const radio = (name, value, on, label, hint, off) => el("label", { class: "check", style: "align-items:flex-start" }, el("input", { type: "radio", name, value, checked: on === value, disabled: off }),
+    el("span", { class: "stack", style: "gap:0" }, el("b", { text: label }), hint && el("small", { class: "muted", text: hint })));
+  const n = el("input", { id: "path-n", name: "n", type: "number", min: 2, max: Math.min(40, left), value: Math.min(pathLast.n, left), required: true });
+  const v = el("input", { id: "path-v", name: "speed", type: "number", min: 0.1, max: 60, step: 0.1, value: pathLast.speed ?? Math.min(60, Math.max(0.1, +dist.toFixed(1))), required: true, "aria-describedby": "path-v-h" });
+  const kmh = el("output", { for: "path-v" });
+  const vBox = el("div", { class: "field" }, el("label", { for: "path-v", text: t("Vận tốc (m/giây, từ 0,1 đến 60)", "Speed (m/s, 0.1 to 60)") }), v,
+    el("small", { id: "path-v-h" }, pathLast.speed ? t("Đang để sẵn vận tốc bạn nhập lần trước.", "Preset: the speed you entered last time.") : t("Đang để sẵn quãng giữa hai điểm đi trong 1 giây.", "Preset: the distance between the two points covered in 1 second."), " ", kmh));
+  const nBox = el("div", { class: "field" }, el("label", { for: "path-n", text: t("Số frame (còn {n} frame trong cảnh)", "Frames ({n} left in this scene)", { n: left }) }), n);
+  const form = el("form", { id: "path-form", class: "stack", "aria-labelledby": "dlg-t" },
+    el("fieldset", { class: "srcs" }, el("legend", { text: t("Cách đặt", "Motion") }),
+      radio("how", "ends", how, t("Điểm đầu và điểm cuối", "Start and end points"), t("Vật ở điểm thứ nhất tại frame đầu và tới điểm thứ hai tại frame cuối của phạm vi chọn bên dưới.", "The object is at the first point in the first frame and reaches the second point in the last frame of the range chosen below.")),
+      radio("how", "speed", how, t("Theo vận tốc", "By speed"), still ? t("Cần điểm thứ hai khác điểm đầu để biết hướng đi.", "Needs a second point away from the first to give the direction.")
+        : t("Vật ở điểm thứ nhất tại frame đang mở và đi thẳng về phía điểm thứ hai với vận tốc bạn nhập; điểm thứ hai chỉ cho hướng.", "The object is at the first point in the open frame and moves straight towards the second point at the speed you enter; the second point only gives the direction."), still)),
+    vBox,
+    el("fieldset", { class: "srcs" }, el("legend", { text: t("Phạm vi", "Range") }),
+      radio("span", "whole", pathLast.span, t("Cả cảnh ({n} frame)", "Whole scene ({n} frames)", { n: same.length }), t("Mọi frame của cảnh, kể cả các frame trước frame đang mở.", "Every frame of the scene, including those before the open frame.")),
+      radio("span", "some", pathLast.span, t("Một số frame kể từ frame đang mở", "Some frames from the open frame on"))),
+    nBox);
+  // a hidden field is also disabled, so the browser does not validate a number the user cannot see
+  const sync = () => { const sp = form.elements.how.value === "speed", some = form.elements.span.value === "some"; vBox.hidden = v.disabled = !sp; nBox.hidden = n.disabled = !some; kmh.textContent = v.value > 0 ? `= ${fmt(v.value * 3.6, 1)} km/h` : ""; };
+  form.addEventListener("change", sync); v.addEventListener("input", sync);
+  form.addEventListener("submit", (e) => { e.preventDefault(); const d = form.closest("dialog"); d.result = { how: form.elements.how.value, span: form.elements.span.value, n: Number(n.value), speed: Number(v.value) }; d.close(); });
+  const pick = await dialog({ title: t("Quỹ đạo qua nhiều frame", "Trajectory across frames"), body: form, onopen: sync,
+    actions: [{ label: t("Huỷ", "Cancel"), run: (d) => { d.close(); return false; } }, { label: t("Tạo quỹ đạo", "Create"), cls: "primary", form: "path-form" }] });
+  if (!pick) return;
+  pathLast = { how: still ? pathLast.how : pick.how, span: pick.span, n: pick.span === "some" ? pick.n : pathLast.n, speed: pick.how === "speed" ? pick.speed : pathLast.speed };
   try {
-    const r = await api("trajectory", { dataset: S.dataset, scene: S.fid, label: S.label, a, b, n: Number(n.value), free: S.place.free, pose: S.place.pose });
+    const r = await api("trajectory", { dataset: S.dataset, scene: S.fid, label: S.label, a, b, n: pick.n, whole: pick.span === "whole", ...(pick.how === "speed" ? { speed: pick.speed } : {}), free: S.place.free, pose: S.place.pose });
     const scale = sized({ label: S.label }).scale;   // one object across the frames: one size
     commit(t("quỹ đạo {l} qua {n} frame", "{l} trajectory over {n} frames", { l: S.label, n: r.frames }), (d) => { for (const [fid, p] of Object.entries(r.picks)) (d.frames[fid] ||= []).push({ ...p, ...(scale != null ? { scale } : {}), id: newId(), author: "human" }); });
     toast("ok", t("Đã đặt {n} frame", "Placed {n} frames", { n: Object.keys(r.picks).length }) + (r.speed ? ` · ${fmt(r.speed, 1)} m/s` : "") + (r.outside ? t(", {n} frame ra ngoài tầm", ", {n} outside range", { n: r.outside }) : ""));

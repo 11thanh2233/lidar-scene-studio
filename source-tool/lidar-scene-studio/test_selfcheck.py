@@ -79,6 +79,17 @@ def demo():
                       "f1": {"bin": "1", "group": "s", "ts": 0.5, "pose": pose([0, 5, 0])}}}
     assert trajectory(seq, "f0", (2, 10), (2, 10), 2)["f1"] == {"x": 2.0, "y": 5.0, "yaw": 0.0}
     assert trajectory(seq, "f0", (2, 10), (6, 10), 2) == {"f0": {"x": 2.0, "y": 10.0, "yaw": 0.0}, "f1": {"x": 6.0, "y": 5.0, "yaw": 0.0}}
+    # theo vận tốc: 2 m/s hướng +x, sau 0,5 giây đi được 1 m; điểm thứ hai chỉ cho hướng, xa bao nhiêu cũng vậy
+    assert trajectory(seq, "f0", (2, 10), (6, 10), 2, speed=2.0)["f1"] == trajectory(seq, "f0", (2, 10), (99, 10), 2, speed=2.0)["f1"] == {"x": 3.0, "y": 5.0, "yaw": 0.0}
+    # cả scene, đứng ở frame sau: điểm đầu/cuối rơi vào frame đầu/cuối của scene; theo vận tốc thì frame trước được tính lùi lại
+    assert trajectory(seq, "f1", (2, 5), (6, 5), 2, whole=True) == {"f0": {"x": 2.0, "y": 10.0, "yaw": 0.0}, "f1": {"x": 6.0, "y": 5.0, "yaw": 0.0}}
+    assert trajectory(seq, "f1", (3, 5), (6, 5), 2, speed=2.0, whole=True) == {"f0": {"x": 2.0, "y": 10.0, "yaw": 0.0}, "f1": {"x": 3.0, "y": 5.0, "yaw": 0.0}}
+    assert list(trajectory(seq, "f1", (3, 5), (6, 5), 2)) == ["f1"]   # không chọn cả scene: chỉ từ frame đang mở
+    try:
+        trajectory(seq, "f1", (3, 5), (3, 5), 2, speed=2.0)   # hai điểm trùng nhau: không có hướng
+        raise SystemExit("phải báo thiếu hướng")
+    except ValueError:
+        pass
 
     # nhãn 0 điểm bị bỏ
     keep, dropped = recount(scene, [box, dict(box, z=0.5, height=0.3)])  # hộp thứ hai lơ lửng trên không: 0 điểm
