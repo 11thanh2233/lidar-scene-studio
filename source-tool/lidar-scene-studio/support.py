@@ -21,7 +21,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.8.10"
+VERSION = "0.8.11"
 REPO = "AI20K-Build-Phase-Cohort-5/A-001"   # nơi phát hành bản .exe (tag studio-v<phiên bản>)
 TAG = "studio-v"
 DEV_EMAIL = ""   # email nhận báo lỗi; trống thì nút Gửi chỉ xuất file zip và mở thư mục chứa nó
