@@ -16,7 +16,7 @@ const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c
 const turn = (a, b, k) => a + (((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * k;   // shortest way round
 
 /* ---------------------------------------------------------------- drawing */
-export function createWorld(canvas, onTime) {
+export function createWorld(canvas, onTime, onCamera) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
@@ -432,17 +432,20 @@ export function createWorld(canvas, onTime) {
   function draw() { if (!raf) raf = requestAnimationFrame(frame); }
   function play() { if (!meta || playing) return; if (time >= meta.duration - 0.01) seek(0); playing = true; last = performance.now(); draw(); onTime(time, true); }
   function pause() { if (!playing) return; playing = false; onTime(time, false); }
-  controls.addEventListener("change", draw);
+  controls.addEventListener("change", () => { draw(); onCamera?.(); });
   new ResizeObserver(() => {
-    const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight; if (!w || !h) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;   // the canvas, not the stage: in split view each takes half
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const px = renderer.getDrawingBufferSize(new THREE.Vector2());
     sizes.scale.value = px.y / (2 * Math.tan(camera.fov * Math.PI / 360)); splats.setSize(px.x, px.y);
     draw();
-  }).observe(canvas.parentElement);
+  }).observe(canvas);
 
   return {
     load, unload, seek: (s) => { seek(s); onTime(time, playing); }, play, pause, draw,
+    /* camera as plain arrays, for the split view that keeps the two sides looking from the same place */
+    getCam() { return { p: camera.position.toArray(), t: controls.target.toArray() }; },
+    setCam(p, t) { camera.position.fromArray(p); controls.target.fromArray(t); controls.update(); draw(); },
     get time() { return time; }, get playing() { return playing; }, get loaded() { return !!meta; },
     setRate(r) { rate = r; },
     setFollow(on) { follow = on; },

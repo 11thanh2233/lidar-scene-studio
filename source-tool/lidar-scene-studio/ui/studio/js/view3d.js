@@ -176,11 +176,11 @@ export function createView(canvas, badges, cb) {
   /* ---- render on demand */
   function draw() { if (!dirty) { dirty = true; requestAnimationFrame(() => { dirty = false; renderer.render(scene, camera); placeBadges(); }); } }
   dirty = false;
-  controls.addEventListener("change", draw);
+  controls.addEventListener("change", () => { draw(); cb.onCamera?.(); });
   new ResizeObserver(() => {
-    const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight; if (!w || !h) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;   // the canvas, not the stage: in split view each takes half
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); draw();
-  }).observe(canvas.parentElement);
+  }).observe(canvas);
 
   /* ---- camera */
   function home() {
@@ -283,6 +283,9 @@ export function createView(canvas, badges, cb) {
   theme(); home();
   return {
     setScene, home, focus, fit, setTop, retheme: theme, draw,
+    /* camera as plain arrays, for the split view that keeps the two sides looking from the same place */
+    getCam() { return { p: camera.position.toArray(), t: controls.target.toArray() }; },
+    setCam(p, t) { camera.position.fromArray(p); controls.target.fromArray(t); controls.update(); draw(); },
     /* Scan rays: { pos, col } are flat line-segment vertices and colours; move adds bright dashes that run from the sensor to where each ray
        stops, at speed() metres per second; box is drawn as a wireframe (the original scene has no inserted object to show where it is). */
     setRays(d) {

@@ -587,7 +587,7 @@ function renderStage() {
 export function initCompose() {
   view = createView(document.getElementById("view"), document.getElementById("badges"), {
     onSelect: (id) => { select(id); },
-    onPlace: place, onPath: path,
+    onPlace: place, onPath: path, onCamera: () => world?.link("pc"),
     onMove: (id, dx, dy) => { const p = picks().find((q) => q.id === id); if (p) patchPick(id, { x: clamp(p.x + dx), y: clamp(p.y + dy) }, t("dời {l}", "move {l}", { l: p.label })); },
     onRotate: (id, yaw) => patchPick(id, { yaw }, t("xoay vật", "rotate object")),
     onHover: (x, y) => { document.getElementById("st-info").textContent = `x ${x.toFixed(1)}  y ${y.toFixed(1)}  ·  ${Math.hypot(x, y).toFixed(1)} m` + (S.result?.fid === S.fid ? `  ·  ${fmt(S.result.stats.points_after)} ${t("điểm", "pts")}  ·  ${S.result.stats.ms} ms` : ""); },
@@ -608,7 +608,7 @@ export function initCompose() {
   on("select", () => { view.setSelection(S.sel); drawRays(); });
   on("frame", drawRays); on("mode", drawRays);
   initRays(document.getElementById("rays"));
-  world = initWorld({ onPlace: place });
+  world = initWorld({ onPlace: place, view });
   on("tool", () => { view.setTool(S.tool, S.label); syncView(); });
   on("dataset", () => view.setForward(S.flip ? -1 : 1));
   on("theme", () => view.retheme());

@@ -7,7 +7,7 @@ const CAMS = ["CAM_FRONT_LEFT", "CAM_FRONT", "CAM_FRONT_RIGHT", "CAM_BACK_LEFT",
 const MODES = [false, "full", "split"];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor(s * 10 % 10)}`;
 
-export function initWorld({ onPlace }) {
+export function initWorld({ onPlace, view }) {
   const app = document.getElementById("app"), canvas = document.getElementById("world"), ui = document.getElementById("world-ui");
   let world = null, meta = null, key = "", base = "", poll = 0, index = null, showCams = true, following = false;
   const note = el("p", { class: "world-note", role: "status" });
@@ -39,7 +39,7 @@ export function initWorld({ onPlace }) {
     }
     if (S.view.world === "split") {   // the point cloud beside follows to the nearest keyframe, playing or scrubbing
       const f = meta.frames.reduce((a, b) => (Math.abs(b.t - s) < Math.abs(a.t - s) ? b : a));
-      if (f.id !== S.fid) { following = true; gotoFrame(f.id); following = false; }
+      if (f.id !== S.fid) { following = true; gotoFrame(f.id); following = false; link("world"); }   // a new keyframe, a new pose: place the editor camera again
     }
     if (!showCams) return;
     for (const c of CAMS) {
@@ -94,12 +94,27 @@ export function initWorld({ onPlace }) {
     onPlace(M[0] * dx + M[3] * dy + M[6] * dz, M[1] * dx + M[4] * dy + M[7] * dz, null);
   });
 
+  /* ---- split view: one camera for both sides
+     The editor draws the open keyframe in its LiDAR frame with z = height above the ground; frame.pose (worldbake) takes LiDAR
+     to scene coordinates, and the sensor sits pose[11] above the scene's ground. Whichever side moved is copied to the other. */
+  let echo = false;
+  const toScene = (M, [x, y, z]) => { z -= M[11]; return [M[0] * x + M[1] * y + M[2] * z + M[9], M[3] * x + M[4] * y + M[5] * z + M[10], M[6] * x + M[7] * y + M[8] * z + M[11]]; };
+  const toEditor = (M, [x, y, z]) => { x -= M[9]; y -= M[10]; z -= M[11]; return [M[0] * x + M[3] * y + M[6] * z, M[1] * x + M[4] * y + M[7] * z, M[2] * x + M[5] * y + M[8] * z + M[11]]; };
+  function link(from) {
+    if (echo || S.view.world !== "split" || !world?.loaded || !meta) return;
+    const M = meta.frames.find((f) => f.id === S.fid)?.pose; if (!M) return;
+    echo = true;   // setting one camera fires its change event, which must not come back
+    const [src, dst, map] = from === "pc" ? [view, world, toScene] : [world, view, toEditor], c = src.getCam();
+    dst.setCam(map(M, c.p), map(M, c.t));
+    echo = false;
+  }
+
   function toggle() { if (!world?.loaded) return; if (world.playing) world.pause(); else world.play(); }
 
   async function open() {
     const fr = frameOf(S.fid); if (!fr) return;
     const want = `${S.dataset}/${fr.group}`, q = `dataset=${encodeURIComponent(S.dataset)}&scene=${encodeURIComponent(fr.group)}`;
-    if (want === key && meta) { world.seek(meta.frames.find((f) => f.id === S.fid)?.t ?? world.time); hint(); return sync(); }
+    if (want === key && meta) { world.seek(meta.frames.find((f) => f.id === S.fid)?.t ?? world.time); hint(); link("world"); return sync(); }
     key = want; meta = null; world?.unload(); bar.inert = true; strip.hidden = true;
     clearTimeout(poll);
     const ask = async () => {
@@ -115,7 +130,7 @@ export function initWorld({ onPlace }) {
       note.textContent = t("Đang tải cảnh…", "Loading the scene…");
       meta = r.meta; base = `/api/world/file?${q}&v=${r.v}&name=`;
       index ||= await api("world/models").catch(() => ({}));
-      world ||= (await import("./world3d.js")).createWorld(canvas, tick);
+      world ||= (await import("./world3d.js")).createWorld(canvas, tick, () => link("world"));
       world.setWeather(S.doc.weather);
       for (const c of CAMS) { delete at[c]; imgs[c].removeAttribute("src"); }
       seekI.max = meta.duration; seekI.style.setProperty("--attr-max", meta.duration);
@@ -123,7 +138,7 @@ export function initWorld({ onPlace }) {
       if (key !== want) return;
       world.seek(meta.frames.find((f) => f.id === S.fid)?.t ?? 0);
       note.hidden = true; bar.inert = false; strip.hidden = !showCams;
-      hint(); sync();
+      hint(); sync(); link("world");
       const n = meta.tracks.length;
       document.getElementById("st-info").textContent = `${meta.scene}  ·  ${fmt(meta.points)} ${t("điểm", "pts")}  ·  ${n} ${t("vật thể", "objects")}`;
     };
@@ -136,6 +151,7 @@ export function initWorld({ onPlace }) {
     S.view.world = mode; canvas.hidden = ui.hidden = !mode;
     if (mode) app.dataset.world = mode; else delete app.dataset.world;
     if (mode && !was) open();
+    else if (mode === "split") link("world");   // from the 3D scene alone: the editor takes its view
     else if (!mode) {
       clearTimeout(poll);
       if (world?.loaded) {   // leave the editor on the keyframe nearest to where playback stopped
@@ -150,7 +166,7 @@ export function initWorld({ onPlace }) {
   on("mode", () => { if (S.mode !== "compose") set(false); });
   on("dataset", () => { key = ""; set(false); });
   return {
-    set, cycle: () => set(MODES[(MODES.indexOf(S.view.world || false) + 1) % MODES.length]), play: toggle,
+    set, link, cycle: () => set(MODES[(MODES.indexOf(S.view.world || false) + 1) % MODES.length]), play: toggle,
     /* Keys while the 3D scene fills the stage. true = handled here, so the editing keys never reach the hidden editor. */
     key(k) { if (k === " ") toggle(); else if (k === "Escape") set(false); else if (k === "g") this.cycle(); return true; },
   };

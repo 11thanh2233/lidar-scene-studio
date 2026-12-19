@@ -416,16 +416,15 @@ html[data-fun] .centre { position: relative; overflow: clip; }
 .app[data-world=full] :is(#view, .badges, .pending, .hint, .rays, .busy, .legend) { display: none; }
 .app[data-world] :is(.cams, .timeline) { display: none; }   /* the 3D play bar and its six cameras stand in for both */
 .app[data-world] .centre { grid-template-rows: auto minmax(0, 1fr); }
-/* split: point cloud and its overlays in the left half, 3D scene in the right half */
-.app[data-world=split] :is(#view, .badges, .stage-empty) { inset-inline-end: 50%; inline-size: 50%; }
-.app[data-world=split] :is(#world, .world-ui) { inset-inline-start: 50%; inline-size: 50%; }
-.app[data-world=split] .world-ui { border-inline-start: 1px solid var(--color-rule); }
-.app[data-world=split] .pending { inset-inline-start: 25%; }
-.app[data-world=split] :is(.busy, .legend) { inset-inline-end: calc(50% + var(--space-sm)); }
-.app[data-world=split] .hint { max-inline-size: 30%; }
-.app[data-world=split] .rays { inline-size: min(17rem, calc(50% - 1rem)); }
-.app[data-world=split] .world-cams { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.app[data-world=split] .world-bar { flex-wrap: wrap; }
+/* split: point cloud left, 3D scene right, the six cameras and the play bar in rows below across both.
+   An absolutely placed child with a grid-area takes that area as its box, so the editor's overlays keep their places inside the left half. */
+.app[data-world=split] .stage { display: grid; grid-template: "pc world" minmax(0, 1fr) "cams cams" auto "bar bar" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 1px; background: var(--color-rule); }
+.app[data-world=split] :is(#view, .badges, .pending, .hint, .rays, .busy, .legend, .stage-empty) { grid-area: pc; }
+.app[data-world=split] #world { grid-area: world; }
+.app[data-world=split] .world-ui { display: contents; }
+.app[data-world=split] .world-note { grid-area: world; z-index: 1; }
+.app[data-world=split] .world-cams { grid-area: cams; background: var(--color-paper-2); }
+.app[data-world=split] .world-bar { grid-area: bar; flex-wrap: wrap; }
 .world-ui { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto auto; pointer-events: none; }
 .world-ui[hidden] { display: none; }
 .world-ui > * { pointer-events: auto; }
