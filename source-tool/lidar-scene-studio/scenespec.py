@@ -94,7 +94,8 @@ count (in every frame of a multi-frame scene). To get the number of scenes asked
   a handful of candidate scenes;
 - keep moving scenes short: length 4-6 frames (about 2-3 s) is enough to show the motion;
 - a moving object needs a believable speed for its class (m/s): pedestrian 1-1.6 (running up to 3), child 1-2,
-  animal 0.8-1.5, bicycle 3-5, motorcycle 6-10, car 6-12, bus or truck 5-9, construction vehicle 2-4;
+  animal 0.8-1.5, bicycle 3-5, motorcycle 6-10, car 6-12, bus or truck 5-9, construction vehicle 2-4; a speed the
+  request states wins over these ranges: convert it to m/s (km/h / 3.6, mph x 0.447) and keep it within 0.1-30;
 - put moving objects at range [6, 30]: farther out the LiDAR barely sees the ground, the object has few points and
   the motion is hard to see;
 - "along" follows the lane through bends, and the second and later members of one objects entry move up to 10 %

@@ -79,6 +79,36 @@ STOP = set("tạo cho tôi mình một bộ dữ liệu dataset cảnh với có
            "with in on and to for scene scenes make create road mưa to lớn nhỏ sương mù dày đặc trời quang rain fog heavy dense".split())
 
 
+# vận tốc ghi trong câu lệnh: số (hoặc khoảng "5-10", lấy giữa) kèm đơn vị, đổi ra m/giây; hoặc chữ chậm / nhanh, lấy đầu thấp / đầu cao của lớp vật
+_NUM = r"(\d+(?:[.,]\d+)?)"
+_PER = r"\s*(?:/|một|mỗi|trên|per|an?)\s*"
+SPEED_RX = re.compile(rf"(?<![\w.,]){_NUM}(?:\s*(?:-|–|đến|tới|to)\s*{_NUM})?\s*(?:(?P<kmh>km/?h|kph|(?:km|cây số|kilomet|kilômét|kilometers?|kilometres?){_PER}(?:h|giờ|hours?))"
+                      rf"|(?P<mph>mph|(?:dặm|miles?){_PER}(?:giờ|hours?))|(?P<ms>mps|(?:m|mét|meters?|metres?){_PER}(?:s|giây|seconds?)))(?!\w)")
+SLOW, FAST = r"chậm|chầm chậm|từ từ|thong thả|slow|slowly", r"nhanh|tốc độ cao|fast|quickly|speeding"
+SPEEDS = {   # m/giây (chậm, nhanh) theo lớp, cùng con số với phần hướng dẫn của scenespec; lớp không ghi ở đây: (1, 3)
+    "pedestrian": (1, 1.6), "pedestrian_child": (1, 2), "bicycle": (3, 5), "motorcycle": (6, 10), "motorcycle_cargo": (6, 10), "car": (6, 12),
+    "bus": (5, 9), "truck": (5, 9), "trailer": (5, 9), "construction_vehicle": (2, 4), "vendor_cart": (0.8, 1.5),
+    **{a: (0.8, 1.5) for a in ("buffalo", "cow", "dog", "goat", "deer")},
+}
+
+
+def _speeds(text, at):
+    """Vận tốc (m/giây) của từng nhãn, at = {nhãn: vị trí trong text}. Một vận tốc thuộc về các vật được nhắc ngay trước nó
+    ("bò và chó 5 km/h": cả hai; "xe máy 30 km/h và người đi bộ": chỉ xe máy); ghi trước mọi vật thì áp cho mọi vật."""
+    toks = []
+    for m in SPEED_RX.finditer(text):
+        v = [float(g.replace(",", ".")) for g in m.groups()[:2] if g]
+        toks.append((m.start(), sum(v) / len(v) * (1 / 3.6 if m.group("kmh") else 0.44704 if m.group("mph") else 1.0)))
+    toks += [(m.start(), i) for i, rx in enumerate((SLOW, FAST)) for m in re.finditer(rf"(?<!\w)(?:{rx})(?!\w)", text)]
+    toks.sort()
+    out = {}
+    for label, p in at.items():
+        hit = next((v for q, v in toks if q > p), toks[0][1] if toks and toks[0][0] < min(at.values()) else None)
+        if hit is not None:   # int = chỉ số chậm / nhanh; scenespec nhận 0,1 tới 30 m/giây
+            out[label] = round(min(max(SPEEDS.get(label, (1, 3))[hit] if isinstance(hit, int) else hit, 0.1), 30), 2)
+    return out
+
+
 def _has(rx, s):
     return re.search(rf"(?<!\w)(?:{rx})(?!\w)", s) is not None
 
@@ -101,13 +131,17 @@ def offline(prompt: str, brief: dict, scenarios: list[dict]) -> dict:
     """Đọc câu lệnh không cần AI. Trả {"spec": bản mô tả hoặc None, "template": tên mẫu đã dùng, "missing": nhãn bộ dữ liệu không có}."""
     text = " " + prompt.lower().strip() + " "
     have = {c.lower() for c in brief.get("donors", {})} | set(brief.get("meshes", []))
-    found, rest = {}, text
-    for rx, label in LABELS:   # nhãn được nhắc, kèm số lượng; xoá chỗ đã khớp để cụm ngắn không khớp lại
+    found, at, rest = {}, {}, text
+    for rx, label in LABELS:   # nhãn được nhắc, kèm số lượng; xoá chỗ đã khớp (giữ nguyên độ dài, vị trí còn dùng cho vận tốc) để cụm ngắn không khớp lại
         for m in re.finditer(rf"(?<!\w)(?:{rx})(?!\w)", rest):
             found.setdefault(label, _count(rest, m.start()))
-        rest = re.sub(rf"(?<!\w)(?:{rx})(?!\w)", " ", rest)
+            at.setdefault(label, m.start())
+        rest = re.sub(rf"(?<!\w)(?:{rx})(?!\w)", lambda m: " " * len(m.group()), rest)
+    speed = _speeds(text, at) if brief.get("has_pose") else {}   # không có vị trí xe theo frame thì chỉ làm được cảnh tĩnh
+    rest = SPEED_RX.sub(" ", rest)   # số và đơn vị vận tốc không phải từ khoá chọn mẫu
     alias = {c: m for m, c in brief.get("mesh_class", {}).items() if m in have}   # lớp không có mẫu scan thì dùng mô hình 3D gộp vào lớp đó
     found = {(l if l in have else alias.get(l, l)): n for l, n in found.items()}
+    speed = {(l if l in have else alias.get(l, l)): v for l, v in speed.items()}
     missing = [l for l in found if l not in have]
     found = {l: n for l, n in found.items() if l in have}
 
@@ -149,12 +183,16 @@ def offline(prompt: str, brief: dict, scenarios: list[dict]) -> dict:
     pose = "roof" if _has(r"lật ngửa|lật|overturned|flipped", text) else "side" if _has(r"nằm nghiêng|đổ nghiêng|on its side", text) else None
     crossing = _has(r"qua đường|băng qua|sang đường|cắt ngang|crossing|cross(?:es)? the road", text)
     move = crossing and brief.get("has_pose")
+    kind = "cross" if crossing else "along"   # vật có vận tốc mà không băng qua thì chạy dọc làn
     zone = ("crossing" if crossing else "roadside" if _has(r"lề đường|vỉa hè|ven đường|roadside|sidewalk|kerb|curb", text)
             else "ego_lane" if _has(r"trên làn|làn xe mình|trước mặt|phía trước|ahead|in front", text) else "road")
     old = {str(o.get("label")) for o in spec.get("objects") or []}
     for o in spec.get("objects") or []:   # số lượng ghi rõ trong câu lệnh thắng số của mẫu
         if found.get(o.get("label")) is not None:
             o["count"] = found[o["label"]]
+        if o.get("label") in speed:   # vận tốc ghi trong câu lệnh cũng thắng vận tốc của mẫu
+            mo = o.get("motion") or {}
+            o["motion"] = {**mo, "type": kind if mo.get("type", "static") == "static" else mo["type"], "speed": speed[o["label"]]}
     for label, n in found.items():
         if label in old:
             continue
@@ -167,10 +205,10 @@ def offline(prompt: str, brief: dict, scenarios: list[dict]) -> dict:
             o["where"]["hidden_by"] = {"label": [c for c in ("car", "truck", "bus") if c in have]}
         if pose:
             o["pose"] = pose
-        if move:
-            o["motion"] = {"type": "cross", "speed": 1.2}
+        if move or label in speed:
+            o["motion"] = {"type": kind, "speed": speed.get(label, 1.2)}
         spec["objects"].append(o)
-    if move:
+    if move or any(o.get("label") in speed for o in spec["objects"]):
         fs["length"] = max(int(fs.get("length", 1)), 8)
     fs["scenes"] = min(max(int(fs.get("scenes", 20)), 1), 500 // max(int(fs.get("length", 1)), 1))
     spec["name"] = prompt.strip()[:60]
@@ -378,6 +416,17 @@ def demo():
     assert not r["missing"] and {o["label"] for o in r["spec"]["objects"]} == {"baby_standing", "dog"}   # trẻ em lấy mô hình 3D khi kho không có
     assert "pedestrian_child" in _small({"meshes": ["baby_standing"], "mesh_class": {"baby_standing": "pedestrian_child"}})["labels"]["baby_standing"]
     assert offline("xin chào", brief, scen)["spec"] is None
+    # vận tốc: đổi đơn vị ra m/giây, thuộc về vật nhắc ngay trước nó; chậm / nhanh lấy theo lớp
+    mo = lambda p, b=brief: {o["label"]: o.get("motion") for o in offline(p, b, [])["spec"]["objects"]}
+    assert mo("2 ô tô chạy 36 km/h và 3 người đi bộ") == {"car": {"type": "along", "speed": 10.0}, "pedestrian": None}
+    assert mo("bò và chó qua đường 1,5 m/s") == {"cow": {"type": "cross", "speed": 1.5}, "dog": {"type": "cross", "speed": 1.5}}
+    assert mo("vận tốc 18-36 km/giờ: 2 xe tải, 1 ô tô") == {"truck": {"type": "along", "speed": 7.5}, "car": {"type": "along", "speed": 7.5}}
+    assert mo("a car at 20 mph and people walking slowly") == {"car": {"type": "along", "speed": 8.94}, "pedestrian": {"type": "along", "speed": 1}}
+    assert mo("ô tô chạy nhanh, xe tải 200 km/h") == {"car": {"type": "along", "speed": 12}, "truck": {"type": "along", "speed": 30}}
+    assert mo("bò qua đường") == {"cow": {"type": "cross", "speed": 1.2}} and mo("ô tô 36 km/h", {**brief, "has_pose": False}) == {"car": None}
+    r = offline("trâu qua đường 2 m/s trong mưa 30 mm", brief, scen)   # mẫu có sẵn: vận tốc của câu lệnh thắng, 30 mm vẫn là mưa
+    assert r["template"] and r["spec"]["objects"][0]["motion"] == {"type": "cross", "speed": 2.0} and r["spec"]["weather"]["rate"] == 30
+    assert offline("5 ô tô 36 km/h", brief, [])["spec"]["frames"]["length"] == 8
     scen.append({"spec": {"name": "Xe tải lật chắn làn", "prompt": "xe tải lật chắn ngang làn của xe mình, trời sương mù", "objects": [{"label": "truck"}]}})
     r = offline("15 cảnh có 3 người đi bộ ở lề đường và 2 xe tải, trời mưa", brief, scen)
     assert r["template"] is None and "pose" not in {k for o in r["spec"]["objects"] for k in o}
