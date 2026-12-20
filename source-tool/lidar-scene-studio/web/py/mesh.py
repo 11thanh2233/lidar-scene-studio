@@ -206,10 +206,11 @@ def beam_rays(scene: np.ndarray, az_lo: float, az_hi: float, el_lo: float, el_hi
     return np.column_stack([np.cos(E) * np.cos(A), np.cos(E) * np.sin(A), np.sin(E)]), K
 
 
-def cast(V: np.ndarray, F: np.ndarray, dirs: np.ndarray) -> np.ndarray:
-    """Khoảng cách từ gốc toạ độ tới giao điểm gần nhất của mỗi tia với lưới tam giác (Möller–Trumbore); inf nếu trượt."""
+def cast(V: np.ndarray, F: np.ndarray, dirs: np.ndarray, face: bool = False):
+    """Khoảng cách từ gốc toạ độ tới giao điểm gần nhất của mỗi tia với lưới tam giác (Möller–Trumbore); inf nếu trượt.
+    face=True: trả thêm chỉ số tam giác bị trúng (dùng cho góc tới)."""
     v0, e1, e2 = V[F[:, 0]], V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]
-    out = np.full(len(dirs), np.inf)
+    out, idx = np.full(len(dirs), np.inf), np.zeros(len(dirs), int)
     for i in range(0, len(dirs), 512):  # theo lô để mảng trung gian (tia × tam giác × 3) không quá lớn
         d = dirs[i:i + 512, None, :]
         h = np.cross(d, e2[None])
@@ -222,8 +223,10 @@ def cast(V: np.ndarray, F: np.ndarray, dirs: np.ndarray) -> np.ndarray:
         v = f * (d * q).sum(-1)
         t = f * (e2[None] * q).sum(-1)
         hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0.5)
-        out[i:i + 512] = np.where(hit, t, np.inf).min(1)
-    return out
+        T = np.where(hit, t, np.inf)
+        idx[i:i + 512] = T.argmin(1)
+        out[i:i + 512] = T[np.arange(len(T)), idx[i:i + 512]]
+    return (out, idx) if face else out
 
 
 def surface(name: str, n: int = 400, seed: int = 0) -> np.ndarray:
@@ -251,13 +254,17 @@ def donor(name: str, scene: np.ndarray, x: float, y: float, yaw: float, gz: floa
     mid = math.atan2(y, x)
     daz = (az - mid + math.pi) % (2 * math.pi) - math.pi  # tránh chỗ nối ±180°
     dirs, ring = beam_rays(scene, mid + daz.min() - 0.01, mid + daz.max() + 0.01, el.min() - 0.01, el.max() + 0.01, rng)
-    t = cast(V, F, dirs)
+    t, tri = cast(V, F, dirs, face=True)
     hit = np.isfinite(t)
     t = t[hit] + rng.normal(0, NOISE_M, int(hit.sum()))
     pts = np.zeros((len(t), scene.shape[1]), np.float32)
     pts[:, :3] = dirs[hit] * t[:, None]
     real = scene[np.linalg.norm(scene[:, :3], axis=1) > 2.0, 3]
-    pts[:, 3] = (np.median(real) if len(real) else 1.0) * rng.uniform(0.6, 1.0, len(t))  # ponytail: phản xạ của lông thú lấy quanh mức trung vị của scene
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[tri[hit]]
+    cos = np.abs((n * dirs[hit]).sum(1)) / np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+    # ponytail: phản xạ lấy quanh trung vị của scene, nhân theo góc tới kiểu Lambert (mặt nghiêng so với tia thì tối hơn);
+    # 0,4 + 0,6·cos để mép vật không về 0. Hệ số chưa khớp với dữ liệu thật.
+    pts[:, 3] = (np.median(real) if len(real) else 1.0) * (0.4 + 0.6 * cos) * rng.uniform(0.85, 1.15, len(t))
     if scene.shape[1] >= 5:
         pts[:, 4] = ring[hit]
     L, W, H = np.ptp(V0, axis=0)
