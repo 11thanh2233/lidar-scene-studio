@@ -366,7 +366,7 @@ def _pix(pts):
     return (np.floor((el + 90) / EL_DEG).astype(int), np.floor(az / AZ_DEG).astype(int) % int(360 / AZ_DEG), r)
 
 
-def occlude(scene: np.ndarray, obj: np.ndarray, eps: float = 0.3):
+def occlude(scene: np.ndarray, obj: np.ndarray, eps: float = 0.3, close: int = 5):
     """Che khuất hai chiều trên ảnh cầu (range image).
 
     Trả (keep_scene, keep_obj):
@@ -391,7 +391,8 @@ def occlude(scene: np.ndarray, obj: np.ndarray, eps: float = 0.3):
     np.minimum.at(depth_o, (ro - r0, co - c0), do)
     keep_obj = do <= depth_s[ro - r0, co - c0] + eps
     # ponytail: lấp bóng bằng closing 5×5 pixel, không xử lý chỗ nối ±180°. Có ring index thì nên dùng hàng = ring.
-    sil = ndimage.binary_closing(np.isfinite(depth_o), np.ones((5, 5), bool))
+    # close = cỡ ô lấp bóng; 1 = không lấp: tia nào không trúng vật thì đi qua (khe giữa hai lượt quét, gầm xe, mép vật)
+    sil = ndimage.binary_closing(np.isfinite(depth_o), np.ones((close, close), bool)) if close > 1 else np.isfinite(depth_o)
     near = ndimage.minimum_filter(depth_o, size=5)
     keep_scene = np.ones(len(scene), bool)
     keep_scene[win] = ~(sil[rw, cw] & (dw > near[rw, cw] + eps))

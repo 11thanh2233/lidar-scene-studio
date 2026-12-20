@@ -3,7 +3,8 @@
   python -I realism.py train --ds out_nusc/p1/dataset.json --out results/realism
   python -I realism.py score --ds out_nusc/p1/dataset.json --weights results/realism/weights.json --out scores.csv
 
-So vật chèn với vật thật CÙNG frame, cùng lớp (mỗi frame lấy tối đa 3 vật thật của các lớp có vật chèn), chia train/thử
+So vật chèn với vật thật CÙNG frame, cùng lớp, cùng bộ lọc mức lộ với kho vật nguồn (insert.MIN_VIS: vật lộ hẳn sáng gấp
+đôi vật bị che một phần, so lẫn thì AUC đo cả chênh lệch chọn mẫu chứ không chỉ lỗi chèn). Mỗi frame lấy tối đa 3 vật thật, chia train/thử
 theo cảnh gốc. AUC thử gần 0,5 = khó phân biệt; càng gần 1 = vật chèn có dấu vết rõ, trọng số cho biết dấu vết nào.
 Có hai bộ đặc trưng: "appearance" (chỉ hình dạng đám điểm) và "all" (thêm chỗ đặt: khoảng cách, khoảng hở với vật khác),
 vì vật chèn bị đặt dồn về gần (README mục 5) nên chỗ đặt tự nó đã là một dấu vết.
@@ -26,6 +27,7 @@ from collections import defaultdict
 import numpy as np
 
 from core import ground, in_box, load_ds, occlude, read_pts, rng_m
+from insert import MIN_VIS
 
 APPEARANCE = ("log_pts", "h_q10", "h_q50", "h_q90", "int_mean", "int_std", "rings_per_m", "shadow", "fill_xy")
 PLACEMENT = ("log_range", "gap_m", "near_m")
@@ -66,7 +68,8 @@ def collect(ds) -> list[dict]:
             continue
         rng = np.random.default_rng(zlib.crc32(fid.encode()))
         labels = {b["label"] for b in syn}
-        real = [b for b in fr["boxes"] if not b.get("synthetic") and b["label"] in labels and rng_m(b) < 50]
+        real = [b for b in fr["boxes"] if not b.get("synthetic") and b["label"] in labels and rng_m(b) < 50
+                and b.get("vis", MIN_VIS) >= MIN_VIS]
         real = [real[i] for i in rng.permutation(len(real))[:REAL_PER_FRAME]]
         scene = read_pts(ds, fr)
         parent = read_pts(ds, fr, "parent_bin") if fr.get("parent_bin") else scene

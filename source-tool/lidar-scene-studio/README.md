@@ -767,22 +767,25 @@ Ra `qc.csv`, `qc.md` và `qc.html` (frame xếp theo số cờ). Cờ: E3 lơ l�
 
 ## Vật chèn có trông như thật không (`realism.py`)
 
-Hồi quy logistic (numpy) phân biệt vật chèn với vật thật cùng frame, cùng lớp, chia train/thử theo cảnh gốc. Chạy trên `out_nusc/p1` (404 frame, nuScenes mini):
+Hồi quy logistic (numpy) phân biệt vật chèn với vật thật cùng frame, cùng lớp, chia train/thử theo cảnh gốc. Vật thật lấy theo cùng bộ lọc mức lộ với kho vật nguồn (`insert.MIN_VIS`): vật lộ hẳn sáng gấp đôi vật bị che một phần, so lẫn thì AUC đo cả chênh lệch chọn mẫu. Chạy trên 404 frame nuScenes mini:
 
 ```
-python -I realism.py train --ds out_nusc/p1/dataset.json --out results/realism
-python -I validate.py check --ds out_nusc/p1/dataset.json --realism results/realism/weights.json   # thêm cảnh báo W9_unreal
+python -I insert.py --ds data/nusc.json --out out_real/p1 --jobs 4
+python -I realism.py train --ds out_real/p1/dataset.json --out results/realism
+python -I validate.py check --ds out_real/p1/dataset.json --realism results/realism/weights.json   # thêm cảnh báo W9_unreal
 ```
 
-| Bộ đặc trưng | AUC trên cảnh thử (759 vật) |
-|---|---|
-| Chỉ hình dạng đám điểm | 0,77 |
-| Thêm chỗ đặt (khoảng cách, hở đất, vật gần nhất) | 0,79 |
+| Bộ đặc trưng | Bóng che lấp 5×5 (cũ) | Bóng che lấp 3×3 (hiện tại) |
+|---|---|---|
+| Chỉ hình dạng đám điểm | 0,76 | **0,54** |
+| Thêm chỗ đặt (khoảng cách, hở đất, vật gần nhất) | 0,76 | 0,60 |
 
-- **Vật chèn phân biệt được khá rõ** (0,5 là không phân biệt được). Đây chỉ là một bộ phân loại tuyến tính nhỏ; detector sâu có thể thấy dấu vết mà nó không thấy.
-- **Dấu vết lớn nhất là bóng che quá sạch**: sau vật chèn, `insert.py` xoá sạch điểm scene; sau vật thật vẫn còn điểm lọt qua mép, nên tỉ lệ điểm sau vật ở vật thật cao hơn. Tiếp theo là ít điểm sát đáy hộp (vật thật thường dính vài điểm mặt đất trong hộp) và cường độ biến thiên hơn.
-- `W9_unreal` (xác suất > 0,9) gắn lên 44/1.207 vật chèn. Đây chỉ là cảnh báo, không đổi số scene hợp lệ (vẫn 404/404). Trọng số được học trên chính các vật này, nên con số đó lạc quan.
-- Việc nên làm tiếp: để lọt một phần điểm sau vật chèn (giống mép bóng thật), rồi đo lại AUC và kết quả detector.
+(AUC trên ~825 vật của các cảnh thử; 0,5 = không phân biệt được.)
+
+- **Dấu vết lớn nhất trước đây là bóng che quá sạch.** `core.occlude` lấp bóng bằng ô 5×5 pixel nên 98% vật chèn có 0 điểm sau vật; vật thật còn điểm lọt qua khe giữa hai lượt quét. Lấp bằng 3×3 (`insert.SHADOW_CLOSE`) cho tỉ lệ điểm sau vật trung vị 0,013 / P95 0,25, vật thật 0,013 / 0,33 (80 frame).
+- Sau khi sửa, hình dạng đám điểm gần như không còn phân biệt được bằng bộ phân loại này. Dấu vết còn lại chủ yếu là **chỗ đặt**: vật chèn hay nằm gần cảm biến hơn và xa vật khác hơn vật thật.
+- Không đổi kết quả kiểm: 404/404 scene hợp lệ; bẫy QC bắt 235/236, báo nhầm 1/972 vật sạch.
+- Đây chỉ là bộ phân loại tuyến tính nhỏ; detector sâu có thể thấy dấu vết mà nó không thấy. Chưa đo lại bằng detector sau khi sửa (máy này không có GPU).
 
 ## 5. Giới hạn
 

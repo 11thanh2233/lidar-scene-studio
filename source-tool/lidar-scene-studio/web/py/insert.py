@@ -61,6 +61,9 @@ def bank_frames(ds: dict, every: int, per_label: int = 100) -> list[str]:
     return [f for f in ids if f in keep]
 
 
+SHADOW_CLOSE = 3   # xem fit(): bóng che của vật chèn để lọt điểm giống vật thật
+
+
 def build_bank(ds: dict, min_pts: int = MIN_PTS, every: int = 1, min_vis: int = MIN_VIS, fids=None) -> list[dict]:
     """Kho vật thể: điểm trong hộp của mọi vật thật có ≥ min_pts điểm và lộ đủ, kèm độ cao mặt đất tại chỗ cũ.
     fids: chỉ lấy các frame này (kho thưa, xem bank_frames); không có thì lấy một trong mỗi `every` frame."""
@@ -126,7 +129,9 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, co
         why["occupied"] += 1
         return None
     rest = scene[~in_box(scene, b)]
-    keep_s, keep_o = occlude(rest, p)
+    # ô lấp bóng 3×3 thay vì 5×5: vẫn để lọt điểm qua khe giữa hai lượt quét như vật thật. Đo trên nuScenes mini (80 frame):
+    # tỉ lệ điểm sau vật (đo bằng occlude chuẩn) của vật chèn trung vị 0,013 / P95 0,25, của vật thật 0,013 / 0,33; 5×5 cho 0 ở 98% vật.
+    keep_s, keep_o = occlude(rest, p, close=SHADOW_CLOSE)
     if keep_o.sum() < (MIN_PTS if free or loose else max(MIN_PTS, KEEP_FRAC * len(p))):
         why["occluded"] += 1
         return None

@@ -1,32 +1,32 @@
-# Điểm trông như thật: 1207 vật chèn, 737 vật thật
+# Điểm trông như thật: 1204 vật chèn, 840 vật thật
 
-## appearance: AUC thử = 0.772 (759 vật thử, 1185 vật train)
-
-| Đặc trưng | Trọng số (dương = giống vật chèn) |
-|---|---|
-| shadow | -2.13 |
-| h_q10 | -0.40 |
-| h_q90 | +0.33 |
-| int_std | +0.25 |
-| fill_xy | -0.20 |
-| int_mean | +0.19 |
-| log_pts | -0.07 |
-| rings_per_m | -0.07 |
-| h_q50 | +0.06 |
-
-## all: AUC thử = 0.791 (759 vật thử, 1185 vật train)
+## appearance: AUC thử = 0.542 (827 vật thử, 1217 vật train)
 
 | Đặc trưng | Trọng số (dương = giống vật chèn) |
 |---|---|
-| shadow | -2.10 |
-| log_range | -0.82 |
-| log_pts | -0.55 |
-| gap_m | +0.43 |
-| near_m | +0.37 |
-| h_q10 | -0.33 |
-| h_q90 | +0.22 |
-| h_q50 | +0.14 |
-| int_std | +0.13 |
-| fill_xy | -0.12 |
-| rings_per_m | +0.09 |
-| int_mean | +0.08 |
+| h_q10 | -0.36 |
+| int_mean | +0.24 |
+| h_q90 | +0.21 |
+| fill_xy | -0.07 |
+| shadow | -0.05 |
+| log_pts | -0.02 |
+| h_q50 | +0.01 |
+| rings_per_m | +0.01 |
+| int_std | +0.01 |
+
+## all: AUC thử = 0.599 (827 vật thử, 1217 vật train)
+
+| Đặc trưng | Trọng số (dương = giống vật chèn) |
+|---|---|
+| log_range | -0.64 |
+| near_m | +0.53 |
+| log_pts | -0.51 |
+| gap_m | +0.40 |
+| h_q10 | -0.34 |
+| h_q90 | +0.19 |
+| int_mean | +0.17 |
+| rings_per_m | +0.11 |
+| h_q50 | +0.10 |
+| shadow | -0.08 |
+| fill_xy | +0.07 |
+| int_std | -0.07 |
