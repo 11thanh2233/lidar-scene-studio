@@ -3,6 +3,7 @@
   python adapters.py vf   --data ../../../day13/Data-VF --labels a.json b.json --out data/vf.json
   python adapters.py nusc --root /path/nuscenes --version v1.0-mini --out data/nusc.json
   python adapters.py kitti --root ../../../K5-L2L3-Lab-Day17-.../data/class_pack/kitti --out data/carla_kitti.json
+  python adapters.py av2  --root /path/av2/sensor/val --out data/av2.json --bins data/av2_bins   # cần pyarrow
 """
 from __future__ import annotations
 
@@ -184,6 +185,58 @@ def nusc(root: Path | None, version: str, seg_root: Path | None = None, map_root
     return ds
 
 
+# Argoverse 2 (bộ sensor): lớp gốc -> lớp chung với nuScenes; lớp khác giữ tên gốc viết thường.
+AV2_CLASS = {"REGULAR_VEHICLE": "car", "LARGE_VEHICLE": "truck", "BOX_TRUCK": "truck", "TRUCK": "truck",
+             "TRUCK_CAB": "truck", "BUS": "bus", "SCHOOL_BUS": "bus", "ARTICULATED_BUS": "bus",
+             "VEHICULAR_TRAILER": "trailer", "PEDESTRIAN": "pedestrian", "OFFICIAL_SIGNALER": "pedestrian",
+             "BICYCLE": "bicycle", "BICYCLIST": "bicycle", "MOTORCYCLE": "motorcycle", "MOTORCYCLIST": "motorcycle",
+             "CONSTRUCTION_CONE": "traffic_cone", "DOG": "animal", "ANIMAL": "animal", "STROLLER": "pushable"}
+
+
+def av2(root: Path, bins: Path, limit: int | None = None) -> dict:
+    """Argoverse 2 sensor: <log>/sensors/lidar/<ns>.feather (x, y, z, intensity, laser_number) và <log>/annotations.feather.
+
+    Điểm và hộp đều ở hệ xe (x tiến, gốc ở mặt đất dưới cầu sau) nên ghi forward = "x". Mỗi sweep có nhãn đổi sang .bin
+    float32 (x, y, z, intensity, ring) trong `bins`, vì core.read_pts đọc .bin. limit: số log đầu (thử nhanh).
+    ponytail: viết theo tài liệu định dạng của AV2, mới thử trên dữ liệu giả cùng định dạng, chưa thử trên log thật.
+    """
+    import pyarrow.feather as feather  # chỉ cần cho bộ này, không thêm vào phụ thuộc chung
+    bins.mkdir(parents=True, exist_ok=True)
+    frames = {}
+    for log in sorted(p for p in root.iterdir() if (p / "annotations.feather").exists())[:limit]:
+        ann = feather.read_table(log / "annotations.feather").to_pydict()
+        by_ts = {}
+        for i, ts in enumerate(ann["timestamp_ns"]):
+            by_ts.setdefault(ts, []).append(i)
+        pose_f = log / "city_SE3_egovehicle.feather"
+        poses = feather.read_table(pose_f).to_pydict() if pose_f.exists() else None
+        pose_at = {t: i for i, t in enumerate(poses["timestamp_ns"])} if poses else {}
+        for ts, rows in sorted(by_ts.items()):
+            sweep = log / "sensors" / "lidar" / f"{ts}.feather"
+            if not sweep.exists():
+                continue
+            c = feather.read_table(sweep).to_pydict()
+            pts = np.column_stack([c["x"], c["y"], c["z"], c["intensity"], c["laser_number"]]).astype(np.float32)
+            fid = f"{log.name}_{ts}"
+            pts.tofile(bins / f"{fid}.bin")
+            boxes = []
+            for i in rows:
+                w, x, y, z = (ann[k][i] for k in ("qw", "qx", "qy", "qz"))
+                boxes.append({"x": ann["tx_m"][i], "y": ann["ty_m"][i], "z": ann["tz_m"][i], "length": ann["length_m"][i],
+                              "width": ann["width_m"][i], "height": ann["height_m"][i],
+                              "yaw": wrap(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))),
+                              "label": AV2_CLASS.get(ann["category"][i], ann["category"][i].lower()),
+                              "inst": ann["track_uuid"][i]})
+            fr = {"bin": str((bins / f"{fid}.bin").resolve()), "dim": 5, "group": log.name, "source": "real",
+                  "ts": ts / 1e9, "boxes": boxes}
+            if ts in pose_at:
+                j = pose_at[ts]
+                fr["pose"] = {"R": quat_R([poses[k][j] for k in ("qw", "qx", "qy", "qz")]).tolist(),
+                              "t": [poses[k][j] for k in ("tx_m", "ty_m", "tz_m")]}
+            frames[fid] = fr
+    return {"name": f"av2-{root.name}", "forward": "x", "frames": frames}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -202,8 +255,14 @@ if __name__ == "__main__":
     k = sub.add_parser("kitti")
     k.add_argument("--root", type=Path, required=True, help="thư mục có lidar/, meta/ (và rgb/ nếu có)")
     k.add_argument("--out", type=Path, required=True)
+    v = sub.add_parser("av2")
+    v.add_argument("--root", type=Path, required=True, help="thư mục một split của AV2 sensor (chứa các thư mục log)")
+    v.add_argument("--out", type=Path, required=True)
+    v.add_argument("--bins", type=Path, required=True, help="nơi ghi các sweep đã đổi sang .bin")
+    v.add_argument("--limit", type=int, help="chỉ lấy N log đầu")
     args = ap.parse_args()
     ds = (vf(args.data, args.labels) if args.cmd == "vf" else kitti(args.root) if args.cmd == "kitti"
+          else av2(args.root, args.bins, args.limit) if args.cmd == "av2"
           else nusc(args.root, args.version, args.seg_root, args.map_root, args.blob_root, args.extra))
     save_ds(ds, args.out)
     n = sum(len(f["boxes"]) for f in ds["frames"].values())

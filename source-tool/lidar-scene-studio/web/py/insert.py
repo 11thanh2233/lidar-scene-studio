@@ -21,6 +21,7 @@ import math
 import time
 import zlib
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -427,9 +428,26 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
     return (scene, *recount(scene, boxes))  # vật thật bị bóng che xoá hết điểm thì bỏ nhãn
 
 
+_W: dict = {}   # tham số chung của tiến trình con (--jobs), gửi một lần lúc khởi tạo thay vì mỗi frame
+
+
+def _init(*args):
+    _W["args"] = args
+
+
+def _job(fid):
+    ds, bank, freq, mode, k, seed, balance, labels, picks, out = _W["args"]
+    why = Counter()
+    scene, boxes, dropped = insert_one(ds, fid, bank, freq, mode, k, seed, balance, why, labels,
+                                       picks.get(fid) if picks else None)
+    scene.astype(np.float32).tofile(out / f"points/{fid}__{mode}.bin")
+    return boxes, dropped, why
+
+
 def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False, tick=None,
-        labels=None, picks=None, bank=None) -> dict:
-    """targets: N scene đầu, hoặc danh sách id scene. picks: {id scene: [{x, y, label}]} cho đặt tay."""
+        labels=None, picks=None, bank=None, jobs: int = 1) -> dict:
+    """targets: N scene đầu, hoặc danh sách id scene. picks: {id scene: [{x, y, label}]} cho đặt tay.
+    jobs > 1: chạy song song nhiều tiến trình; kết quả giống hệt jobs = 1 vì mỗi frame có seed riêng."""
     t0 = time.perf_counter()
     bank = build_bank(ds) if bank is None else bank   # [] là kho rỗng có chủ ý (chỉ dùng mô hình 3D), không dựng lại
     t_bank = time.perf_counter() - t0
@@ -440,15 +458,17 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
     ids = [f for f in sorted(ds["frames"]) if ds["frames"][f].get("source", "real") == "real"]
     ids = [f for f in targets if f in ids] if isinstance(targets, list) else ids[:targets]
     t1 = time.perf_counter()
-    for fid in ids:
+    args = (ds, bank, freq, mode, k, seed, balance, labels, picks, out)
+    ex = ProcessPoolExecutor(jobs, initializer=_init, initargs=args) if jobs > 1 else None
+    if ex is None:
+        _init(*args)
+    for fid, (boxes, dropped, w) in zip(ids, ex.map(_job, ids) if ex else map(_job, ids)):
         fr = ds["frames"][fid]
-        scene, boxes, dropped = insert_one(ds, fid, bank, freq, mode, k, seed, balance, why, labels,
-                                           picks.get(fid) if picks else None)
+        why.update(w)
         if tick:
             tick()  # báo tiến độ cho giao diện
         new_id = f"{fid}__{mode}"
         rel = f"points/{new_id}.bin"
-        scene.astype(np.float32).tofile(out / rel)
         parent = _abs(ds, fr["bin"])
         frames[new_id] = {"bin": rel, "dim": fr.get("dim", 4), "group": fr.get("group"), "source": "synthetic",
                           "parent": fid, "parent_bin": str(parent), "parent_dim": fr.get("dim", 4),
@@ -463,6 +483,8 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
                                    "inserted": [b for b in boxes if b.get("synthetic")],
                                    "dropped_labels": len(dropped)}, ensure_ascii=False) + "\n")
     manifest.close()
+    if ex:
+        ex.shutdown()
     dt = time.perf_counter() - t1
     n_ins = sum(b.get("synthetic", False) for f in frames.values() for b in f["boxes"])
     stats = {"mode": mode, "scenes": len(frames), "inserted": n_ins, "bank": len(bank), "bank_s": round(t_bank, 2),
@@ -483,5 +505,7 @@ if __name__ == "__main__":
     ap.add_argument("--targets", type=int, help="chỉ lấy N scene đầu")
     ap.add_argument("--balance", action="store_true", help="ưu tiên lớp hiếm (xác suất ∝ 1/tần suất lớp)")
     ap.add_argument("--labels", nargs="*", help="chỉ chèn các lớp này (mặc định: mọi lớp)")
+    ap.add_argument("--jobs", type=int, default=1, help="số tiến trình chạy song song (chỉ bản máy bàn)")
     a = ap.parse_args()
-    print(json.dumps(run(load_ds(a.ds), a.out, a.mode, a.k, a.seed, a.targets, a.balance, labels=a.labels), ensure_ascii=False))
+    print(json.dumps(run(load_ds(a.ds), a.out, a.mode, a.k, a.seed, a.targets, a.balance, labels=a.labels, jobs=a.jobs),
+                     ensure_ascii=False))

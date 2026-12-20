@@ -730,6 +730,12 @@ Ra `qc.csv`, `qc.md` và `qc.html` (frame xếp theo số cờ). Cờ: E3 lơ l�
 
 **Bẫy:** cài 5 lỗi (nâng 1 m, hạ 0,6 m, dài gấp 3, hộp trùng, lật 180°) vào 12 frame của một scene: bắt đủ 5/5. Mỗi loại chỉ có một bẫy, nên đây là phép thử chạy được, chưa phải số đo recall.
 
+## Chạy song song và bộ Argoverse 2
+
+- `insert.py --jobs N`: chạy N tiến trình. Mỗi frame có seed riêng nên kết quả giống hệt `--jobs 1` (đã so từng byte trên 200 frame). Trên laptop 4 luồng: 200 frame 45 s → 23 s; 40 frame không nhanh hơn vì mỗi tiến trình phải nhận lại kho vật. Dựng kho vật vẫn chạy một luồng. `weather.py apply` chưa có `--jobs`.
+- `adapters.py av2 --root <split> --out data/av2.json --bins data/av2_bins`: đọc Argoverse 2 sensor (cần `pip install pyarrow`), đổi lớp về tên chung với nuScenes, ghi `forward = "x"`. **Mới thử trên log giả cùng định dạng** (dựng từ frame nuScenes), chưa thử trên log AV2 thật. Phải có từ 2 log trở lên thì mới có vật nguồn, vì vật nguồn không lấy từ cùng log với scene đích.
+- Vật từ mô hình 3D (`mesh.py`) có cường độ theo góc tới kiểu Lambert thay vì ngẫu nhiên đều. Hệ số chưa khớp với dữ liệu thật.
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
