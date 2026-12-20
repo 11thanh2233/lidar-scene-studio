@@ -715,6 +715,21 @@ Thí nghiệm này kiểm một model chỉ thấy trời khô, train thêm bả
 - **Sương chỉ đo trên sương mô phỏng** (cùng bộ mô phỏng với lúc train, dễ thiên vị): nuScenes không có sương thật. Các lượt này dùng sương bản 1.
 - Lượt 1 (chỉ gói trainval06, 22 scene train, 12.000 bước) cho mưa thật mAP4 0,286 → 0,294, chỉ 2/3 seed; lượt 2 (blob 01–06, chưa có nhánh N) cho 0,475 → 0,489, 3/3 seed (`docs/train-weather/data/`).
 
+## Kiểm nhãn người gán (`qc.py`)
+
+Dùng lại các phép kiểm của checker trên nhãn thật, không chèn gì, để tìm nhãn có khả năng sai trước khi đưa đi train.
+
+```
+python -I qc.py --ds data/nusc.json --out out_qc
+python -I qc.py --zip task.zip annotations.zip --out out_qc     # zip xuất từ CVAT 3D (Datumaro 3D)
+```
+
+Ra `qc.csv`, `qc.md` và `qc.html` (frame xếp theo số cờ). Cờ: E3 lơ lửng/chìm (chỉ trong 30 m), E5 hộp không có điểm, Q1 kích thước lệch hẳn so với lớp, Q2 hộp trùng, Q3 hướng lật giữa hai frame liền nhau của cùng vật, Q4 kích thước đổi > 20% giữa hai frame. Không dùng E1, E2, W5, W7, W8 vì với nhãn thật đó là cảnh bình thường.
+
+**Kết quả trên nuScenes v1.0-mini (14.129 hộp, 2 phút trên laptop):** 4,8% hộp có cờ: E3 chìm 2,1%, E5 1,7%, E3 lơ lửng 0,8%, Q1 0,1%, Q2 0,1%, Q3/Q4 0. Đây chủ yếu là mức báo nhầm nền, chưa ai duyệt xem bao nhiêu trong số đó là lỗi thật. Bản đầu dùng nguyên bộ cờ của checker báo 75% hộp, nên không dùng được cho nhãn thật.
+
+**Bẫy:** cài 5 lỗi (nâng 1 m, hạ 0,6 m, dài gấp 3, hộp trùng, lật 180°) vào 12 frame của một scene: bắt đủ 5/5. Mỗi loại chỉ có một bẫy, nên đây là phép thử chạy được, chưa phải số đo recall.
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
