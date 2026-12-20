@@ -10,6 +10,7 @@ Mã E chặn (scene không hợp lệ), mã W chỉ cảnh báo cho người duy
   W6_density   số điểm lệch khỏi dải P5–P95 của vật thật cùng lớp, cùng khoảng cách
   W7_no_shadow số điểm scene nằm sau vật > 50% số điểm của vật (thiếu bóng che)
   W8_wrong_way phương tiện nằm trong làn nhưng lệch hướng làn > 126° (chỉ khi có bản đồ)
+  W9_unreal    điểm "giống vật chèn" của realism.py > 0,9 (chỉ khi truyền --realism weights.json)
 
   python validate.py check --ds out/p1/dataset.json               # chấm scene tổng hợp
   python validate.py real  --ds data/vf.json                      # tỉ lệ cờ trên nhãn thật (báo nhầm nền)
@@ -241,12 +242,16 @@ if __name__ == "__main__":
     ap.add_argument("--out", type=Path, help="traps: thư mục ra; check/real: thư mục ghi checks.csv + summary.json")
     ap.add_argument("--answer", type=Path, help="MANIFEST.csv của bộ bẫy để chấm recall")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--realism", type=Path, help="check: weights.json của realism.py, thêm cảnh báo W9_unreal")
     a = ap.parse_args()
     ds = load_ds(a.ds)
     if a.cmd == "traps":
         print(json.dumps(dict(make_traps(ds, a.out, a.seed)), ensure_ascii=False))
     else:
         rows, scenes = check(ds, real=a.cmd == "real")
+        if a.realism and a.cmd == "check":   # chỉ là cảnh báo: không đổi số scene hợp lệ
+            import realism
+            realism.flag(ds, rows, json.loads(a.realism.read_text(encoding="utf-8"))["appearance"])
         out = summarize(rows, scenes)
         if a.cmd == "real":  # với nhãn thật chỉ tỉ lệ theo vật mới có nghĩa
             n = len(rows)

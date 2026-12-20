@@ -736,6 +736,25 @@ Ra `qc.csv`, `qc.md` và `qc.html` (frame xếp theo số cờ). Cờ: E3 lơ l�
 - `adapters.py av2 --root <split> --out data/av2.json --bins data/av2_bins`: đọc Argoverse 2 sensor (cần `pip install pyarrow`), đổi lớp về tên chung với nuScenes, ghi `forward = "x"`. **Mới thử trên log giả cùng định dạng** (dựng từ frame nuScenes), chưa thử trên log AV2 thật. Phải có từ 2 log trở lên thì mới có vật nguồn, vì vật nguồn không lấy từ cùng log với scene đích.
 - Vật từ mô hình 3D (`mesh.py`) có cường độ theo góc tới kiểu Lambert thay vì ngẫu nhiên đều. Hệ số chưa khớp với dữ liệu thật.
 
+## Vật chèn có trông như thật không (`realism.py`)
+
+Hồi quy logistic (numpy) phân biệt vật chèn với vật thật cùng frame, cùng lớp, chia train/thử theo cảnh gốc. Chạy trên `out_nusc/p1` (404 frame, nuScenes mini):
+
+```
+python -I realism.py train --ds out_nusc/p1/dataset.json --out results/realism
+python -I validate.py check --ds out_nusc/p1/dataset.json --realism results/realism/weights.json   # thêm cảnh báo W9_unreal
+```
+
+| Bộ đặc trưng | AUC trên cảnh thử (759 vật) |
+|---|---|
+| Chỉ hình dạng đám điểm | 0,77 |
+| Thêm chỗ đặt (khoảng cách, hở đất, vật gần nhất) | 0,79 |
+
+- **Vật chèn phân biệt được khá rõ** (0,5 là không phân biệt được). Đây chỉ là một bộ phân loại tuyến tính nhỏ; detector sâu có thể thấy dấu vết mà nó không thấy.
+- **Dấu vết lớn nhất là bóng che quá sạch**: sau vật chèn, `insert.py` xoá sạch điểm scene; sau vật thật vẫn còn điểm lọt qua mép, nên tỉ lệ điểm sau vật ở vật thật cao hơn. Tiếp theo là ít điểm sát đáy hộp (vật thật thường dính vài điểm mặt đất trong hộp) và cường độ biến thiên hơn.
+- `W9_unreal` (xác suất > 0,9) gắn lên 44/1.207 vật chèn. Đây chỉ là cảnh báo, không đổi số scene hợp lệ (vẫn 404/404). Trọng số được học trên chính các vật này, nên con số đó lạc quan.
+- Việc nên làm tiếp: để lọt một phần điểm sau vật chèn (giống mép bóng thật), rồi đo lại AUC và kết quả detector.
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
