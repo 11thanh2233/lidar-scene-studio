@@ -787,6 +787,16 @@ python -I validate.py check --ds out_real/p1/dataset.json --realism results/real
 - Không đổi kết quả kiểm: 404/404 scene hợp lệ; bẫy QC bắt 235/236, báo nhầm 1/972 vật sạch.
 - Đây chỉ là bộ phân loại tuyến tính nhỏ; detector sâu có thể thấy dấu vết mà nó không thấy. Chưa đo lại bằng detector sau khi sửa (máy này không có GPU).
 
+## Một lệnh, một trang kết quả trên bộ dữ liệu của bạn (`evidence.py`)
+
+```
+python -I evidence.py --ds data/nusc.json --out out_evidence --targets 60 --jobs 4
+```
+
+Chạy trên `--targets` frame rải đều: chèn B0 và P1 rồi chấm bằng `validate.py`, đo `realism.py`, kiểm nhãn bằng `qc.py`, áp mưa/sương/tuyết và đếm nhãn còn đủ điểm, liệt kê ô thiếu dữ liệu (`rarity.py gaps`, kèm bản mô tả cảnh trong `specs/`), vẽ 3 frame. Ra `out_evidence/index.html`. Mọi số trên trang do lần chạy đó tính, không chép sẵn.
+
+Trên nuScenes mini (60 frame, 2,5 phút, 4 tiến trình): B0 hợp lệ 0/60, P1 60/60; AUC trông như thật 0,50 (chỉ 97 vật thử nên dao động lớn); 6% hộp nhãn thật có cờ QC; sương 50 m giữ 25% nhãn ở 30–60 m, mưa 25 mm/h giữ 97%.
+
 ## 5. Giới hạn
 
 - **Định nghĩa "hợp lệ"** (mục 2) đã thống nhất với mentor. Hiểu theo câu chữ, hai tiêu chí của đề loại cả dữ liệu thật (11% nhãn chồng nhau, 37% ô tô chờm mép vùng lái được). Mọi tỉ lệ scene hợp lệ ở trên theo cách hiểu chặt nhất.
