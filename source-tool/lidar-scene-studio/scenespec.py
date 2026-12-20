@@ -69,7 +69,10 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
               the other zones, e.g. an accident scene "right in front of the car" = zone anywhere + ahead true),
               "hidden_by": {"label": [label], "visible": [lo, hi]}   (optional: stand in the sensor shadow of a real,
               non-moving object of these classes, so only a fraction lo..hi of the object's points stays visible;
-              default [0.25, 0.7]; 0.25 is the floor of the occlusion check)},
+              default [0.25, 0.7]; 0.25 is the floor of the occlusion check),
+              "near": {"label": [label], "max_m": metres}   (optional: within max_m of the footprint of a real object of
+              these classes, e.g. a child next to a parked car = {"label": ["car"], "max_m": 3}; a scene with no such
+              object nearby is skipped)},
     "heading": "along" | "against" (wrong-way on purpose: the lane-direction rule is lifted for it) | "across" | "random" | radians,
     "pose": "side" | "roof"   (overturned object),
     "group": {"spacing": [min_m, max_m]}   (members stay this far from their nearest neighbour, never overlapping),
@@ -108,7 +111,7 @@ filter, length 6, count [2, 4] gave 8 of 10.
 desc_* and location match case-insensitive substrings of the frame's scene description and location.
 Every object still passes the insertion checks (ground, drivable area, overlap, lane direction, occlusion). Rejected
 objects come back with a reason: dz, off_road, overlap, wrong_way, occupied, occluded, no_donor, no_yaw, no_cell
-(no free cell in that zone and range), no_cover (no hidden_by occluder in range), too_visible
+(no free cell in that zone and range), no_cover (no hidden_by occluder in range), no_near (no "near" object in range), too_visible
 (nothing hides enough of it there), path_off_road (a moving object would leave the road), no_ground (the LiDAR sees too little road
 under a moving object somewhere on its path: usually too far from the ego vehicle or behind something), ego_path (the ego vehicle would drive through the object), behind (with ahead: the ego vehicle would pass the object), or a checker code E1..E5. Change the spec and preview again."""
 
@@ -178,7 +181,15 @@ def validate_spec(spec, ds) -> list[str]:
             err.append(f"{at}.label: '{o.get('label')}' không có trong bộ dữ liệu hay mô hình 3D. Có: {', '.join(sorted(have))}.")
         if not _span(o.get("count", 1), 1, MAX_PICKS):
             err.append(f"{at}.count: số nguyên hoặc [nhỏ, lớn], từ 1 tới {MAX_PICKS}.")
-        wh = obj(o.get("where", {}), ("zone", "range", "side", "ahead", "hidden_by"), f"{at}.where")
+        wh = obj(o.get("where", {}), ("zone", "range", "side", "ahead", "hidden_by", "near"), f"{at}.where")
+        if "near" in wh:
+            nb = obj(wh["near"], ("label", "max_m"), f"{at}.where.near")
+            lab = [nb.get("label")] if isinstance(nb.get("label"), str) else nb.get("label")
+            real = labels_of(ds) - set(mesh.names())
+            if not (isinstance(lab, list) and lab and all(isinstance(x, str) and x in real for x in lab)):
+                err.append(f"{at}.where.near.label: lớp vật thật của bộ dữ liệu (chuỗi hoặc danh sách). Có: {', '.join(sorted(real))}.")
+            if not _span(nb.get("max_m"), 0.1, 20):
+                err.append(f"{at}.where.near.max_m: khoảng cách tới mép vật đó, từ 0,1 tới 20 m.")
         if "hidden_by" in wh:
             hb = obj(wh["hidden_by"], ("label", "visible"), f"{at}.where.hidden_by")
             lab = [hb.get("label")] if isinstance(hb.get("label"), str) else hb.get("label")
@@ -501,6 +512,19 @@ def place(ctx, fid, o, existing, rng, why, drive="right", near=None, yaw=..., re
     if not len(xy):
         why["no_cell"] += 1
         return None
+    nb = wh.get("near")
+    if nb:   # chỉ lấy ô cách mép một vật thật thuộc các lớp này không quá max_m (bối cảnh: trẻ em cạnh xe đỗ)
+        lab = {nb["label"]} if isinstance(nb["label"], str) else set(nb["label"])
+        d = np.full(len(xy), np.inf)
+        for b in ctx.ds["frames"][fid]["boxes"]:
+            if b["label"] in lab and not b.get("synthetic"):
+                c, s_ = math.cos(b["yaw"]), math.sin(b["yaw"])
+                lx, ly = (xy[:, 0] - b["x"]) * c + (xy[:, 1] - b["y"]) * s_, -(xy[:, 0] - b["x"]) * s_ + (xy[:, 1] - b["y"]) * c
+                d = np.minimum(d, np.hypot(np.maximum(np.abs(lx) - b["length"] / 2, 0), np.maximum(np.abs(ly) - b["width"] / 2, 0)))
+        xy = xy[d <= nb["max_m"]]
+        if not len(xy):
+            why["no_near"] += 1
+            return None
     hb = wh.get("hidden_by")
     if hb:   # chỉ lấy ô trong bóng của vật che; vật che phải là vật thật của frame gốc
         lab = {hb["label"]} if isinstance(hb["label"], str) else set(hb["label"])
@@ -971,6 +995,16 @@ def demo():
     # vật che nằm ngoài khoảng cách yêu cầu: không còn ô nào trong bóng, lý do no_cover
     res = compile_spec({**hide, "objects": [dict(cow, where={"zone": "road", "range": [25, 40], "hidden_by": {"label": "car"}})]}, park, [])
     assert res["report"]["scenes"] == 0 and res["report"]["rejects"]["no_cover"]
+    # 4.2 cạnh vật đỗ: con bò cách mép xe đỗ không quá 3 m; xe ở ngoài khoảng cách yêu cầu thì lý do no_near
+    side = {"seed": 1, "frames": {"scenes": 2}, "objects": [dict(cow, where={"zone": "road", "range": [6, 30], "near": {"label": "car", "max_m": 3}})]}
+    assert validate_spec(side, park) == [] and len(validate_spec({"objects": [dict(cow, where={"near": {"label": "car", "max_m": 50}})]}, park)) == 1
+    res = compile_spec(side, park, [])
+    assert res["report"]["scenes"] == 2, res["report"]
+    for picks in res["manual"].values():
+        lx, ly = picks[0]["y"] - 12.0, picks[0]["x"] - 4.0   # xe quay theo trục y: dài theo y, rộng theo x
+        assert math.hypot(max(abs(lx) - 2.25, 0), max(abs(ly) - 0.95, 0)) <= 3.5   # 3 m + dịch ngẫu nhiên ≤ 0,4 m mỗi trục
+    res = compile_spec({**side, "objects": [dict(cow, where={"zone": "road", "range": [25, 40], "near": {"label": "car", "max_m": 3}})]}, park, [])
+    assert res["report"]["scenes"] == 0 and res["report"]["rejects"]["no_near"]
 
     # 5 vật đưa vào editor phải hợp lệ. Vật đã có trong tài liệu: đàn mới đặt thêm vào cùng frame không đè lên đàn cũ.
     # Gate của editor: vật gate từ chối thì không được trả về (gate giả ở đây từ chối mọi vật bên trái xe)

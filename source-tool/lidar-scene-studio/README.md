@@ -193,6 +193,10 @@ Giới hạn:
 - Ô tô quay đầu: nửa sau cung quay ngược chiều làn nên checker gắn cảnh báo W8 cho 4 lượt (chỉ là cảnh báo; vật đang rẽ được bỏ luật chiều làn lúc đặt).
 - Ngưỡng 0,1% và cách chia ô là lựa chọn của nhóm, chưa hỏi mentor.
 
+### Đặt vật cạnh một vật thật (`where.near`)
+
+`"near": {"label": ["car"], "max_m": 2}`: chỉ đặt vật cách mép một vật thật thuộc các lớp đó không quá `max_m`. Mục đích: đặt vật vào bối cảnh hợp lý hơn (trẻ em cạnh xe đỗ thay vì đứng một mình giữa đường), vì README mục "trẻ em chèn" nghi bối cảnh là một lý do detector khó nhận ra vật chèn. Vật vẫn qua đủ các phép kiểm như mọi vật khác. Ví dụ: `scenarios/tre-em-canh-xe-do.json` (xem thử 3/3 cảnh trên nuScenes mini). **Chưa đo** detector có nhận ra trẻ em đặt kiểu này tốt hơn không.
+
 ### Từ chỗ thiếu dữ liệu và chỗ detector bỏ sót ra bản mô tả cảnh (`rarity.py gaps|failures`)
 
 ```

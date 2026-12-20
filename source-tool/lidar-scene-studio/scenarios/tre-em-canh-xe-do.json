@@ -1,0 +1,32 @@
+{
+ "name": "Trẻ em đứng sát cạnh ô tô đỗ",
+ "prompt": "Tạo cảnh một trẻ em đứng sát cạnh một ô tô đang đỗ, cách mép xe không quá 2 m",
+ "frames": {
+  "where": {},
+  "scenes": 10,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "pedestrian_child",
+   "count": 1,
+   "where": {
+    "zone": "road",
+    "range": [
+     6,
+     30
+    ],
+    "near": {
+     "label": [
+      "car"
+     ],
+     "max_m": 2
+    }
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}
