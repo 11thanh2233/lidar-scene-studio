@@ -8,7 +8,7 @@ import { comet, tally } from "./fun.js";
 
 const HEAD = { along: t("cùng chiều làn", "along the lane"), against: t("ngược chiều", "against traffic"), across: t("cắt ngang", "across"), random: t("ngẫu nhiên", "random") };
 const MOVE = { static: t("đứng yên", "static"), cross: t("băng qua", "crossing"), along: t("chạy dọc làn", "along the lane"), turn: t("rẽ / quay đầu", "turning") };
-const WXN = { none: t("trời quang", "clear"), rain: t("mưa", "rain"), fog: t("sương mù", "fog"), naive: t("bỏ điểm đều", "uniform dropout"), sensor: t("lỗi cảm biến", "sensor fault") };
+const WXN = { none: t("trời quang", "clear"), rain: t("mưa", "rain"), fog: t("sương mù", "fog"), snow: t("tuyết", "snow"), naive: t("bỏ điểm đều", "uniform dropout"), sensor: t("lỗi cảm biến", "sensor fault") };
 const span = (v, u = "") => Array.isArray(v) ? (v[0] === v[1] ? `${v[0]}${u}` : `${v[0]}–${v[1]}${u}`) : `${v ?? 1}${u}`;
 const chat = { spec: null, busy: false, seq: 0 };
 /* Everything already placed, by frame: what the AI adds must be valid next to it (no overlap, nothing already there hidden). */

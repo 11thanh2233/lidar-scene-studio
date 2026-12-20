@@ -625,6 +625,19 @@ Lỗi của B0 trên 72 vật: 47 ngoài vùng lái được, 15 lơ lửng ho�
 
 Bỏ điểm đều (cách đề mô tả) xoá một nửa số điểm mà gần như không làm mất nhãn nào; sương phụ thuộc khoảng cách thì xoá nhãn ở xa. Mô hình mưa được hiệu chỉnh trên LiDAR 32 tia của nuScenes; áp sang cảm biến 40 tia của VF là ngoại suy. Các dòng sương của bảng này là bản 1 (chưa chạy lại vì máy không có dữ liệu VF). Áp sương 50 m lên 24 scene P1 làm 20 nhãn còn 0 điểm; chúng bị bỏ và ghi trong `manifest.jsonl`.
 
+### Tuyết (chưa hiệu chỉnh)
+
+`weather.py apply --model snow --snow 5` (mm/h quy ra nước), có ở cả bản máy bàn, Studio và bản web. Cơ chế giống mưa/sương: α theo tầm nhìn trong tuyết (ước đoán V = 1000 / snow^0,7 m), bông tuyết gần cảm biến tới 10 m, mặt đất phủ tuyết sáng hơn, và độ lệch biên độ từng điểm mượn của sương bản 2. **Mọi hằng số là ước đoán**: nuScenes không có tuyết, chưa so với dữ liệu tuyết thật (CADC là nguồn để khớp). Manifest ghi `"calibrated": false`.
+
+| Điều kiện | Điểm còn lại | Nhãn còn ≥ 5 điểm ở 30–40 m | Ở 40–60 m |
+|---|---|---|---|
+| Tuyết 1 mm/h | 100% | 97% | 96% |
+| Tuyết 5 mm/h | 100% | 96% | 91% |
+| Tuyết 10 mm/h | 100% | 93% | 82% |
+| (so sánh) Sương, tầm nhìn 150 m | 98% | 92% | 77% |
+
+Số điểm "còn lại" ~100% vì điểm mất được bù bằng điểm bông tuyết gần cảm biến (nuScenes mini, 8.418 nhãn).
+
 ## Dữ liệu chèn có giúp train detector không (trẻ em, trâu bò)
 
 Thí nghiệm này lấy một bộ "nghèo", chèn thêm trẻ em và trâu bò chạy qua đường, rồi xem detector train trên đó có bắt được các vật này tốt hơn không và có tụt ở lớp thường không.

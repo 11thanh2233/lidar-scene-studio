@@ -37,9 +37,9 @@ from core import OBST_H, WRONG_WAY, load_ds, read_pts, wrap
 ZONES = ("ego_lane", "oncoming_lane", "road", "roadside", "crossing", "anywhere")
 HEADINGS = ("along", "against", "across", "random")
 MOTIONS = ("static", "cross", "along", "turn")
-MODELS = ("none", "naive", "fog", "rain", "sensor")
+MODELS = ("none", "naive", "fog", "rain", "snow", "sensor")
 WX = {"v": (50.0, 20, 600), "rate": (25.0, 1, 200), "p": (0.3, 0.05, 0.9), "wet": (1.0, 0, 1), "spray": (0.0, 0, 1),
-      "rings": (2.0, 0, 16), "sector": (30.0, 0, 180), "ghosts": (300.0, 0, 5000)}
+      "rings": (2.0, 0, 16), "sector": (30.0, 0, 180), "ghosts": (300.0, 0, 5000), "snow": (2.0, 0.1, 20)}
 VIEW_M = 60.0     # ô ±60 m quanh cảm biến, như đặt tay
 MAX_PICKS = 12    # số vật tối đa mỗi frame, như app.py
 MAX_FRAMES = 500  # số frame tối đa của một lô đặt tay
@@ -80,7 +80,8 @@ REFERENCE = """Scene spec (JSON). You describe the scene by meaning; the tool fi
               "turn" bends the path evenly by "angle" over the scene: + left, - right, 3.14 = U-turn; a turning object
               crosses lanes, so the lane-direction rule is lifted for it)
   } ],
-  "weather": {"model": "none" | "rain" | "fog" | "naive" | "sensor", "rate": mm/h (rain), "v": visibility m (fog),
+  "weather": {"model": "none" | "rain" | "fog" | "snow" | "naive" | "sensor", "rate": mm/h (rain), "v": visibility m (fog),
+              "snow": mm/h water equivalent (snow; uncalibrated: nuScenes has no snow, so its constants are guesses),
               "p": drop fraction (naive), "wet": 0..1, "spray": 0..1,
               "rings": dead laser rings, "sector": blocked azimuth in degrees, "ghosts": crosstalk ghost points (sensor:
               a sensor fault, not weather; untested against real faulty data)}
@@ -889,7 +890,7 @@ def demo():
     assert validate_spec(good, ds) == [] and validate_spec({}, ds) == []
     assert validate_spec({"objects": [dict(cow, label="COW")]}, ds) == [] and normalize({"objects": [{"label": "COW"}]}, ds)["objects"][0]["label"] == "cow"
     for bad in ({"objects": [{"label": "unicorn"}]}, {"objects": [dict(cow, where={"zone": "sky"})]}, {"frames": {"scenes": 200, "length": 4}},
-                {"objects": [dict(cow, motion={"type": "cross", "speed": 1})]}, {"weather": {"model": "snow"}}, {"objekts": []}):
+                {"objects": [dict(cow, motion={"type": "cross", "speed": 1})]}, {"weather": {"model": "hail"}}, {"objekts": []}):
         assert len(validate_spec(bad, ds)) == 1, (bad, validate_spec(bad, ds))
     still = {"name": "vf", "frames": {k: {kk: vv for kk, vv in f.items() if kk != "pose"} for k, f in ds["frames"].items()}}
     assert "pose" in validate_spec({"frames": {"length": 2}}, still)[0]
@@ -934,7 +935,7 @@ def demo():
     # lô chỉ thời tiết: frame được chọn, không có vật
     res = compile_spec({"frames": {"scenes": 3}, "weather": {"model": "fog", "v": 80}}, ds, [])
     assert list(res["manual"].values()) == [[], [], []] and res["weather"] == {"model": "fog", "v": 80.0, "rate": 25.0, "p": 0.3, "wet": 1.0, "spray": 0.0,
-                                                                                "rings": 2.0, "sector": 30.0, "ghosts": 300.0}
+                                                                                "rings": 2.0, "sector": 30.0, "ghosts": 300.0, "snow": 2.0}
 
     # 1.7 chuyển động: xe tiến 2 m mỗi frame. Trong hệ toàn cục, con bò đứng yên thì không đổi chỗ;
     # con băng ngang 1 m/giây (0,5 giây mỗi frame) thì đi đều 0,5 m mỗi frame theo một đường thẳng

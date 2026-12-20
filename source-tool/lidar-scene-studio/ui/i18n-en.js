@@ -63,6 +63,7 @@ const EN = {
     "P1 rotates the object around the sensor to its new spot, so the side with points still faces the sensor. B0 is the simple original method, kept to compare results.",
   "Số vật chèn mỗi scene": "Objects per scene", "Số scene": "Scenes", "30 scene (nhanh)": "30 scenes (quick)", "100 scene": "100 scenes", "Tất cả": "All",
   "Thời tiết": "Weather", "Trời quang": "Clear", "Sương": "Fog", "Mưa": "Rain", "Mưa (đã hiệu chỉnh)": "Rain (calibrated)", "Bỏ điểm đều": "Uniform point drop",
+  "Tuyết": "Snow", "Tuyết (chưa hiệu chỉnh)": "Snow (uncalibrated)", "Tuyết, quy ra nước:": "Snow, water equivalent:",
   "Lỗi cảm biến": "Sensor faults", "Lỗi cảm biến (thử chịu lỗi)": "Sensor faults (robustness test)",
   "Tầm nhìn trong sương:": "Visibility in fog:", "Cường độ mưa:": "Rain rate:", "Bụi nước sau xe đang chạy:": "Spray behind moving vehicles:",
   "Độ ướt mặt đường:": "Road wetness:", "Tỉ lệ điểm bị bỏ:": "Share of points dropped:", "Vòng quét chết:": "Dead scan rings:",

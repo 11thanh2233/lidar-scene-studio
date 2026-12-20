@@ -5,7 +5,7 @@ import { el, clear, btn, icon, t, fmt, LANG, dialog, confirmBox, toast, field } 
 import { CODE, why } from "./compose.js";
 
 let page, ctx, cur = "", detail = null;
-const WXN = { none: t("trời quang", "clear"), rain: t("mưa", "rain"), fog: t("sương mù", "fog"), naive: t("bỏ điểm đều", "uniform dropout"), sensor: t("lỗi cảm biến", "sensor fault") };
+const WXN = { none: t("trời quang", "clear"), rain: t("mưa", "rain"), fog: t("sương mù", "fog"), snow: t("tuyết", "snow"), naive: t("bỏ điểm đều", "uniform dropout"), sensor: t("lỗi cảm biến", "sensor fault") };
 const STATUS = { done: [t("Xong", "Done"), "ok"], running: [t("Đang chạy", "Running"), "warn"], error: [t("Dừng", "Stopped"), "err"] };
 const short = (name) => name.replace(/\.json$/, "");
 /* "15/15 = 100% (Wilson 95%: 80–100%)" -> ["100%", "15/15 · Wilson 95%: 80–100%"] */

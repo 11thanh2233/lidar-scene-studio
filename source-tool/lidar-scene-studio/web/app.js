@@ -77,7 +77,7 @@ const EN = {
   inspEmpty: "Nothing selected. Click an object in the viewport or in the Inserted objects list to view and edit its properties.", frameInfo: "Current frame",
   gPos: "Position", gHead: "Heading", headingDeg: "Angle (°)", rotL: "Rotate left 15° (Q)", rotR: "Rotate right 15° (E)", gCase: "Scenario", sAcc: "Skip validity checks (accident)",
   goTo: "Go to", dup: "Duplicate", del: "Delete",
-  weatherTitle: "Weather", weatherNote: "Applies to every frame, in the view and in the export.", wNone: "Clear", wRain: "Rain", wFog: "Fog", wNaive: "Uniform drop",
+  weatherTitle: "Weather", weatherNote: "Applies to every frame, in the view and in the export.", wNone: "Clear", wRain: "Rain", wFog: "Fog", wSnow: "Snow", wSnowRate: "Snow, water equivalent (uncalibrated)", wNaive: "Uniform drop",
   wRate: "Rain rate", wSpray: "Tyre spray behind moving vehicles", wWet: "Road wetness", wVis: "Visibility", wDrop: "Share of points dropped",
   wSensor: "Sensor fault", wRings: "Dead laser rings", wSector: "Blocked sector (mud, leaves on the window)", wGhosts: "Crosstalk ghost points",
   rulesTitle: "Placement rules", roadOpt: "Only allow placement on the drivable area (estimated from the point cloud)",
@@ -972,20 +972,20 @@ for (const b of tabs) { b.addEventListener("click", () => selectTab(b)); b.addEv
 /* ---------------------------------------------------------------- tab Môi trường: thời tiết áp ngay khi thả thanh trượt, hoàn tác được */
 const wModel = () => document.querySelector("#w-seg input:checked").value;
 function weatherFields() {
-  const m = wModel(), show = { rate: m === "rain", spray: m === "rain", wet: m === "rain", v: m === "fog", p: m === "naive",
+  const m = wModel(), show = { rate: m === "rain", spray: m === "rain", wet: m === "rain", v: m === "fog", snow: m === "snow", p: m === "naive",
     rings: m === "sensor", sector: m === "sensor", ghosts: m === "sensor" };
   for (const [k, on] of Object.entries(show)) $("w-f-" + k).hidden = !on;
   const set = (id, text) => { $("w-o-" + id).textContent = text; $("w-" + id).setAttribute("aria-valuetext", text); };
   const rate = Number($("w-rate").value), sp = Number($("w-spray").value);
   set("rate", `${rate} ${t("perHour")} (${dict().wLevels[rate < 10 ? 0 : rate < 30 ? 1 : rate < 60 ? 2 : 3]})`);
   set("spray", sp ? Math.round(sp * 100) + "%" : t("wOff")); set("wet", Math.round($("w-wet").value * 100) + "%");
-  set("v", $("w-v").value + " m"); set("p", Math.round($("w-p").value * 100) + "%");
+  set("snow", $("w-snow").value + " mm/h"); set("v", $("w-v").value + " m"); set("p", Math.round($("w-p").value * 100) + "%");
   set("rings", $("w-rings").value); set("sector", $("w-sector").value + "°"); set("ghosts", num($("w-ghosts").value));
 }
 function renderWeather() {   // đưa thiết lập trong công thức lên các ô (sau hoàn tác, mở công thức, mở dữ liệu)
   const w = S.recipe.weather || {};
   document.querySelector(`#w-seg input[value="${w.model || "none"}"]`).checked = true;
-  for (const [id, d] of [["rate", 25], ["spray", 0], ["wet", 1], ["v", 50], ["p", 0.3], ["rings", 2], ["sector", 30], ["ghosts", 300]]) if (document.activeElement !== $("w-" + id)) $("w-" + id).value = w[id] ?? d;
+  for (const [id, d] of [["rate", 25], ["spray", 0], ["wet", 1], ["v", 50], ["p", 0.3], ["rings", 2], ["sector", 30], ["ghosts", 300], ["snow", 2]]) if (document.activeElement !== $("w-" + id)) $("w-" + id).value = w[id] ?? d;
   weatherFields();
 }
 // kéo cường độ mưa thì độ ướt mặt đường đi theo (giống weather.road_wetness, WET_RSAT = 4 mm/h); vẫn chỉnh tay được sau đó
@@ -993,7 +993,7 @@ $("w-rate").addEventListener("input", () => { const rate = Number($("w-rate").va
 $("w-box").addEventListener("input", weatherFields);
 $("w-box").addEventListener("change", () => {
   const w = { model: wModel() };
-  for (const id of ["rate", "spray", "wet", "v", "p", "rings", "sector", "ghosts"]) w[id] = Number($("w-" + id).value);
+  for (const id of ["rate", "spray", "wet", "v", "p", "rings", "sector", "ghosts", "snow"]) w[id] = Number($("w-" + id).value);
   S.before = null;
   change(() => { S.recipe.weather = w; }, t("weatherSet"));
 });

@@ -9,7 +9,7 @@ const listeners = {};
 export const on = (name, fn) => { (listeners[name] ||= []).push(fn); };
 export const emit = (name, arg) => { for (const fn of listeners[name] || []) fn(arg); };
 
-export const WEATHER0 = { model: "none", v: 50, rate: 25, p: 0.3, wet: 1, spray: 0, rings: 2, sector: 30, ghosts: 300 };
+export const WEATHER0 = { model: "none", v: 50, rate: 25, p: 0.3, wet: 1, spray: 0, rings: 2, sector: 30, ghosts: 300, snow: 2 };
 const blank = (dataset) => ({ name: "", title: "", dataset, frames: {}, weather: { ...WEATHER0 }, seed: 42, spec: null, source_run: "" });
 
 export const S = {

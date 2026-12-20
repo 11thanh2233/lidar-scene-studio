@@ -690,11 +690,12 @@ def num(q, key, default, lo, hi):
 def weather_args(q) -> dict:
     model = q.get("weather", "none")
     model = model[0] if isinstance(model, list) else model
-    if model not in ("none", "naive", "fog", "rain", "sensor"):
+    if model not in ("none", "naive", "fog", "rain", "snow", "sensor"):
         raise ValueError("weather")
     return {"model": model, "v": num(q, "v", 50, 20, 600), "rate": num(q, "rate", 25, 1, 200),
             "p": num(q, "p", 0.3, 0.05, 0.9), "wet": num(q, "wet", 1, 0, 1), "spray": num(q, "spray", 0, 0, 1),
-            "rings": num(q, "rings", 2, 0, 16), "sector": num(q, "sector", 30, 0, 180), "ghosts": num(q, "ghosts", 300, 0, 5000)}
+            "rings": num(q, "rings", 2, 0, 16), "sector": num(q, "sector", 30, 0, 180), "ghosts": num(q, "ghosts", 300, 0, 5000),
+            "snow": num(q, "snow", 2, 0.1, 20)}
 
 
 def labels_arg(name: str, v) -> list[str]:

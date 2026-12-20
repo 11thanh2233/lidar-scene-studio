@@ -6,6 +6,8 @@ Ba mô hình, cùng giao diện, để so baseline -> pilot:
   fog    suy giảm hai chiều exp(-2αR), α = 3/V (Koschmieder, V = tầm nhìn m) + tán xạ ngược của màn sương theo
          từng tia (soft target, như LiDAR_fog_sim): tia nào có tiếng vọng sương mạnh hơn vật thì điểm dời về ~4–5 m
   rain   cùng cơ chế với α theo cường độ mưa (mm/h) + mặt đường ướt (khớp với mưa thật nuScenes) + điểm giọt mưa gần
+  snow   cùng cơ chế, α theo tầm nhìn trong tuyết + bông tuyết gần cảm biến + mặt đất phủ tuyết sáng hơn. CHƯA HIỆU CHỈNH:
+         nuScenes không có tuyết, mọi hằng số SNOW_* là ước đoán (nguồn để khớp: CADC, Canadian Adverse Driving Conditions)
 
 Cơ chế chung (phụ thuộc KHOẢNG CÁCH và ĐỘ PHẢN XẠ, không bỏ đều):
   công suất nhận P ∝ ρ·exp(-2αR)/R². Một điểm đã có trong trời quang nghĩa là P ≥ P_min. Giả định vật phản xạ
@@ -69,6 +71,14 @@ def road_wetness(rate: float) -> float:
 # (cũ 3·mm/h trong 1,5–8 m). Tổng khoảng cách train/val: cũ 0,93/1,27, mới 0,90/1,25. Chi tiết: calib_rain_blob06.md.
 CLUTTER_PER_MMH, CLUTTER_RMAX = 4.8, 4.0
 
+# ponytail: tuyết, mọi hằng số đều ước đoán, chưa khớp dữ liệu thật. snow = cường độ quy ra nước (mm/h).
+# Tầm nhìn V = SNOW_V1 / snow^SNOW_VEXP (m): 1 mm/h -> 1000 m, 2 -> 616, 5 -> 324, 10 -> 200; α = 3/V như sương.
+# Bông tuyết to và sáng hơn giọt mưa nên thấy được xa hơn (tới SNOW_RMAX) và nhiều hơn; mặt đất phủ tuyết phản xạ mạnh,
+# độ phủ bão hoà theo cường độ như độ ướt của mưa, intensity mặt đất nhân tới SNOW_GAIN khi phủ kín.
+SNOW_V1, SNOW_VEXP = 1000.0, 0.7
+SNOW_CLUTTER_PER_MMH, SNOW_RMAX = 60.0, 10.0
+SNOW_GAIN, SNOW_RSAT = 2.5, 1.0
+
 
 def margin(pts: np.ndarray, ground: np.ndarray | None = None) -> np.ndarray:
     R = np.maximum(np.linalg.norm(pts[:, :3], axis=1), 1.0)
@@ -120,7 +130,8 @@ def fog_profile(alpha: float, dr: float = 0.02, rmax: float = 20.0):
     return R, np.convolve(g, w)[: len(R)] * dr
 
 
-def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, beta=0.0, jitter=0.0, floor=1.0):
+def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, beta=0.0, jitter=0.0, floor=1.0,
+              clutter_rmax=CLUTTER_RMAX):
     """Trả point cloud mới. beta > 0 = hệ số tán xạ ngược của sương (1/(m·sr)), so tiếng vọng sương với vật theo từng tia;
     scatter = (cũ, chỉ để so sánh) tỉ lệ điểm mất biến thành điểm gần theo phân bố mũ; clutter = số điểm giọt mưa.
     jitter = độ lệch log-chuẩn của biên độ từng điểm; floor = ngưỡng phát hiện (sương; mưa giữ 0 và 1).
@@ -163,7 +174,7 @@ def attenuate(pts, alpha, rng, ground=None, wet=0.0, scatter=0.0, clutter=0, bet
     if clutter:  # giọt mưa gần cảm biến: mượn hướng tia của điểm bất kỳ, đặt ở 1,5–CLUTTER_RMAX m
         src = pts[rng.integers(0, len(pts), clutter)].copy()
         r = np.linalg.norm(src[:, :3], axis=1)
-        src[:, :3] *= (rng.uniform(1.5, CLUTTER_RMAX, clutter) / np.maximum(r, 1e-6))[:, None]
+        src[:, :3] *= (rng.uniform(1.5, clutter_rmax, clutter) / np.maximum(r, 1e-6))[:, None]
         src[:, 3] = pts[:, 3].min()
         out = np.vstack([out, src])
     return out
@@ -250,9 +261,9 @@ def sensor_fault(pts, rng, rings=0, sector=0.0, ghosts=0):
 
 
 def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0, rain_model="lisa", wet=None, spray=0.0,
-             rings=0, sector=0.0, ghosts=0):
+             rings=0, sector=0.0, ghosts=0, snow=2.0):
     """Áp một điều kiện thời tiết (hoặc lỗi cảm biến, model = "sensor") lên một frame. Trả (points, params).
-    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor".
+    spray ∈ [0, 1]: bụi nước sau xe, chỉ cho mưa. rings, sector, ghosts: chỉ cho "sensor". snow: mm/h quy ra nước, chỉ cho "snow".
 
     wet = None: độ ướt mặt đường tự suy ra từ cường độ mưa (road_wetness); truyền số 0–1 để đặt tay.
     """
@@ -268,6 +279,15 @@ def simulate(pts, boxes, model, rng, v=100.0, rate=10.0, p=0.3, alpha_scale=1.0,
         beta = FOG_BETA_V / v if FOG_BACKSCATTER else 0.0
         return (attenuate(pts, alpha, rng, ground, beta=beta, jitter=FOG_JITTER, floor=1 + FOG_NOISE * 100 / v),
                 {"model": "fog", "visibility_m": v, "alpha": round(alpha, 5), "beta": round(beta, 6)})
+    if model == "snow":
+        alpha = 3.0 / (SNOW_V1 / max(snow, 0.1) ** SNOW_VEXP) * alpha_scale
+        cover = 1 - math.exp(-max(snow, 0) / SNOW_RSAT)
+        lit = pts.copy()
+        lit[ground, 3] *= 1 + (SNOW_GAIN - 1) * cover   # sáng lên trước khi suy giảm: mặt đất phủ tuyết cũng khó mất điểm hơn
+        # ponytail: mượn độ lệch biên độ từng điểm của sương bản 2 (đã khớp với sương thật STF); với tuyết chưa kiểm chứng
+        out = attenuate(lit, alpha, rng, ground, clutter=int(round(SNOW_CLUTTER_PER_MMH * snow)), clutter_rmax=SNOW_RMAX,
+                        jitter=FOG_JITTER)
+        return out, {"model": "snow", "snow_mm_h": snow, "alpha": round(alpha, 5), "cover": round(cover, 3), "calibrated": False}
     n_spray = 0
     if spray > 0:
         pts, n_spray = spray_points(pts, boxes, rng, spray)
@@ -292,7 +312,7 @@ def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
         new, params = simulate(pts, fr["boxes"], rng=rng, **kw)
         # failure mode bắt buộc xử lý: "synthetic làm mất đối tượng nhưng vẫn giữ label"
         boxes, dropped = recount(new, fr["boxes"])
-        tag = params["model"] + str(params.get("visibility_m", params.get("rate_mm_h", params.get("drop", ""))))
+        tag = params["model"] + str(params.get("visibility_m", params.get("rate_mm_h", params.get("snow_mm_h", params.get("drop", "")))))
         new_id, rel = f"{fid}__{tag}", f"points/{fid}__{tag}.bin"
         new.astype(np.float32).tofile(out / rel)
         frames[new_id] = dict(fr, bin=rel, boxes=boxes, dropped=fr.get("dropped", []) + dropped, source="synthetic",
@@ -316,7 +336,8 @@ def apply(ds, out: Path, seed: int, tick=None, **kw) -> dict:
 SWEEP = ([("naive", {"p": p}) for p in (0.1, 0.3, 0.5)]
          + [("fog", {"v": v}) for v in (600, 300, 150, 100, 50)]
          + [("rain", {"rate": r}) for r in (2, 10, 25, 50)]
-         + [("rain", {"rate": 25, "rain_model": "goodin"})])
+         + [("rain", {"rate": 25, "rain_model": "goodin"})]
+         + [("snow", {"snow": s}) for s in (1, 5, 10)])
 
 
 def stress(ds, out: Path, seed: int):
@@ -358,7 +379,8 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["apply", "stress"])
     ap.add_argument("--ds", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--model", choices=["naive", "fog", "rain", "sensor"], default="fog")
+    ap.add_argument("--model", choices=["naive", "fog", "rain", "snow", "sensor"], default="fog")
+    ap.add_argument("--snow", type=float, default=2.0, help="snow: cường độ quy ra nước (mm/h); chưa hiệu chỉnh")
     ap.add_argument("--v", type=float, default=100, help="fog: tầm nhìn (m)")
     ap.add_argument("--rate", type=float, default=10, help="rain: cường độ (mm/h)")
     ap.add_argument("--p", type=float, default=0.3, help="naive: tỉ lệ bỏ điểm")
@@ -379,4 +401,4 @@ if __name__ == "__main__":
     else:
         print(json.dumps(apply(ds, a.out, a.seed, model=a.model, v=a.v, rate=a.rate, p=a.p,
                                alpha_scale=a.alpha_scale, rain_model=a.rain_model, wet=a.wet, spray=a.spray,
-                               rings=a.rings, sector=a.sector, ghosts=a.ghosts), ensure_ascii=False))
+                               rings=a.rings, sector=a.sector, ghosts=a.ghosts, snow=a.snow), ensure_ascii=False))

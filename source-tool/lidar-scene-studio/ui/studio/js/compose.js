@@ -32,7 +32,7 @@ const WHY_LIKE = [[/^GROUND_(TOO_FEW|FOOTPRINT_UNSUPPORTED|INSUFFICIENT)/, t("Li
   [/UNRESOLVED_NEARER_LIDAR_FOREGROUND/, t("có vật thật che phía trước trên ảnh camera", "a real object stands in front of it in the camera image")]];
 export const why = (k) => WHY[k] || (WHY_LIKE.find(([re]) => re.test(k)) || [0, k])[1];
 export const ZONES = { ego_lane: t("Làn xe mình", "Ego lane"), oncoming_lane: t("Làn ngược chiều", "Oncoming lane"), road: t("Mặt đường", "Road"), roadside: t("Lề đường", "Roadside"), crossing: t("Băng ngang phía trước", "Crossing ahead"), anywhere: t("Bất kỳ (tai nạn)", "Anywhere (accident)") };
-const WX = { none: t("Trời quang", "Clear"), rain: t("Mưa", "Rain"), fog: t("Sương mù", "Fog"), naive: t("Bỏ điểm đều", "Uniform dropout"), sensor: t("Lỗi cảm biến", "Sensor fault") };
+const WX = { none: t("Trời quang", "Clear"), rain: t("Mưa", "Rain"), fog: t("Sương mù", "Fog"), snow: t("Tuyết", "Snow"), naive: t("Bỏ điểm đều", "Uniform dropout"), sensor: t("Lỗi cảm biến", "Sensor fault") };
 const TOOLS = { select: t("Chọn và di chuyển: kéo vật để dời, kéo núm tròn để xoay. Kéo nền để xoay góc nhìn, chuột phải để trượt.", "Select and move: drag an object to move it, drag the knob to rotate. Drag the background to orbit, right-drag to pan."),
   place: t("Bấm để đặt, kéo để chọn hướng. Giữ Alt để xoay góc nhìn. Esc để thôi.", "Click to place, drag to set the heading. Hold Alt to orbit. Esc to stop."),
   path: t("Bấm điểm đầu rồi điểm cuối: vật đi thẳng qua các frame kế tiếp.", "Click the start, then the end: the object moves across the next frames.") };
@@ -460,6 +460,8 @@ function renderEnv() {
     clear(host, el("h2", { class: "sec", text: t("Thời tiết (áp cho mọi frame của dự án)", "Weather (applies to every frame of the project)") }), field(t("Mô hình", "Model"), model),
       w.model === "fog" && slider("v", t("Tầm nhìn", "Visibility"), 20, 600, 10, "m"),
       w.model === "rain" && [slider("rate", t("Lượng mưa", "Rain rate"), 1, 200, 1, "mm/h"), slider("wet", t("Mặt đường ướt", "Wet road"), 0, 1, 0.1, ""), slider("spray", t("Bụi nước sau xe", "Tyre spray"), 0, 1, 0.1, "")],
+      w.model === "snow" && [slider("snow", t("Tuyết, quy ra nước", "Snow, water equivalent"), 0.5, 10, 0.5, "mm/h"),
+        el("p", { class: "note", dataset: { kind: "warn" }, text: t("Tuyết chưa hiệu chỉnh: nuScenes không có tuyết, các hằng số là ước đoán.", "Snow is uncalibrated: nuScenes has no snow, so its constants are guesses.") })],
       w.model === "naive" && slider("p", t("Tỉ lệ bỏ điểm", "Drop fraction"), 0.05, 0.9, 0.05, ""),
       w.model === "sensor" && [slider("rings", t("Số vòng laser chết", "Dead laser rings"), 0, 16, 1, ""), slider("sector", t("Góc bị che", "Blocked sector"), 0, 180, 5, "°"), slider("ghosts", t("Điểm ma", "Ghost points"), 0, 5000, 100, "")],
       w.model === "sensor" && el("p", { class: "note", dataset: { kind: "warn" }, text: t("Lỗi cảm biến là mô phỏng, chưa đối chiếu với dữ liệu lỗi thật.", "Sensor faults are simulated and not validated against real faulty data.") }),
