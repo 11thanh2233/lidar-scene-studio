@@ -21,7 +21,6 @@ import math
 import time
 import zlib
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -459,8 +458,11 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
     ids = [f for f in targets if f in ids] if isinstance(targets, list) else ids[:targets]
     t1 = time.perf_counter()
     args = (ds, bank, freq, mode, k, seed, balance, labels, picks, out)
-    ex = ProcessPoolExecutor(jobs, initializer=_init, initargs=args) if jobs > 1 else None
-    if ex is None:
+    ex = None
+    if jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor  # nhập muộn: Pyodide (bản web) không có tiến trình con
+        ex = ProcessPoolExecutor(jobs, initializer=_init, initargs=args)
+    else:
         _init(*args)
     for fid, (boxes, dropped, w) in zip(ids, ex.map(_job, ids) if ex else map(_job, ids)):
         fr = ds["frames"][fid]
