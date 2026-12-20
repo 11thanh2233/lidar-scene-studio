@@ -193,6 +193,18 @@ Giới hạn:
 - Ô tô quay đầu: nửa sau cung quay ngược chiều làn nên checker gắn cảnh báo W8 cho 4 lượt (chỉ là cảnh báo; vật đang rẽ được bỏ luật chiều làn lúc đặt).
 - Ngưỡng 0,1% và cách chia ô là lựa chọn của nhóm, chưa hỏi mentor.
 
+### Từ chỗ thiếu dữ liệu và chỗ detector bỏ sót ra bản mô tả cảnh (`rarity.py gaps|failures`)
+
+```
+python -I rarity.py gaps --real data/nusc_plus.json --min 20 --top 20 --out specs/gaps
+python -I rarity.py failures --det out_det/p1_s42 --min 5 --out specs/fail     # thư mục nhánh của detcheck.py
+```
+
+- `gaps`: các ô (lớp × khoảng cách × hướng so với làn × mức lộ, đứng thẳng) có ít hơn `--min` vật thật, ít nhất trước; mỗi ô thành một bản mô tả cảnh chèn đúng 1 vật vào đúng ô đó (mức lộ thấp = `hidden_by`). Hướng so với làn chỉ xét cho phương tiện.
+- `failures`: gộp vật thật mà detector của `detcheck.py` bỏ sót theo ô, xếp theo tỉ lệ sót.
+- Mọi bản mô tả sinh ra đều qua được bước kiểm của `scenespec.py`. Một số ô thật sự khó đặt (người đi bộ > 40 m bị che 20–40%, ô tô cắt ngang trong 10 m bị che): scenespec trả 0 scene kèm lý do, không ép.
+- `failures` mới thử trên detection giả (coi như detector thấy mọi vật trong 25 m) vì máy này không có kết quả detcheck; kết quả xếp đúng các ô xa lên đầu.
+
 ### Dùng từ Claude Code hoặc Codex (MCP)
 
 `mcp_server.py` cho Claude Code hoặc Codex gọi Studio: người dùng gõ một câu như "Tạo cho tôi 1 bộ dataset với cảnh trâu bò đi qua đường", AI xem bộ dữ liệu, viết bản mô tả cảnh, thử, sửa, chạy lô, báo tiến độ và trả đường dẫn gói CVAT. Mọi thứ chạy trên máy; AI chỉ nhận số liệu tóm tắt (và ảnh nhìn từ trên xuống nếu tự xin), không nhận point cloud.
