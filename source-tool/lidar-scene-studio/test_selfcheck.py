@@ -51,7 +51,7 @@ def check_expand():
     import qc
     import realism
     import validate
-    from core import GROUND_READERS, READERS, Ground, ground, rng_m
+    from core import GROUND_READERS, READERS, Ground, ground, rng_m, vis_level
     from weather import SNOW_RMAX
 
     r = np.random.default_rng(7)
@@ -86,6 +86,21 @@ def check_expand():
                     clean &= not any(c.startswith("E") for c in codes)
     far = {k: np.mean(np.array(v) > 20) for k, v in dist.items()}
     assert clean and len(dist[True]) >= 22 and far[True] > far[False] + 0.2, (clean, {k: len(v) for k, v in dist.items()}, far)
+
+    # mức lộ khi nhãn không có "vis": so với đáp án = số tia trúng xe khi có vật che / khi không có. Vật che rộng dần từ 0 tới kín
+    target, blk = {k: v for k, v in car(20, 0, 0.4).items() if k != "vis"}, dict(car(8, 0), length=0.5, height=1.7)
+    inside = lambda *bs: int(in_box(scan([target, *bs]), target, 0.05).sum())
+    alone, levels = inside(), []
+    for w, y in ((0.0, 0.0), (0.4, 0.7), (0.4, 0.0), (0.8, 0.0), (1.2, 0.3), (3.0, 0.0)):
+        bs = [dict(blk, width=w, y=y)] if w else []
+        truth = inside(*bs) / alone
+        levels.append((vis_level(scan([target, *bs]), target), 1 + (truth >= 0.4) + (truth >= 0.6) + (truth >= 0.8), round(truth, 2)))
+    assert all(abs(a - b) <= 1 for a, b, _ in levels) and levels[0][0] == 4 and levels[-1][0] == 1, levels
+    assert vis_level(clouds["s0f0"], car(10, 0, vis=2)) == 2   # có sẵn thì dùng nguyên
+    hid = {"name": "x", "_root": Path("."), "frames": {"h": {"bin": "selfcheck:h", "dim": 5, "group": "h", "boxes": [target, {k: v for k, v in blk.items() if k != "vis"}]}}}
+    clouds["h"] = scan([target, dict(blk, width=1.0)])
+    hid["frames"]["h"]["boxes"][1]["width"] = 1.0
+    assert "h#0" not in [q["id"] for q in insert.build_bank(hid)] and "h#0" in [q["id"] for q in insert.build_bank(hid, min_vis=1)]
 
     # hướng tiến: bộ ghi forward = "x" thì hộp xe mang cảm biến dài theo x, nên xe cách 2,5 m bên hông không bị coi là đè lên nó
     side = car(0.0, 2.5)

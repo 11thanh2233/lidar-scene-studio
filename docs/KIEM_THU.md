@@ -10,7 +10,7 @@ Không cần dataset: các bài thử dựng dữ liệu giả ngay trong code.
 
 | Lệnh | Kiểm gì | Kết quả 12/12/2026 |
 |---|---|---|
-| `python test_selfcheck.py` | Hình học hộp; xoay giữ khoảng cách; z-buffer hai chiều; mặt đất và vùng lái được; đặt tay và chọn hướng; vật lật; quỹ đạo; bỏ nhãn 0 điểm; sương, mưa, bụi nước, lỗi cảm biến; chiếu cuboid lên ảnh; `nd.py` khớp scipy; `web/py/` trùng nhân; ghép detection; trên máy quét 32 tia giả: `--spread`, hướng tiến của xe (`forward`), 5 loại cờ của `qc.py` (7 lỗi cài mỗi loại), AUC của `realism.py`, tuyết, Argoverse 2 (cần `pyarrow`, thiếu thì bỏ qua) | `OK` |
+| `python test_selfcheck.py` | Hình học hộp; xoay giữ khoảng cách; z-buffer hai chiều; mặt đất và vùng lái được; đặt tay và chọn hướng; vật lật; quỹ đạo; bỏ nhãn 0 điểm; sương, mưa, bụi nước, lỗi cảm biến; chiếu cuboid lên ảnh; `nd.py` khớp scipy; `web/py/` trùng nhân; ghép detection; trên máy quét 32 tia giả: `--spread`, ước lượng mức lộ (`vis_level`), hướng tiến của xe (`forward`), 5 loại cờ của `qc.py` (7 lỗi cài mỗi loại), AUC của `realism.py`, tuyết, Argoverse 2 (cần `pyarrow`, thiếu thì bỏ qua) | `OK` |
 | `python test_projects.py` | Lưu và mở dự án trong trình soạn (giữ nguyên thời tiết, vật, cờ) | `projects ok` |
 | `python mesh.py` | Bắn tia vào mô hình 3D, điểm nằm trong hộp | `OK` |
 | `python scenespec.py` | Bản mô tả cảnh → vị trí đặt | `ok` |

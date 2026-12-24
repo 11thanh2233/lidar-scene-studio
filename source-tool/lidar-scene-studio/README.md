@@ -332,7 +332,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 
 ### Pilot P1 đặt vật thế nào
 
-0. Kho vật nguồn: vật thật có ≥ 5 điểm, đáy bám mặt đất, và lộ 80–100% ở frame gốc (`MIN_VIS`; bộ không có trường `vis` thì không lọc theo mức lộ). B0 dùng chung kho này.
+0. Kho vật nguồn: vật thật có ≥ 5 điểm, đáy bám mặt đất, và lộ 80–100% ở frame gốc (`MIN_VIS`; bộ không có trường `vis` thì ước lượng từ scan bằng `core.vis_level`). B0 dùng chung kho này.
 1. Xoay cả điểm lẫn hộp quanh trục z của cảm biến một góc ngẫu nhiên. Khoảng cách, góc nhìn và mật độ điểm giữ nguyên, nên không phải lấy mẫu lại.
 2. Dịch theo z bằng chênh lệch mặt đất giữa chỗ mới và chỗ cũ; bỏ nếu lệch quá 0,5 m.
 3. Đáy hộp phải nằm trọn trên vùng lái được, cách hộp khác tối thiểu 0,3 m, và chỗ đặt không có vật cản trong scene gốc.
@@ -804,7 +804,7 @@ Trên nuScenes mini (60 frame, 2,5 phút, 4 tiến trình): B0 hợp lệ 0/60, 
 - **Chưa có số giờ công người.** Lượt duyệt mù 30 scene của nhóm (mục 3) khớp checker 27/30 nhưng không bấm giờ. Scene/giờ ở trên là giờ máy; scene hợp lệ trên giờ công người cần một lượt duyệt có bấm giờ rồi chạy `tools.py score`.
 - **Mưa đã kiểm chứng nhưng chỉ trên một ngày mưa** (Boston, 18/09/2018): khớp trên scene train, kiểm tra trên 24 scene mưa của val ([báo cáo mưa](docs/rain-validation/BAO_CAO_CHUNG_MINH_MUA.md)); khoảng tin cậy mức detector rộng, cường độ mưa thật không được ghi. **Sương đạt 4/5 tiêu chí khi so với sương thật** (Seeing Through Fog, [báo cáo sương](docs/fog-validation/BAO_CAO_CHUNG_MINH_SUONG.md)). Đó là kết quả của mô hình bản 2; mô hình gốc của Hahner đạt 3/5. Đúng: đường cong số điểm theo khoảng cách, và tham số nhất quán giữa hai LiDAR. Chưa đạt: số điểm trên vật, nơi tool chỉ ngang với bỏ điểm ngẫu nhiên. Tầm nhìn V không kiểm được theo mét, vì STF không đo tầm nhìn. Núm chỉnh: `--wet`, `--alpha-scale`, `RHO_MIN`. Các chỗ heuristic có ghi chú `ponytail:` trong code.
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
-- **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
+- **Bộ không có mức lộ (VF, KITTI, zip CVAT): mức lộ là ước lượng.** `core.vis_level` đếm trong các tia đi qua hộp có bao nhiêu tia dừng trước hộp. Trên 60 cảnh của máy quét giả, 59 cảnh ra đúng mức so với đáp án, 1 vật bị che lọt qua; chưa đối chiếu với `visibility` thật của nuScenes. Kho vật của các bộ này nhỏ đi so với trước, và các số đo trên bộ VF trong README là từ trước khi có bộ lọc này.
 - **Ô tô chèn ở 20–50 m**: tỉ lệ tìm ra so với vật nguồn 0,81 (83% → 68%, 10 seed), dưới KPI 0,9. Nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (E7, mục 3 `detcheck.py`); chưa có cách sửa.
 - **Vật chèn vẫn dồn về gần** (96% trong 30 m) dù bản đồ đã cho phép đặt xa. `insert.py --spread` rải đều theo khoảng cách, chưa đo lại trên nuScenes.
 - **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.

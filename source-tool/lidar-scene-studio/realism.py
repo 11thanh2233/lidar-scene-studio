@@ -26,7 +26,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from core import ground, in_box, load_ds, occlude, read_pts, rng_m
+from core import ground, in_box, load_ds, occlude, read_pts, rng_m, vis_level
 from insert import MIN_VIS
 
 APPEARANCE = ("log_pts", "h_q10", "h_q50", "h_q90", "int_mean", "int_std", "rings_per_m", "shadow", "fill_xy")
@@ -68,11 +68,11 @@ def collect(ds) -> list[dict]:
             continue
         rng = np.random.default_rng(zlib.crc32(fid.encode()))
         labels = {b["label"] for b in syn}
-        real = [b for b in fr["boxes"] if not b.get("synthetic") and b["label"] in labels and rng_m(b) < 50
-                and b.get("vis", MIN_VIS) >= MIN_VIS]
-        real = [real[i] for i in rng.permutation(len(real))[:REAL_PER_FRAME]]
+        real = [b for b in fr["boxes"] if not b.get("synthetic") and b["label"] in labels and rng_m(b) < 50]
         scene = read_pts(ds, fr)
         parent = read_pts(ds, fr, "parent_bin") if fr.get("parent_bin") else scene
+        real = [b for b in real if vis_level(parent, b) >= MIN_VIS]
+        real = [real[i] for i in rng.permutation(len(real))[:REAL_PER_FRAME]]
         g = ground(ds, fr, parent, [b for b in fr["boxes"] if not b.get("synthetic")], parent=bool(fr.get("parent_bin")))
         med = float(np.median(scene[:, 3]))
         for b in syn + real:

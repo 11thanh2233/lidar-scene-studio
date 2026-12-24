@@ -105,6 +105,34 @@ def in_box(pts: np.ndarray, b: dict, margin: float = 0.0) -> np.ndarray:
     return out
 
 
+def vis_level(pts: np.ndarray, b: dict) -> int:
+    """Mức lộ 1–4 (0–40, 40–60, 60–80, 80–100%) như visibility của nuScenes. Hộp không ghi "vis" thì ước lượng từ scan:
+    trong các tia đi qua hộp, tia nào dừng lại trước khi tới hộp là bị vật khác chặn.
+
+    ponytail: tia không phản hồi không có trong scan nên không đếm được; nuScenes đo mức lộ trên camera, ở đây trên LiDAR.
+    """
+    if "vis" in b:
+        return b["vis"]
+    c, rad = np.array([b["x"], b["y"], b["z"]]), math.hypot(b["length"], b["width"]) / 2
+    d = max(math.hypot(b["x"], b["y"]), 1e-6)
+    along, side = pts[:, 0] * c[0] + pts[:, 1] * c[1], pts[:, 0] * c[1] - pts[:, 1] * c[0]
+    if d > rad:   # lọc thô theo phương vị trước khi xoay
+        pts = pts[(along > 0) & (np.abs(side) * math.sqrt(d * d - rad * rad) <= along * rad)]
+    p = pts[:, :3].astype(np.float64)
+    p = p[np.linalg.norm(p, axis=1) > 1.0]   # tia rỗng của nuScenes nằm sát gốc toạ độ
+    R = box_R(b)
+    o, v = -c @ R, p @ R   # điểm đo nằm ở t = 1 trên tia
+    half = np.array([b["length"], b["width"], b["height"] - 0.2]) / 2   # bớt 0,1 m ở đáy: tia chạm mặt đường sát vật không phải bị che
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t1, t2 = (-half - o) / v, (half - o) / v
+    enter, leave = np.minimum(t1, t2).max(1), np.maximum(t1, t2).min(1)
+    hit = (enter <= leave) & (enter > 0)
+    if not hit.any():
+        return 1
+    seen = float(((enter[hit] - 1) * np.linalg.norm(p[hit], axis=1) <= 0.3).mean())
+    return 1 + (seen >= 0.4) + (seen >= 0.6) + (seen >= 0.8)
+
+
 def footprint_box(b: dict) -> dict:
     """Yaw-aligned envelope of the complete tilted cuboid on the ground."""
     if not (b.get("pitch") or b.get("roll")):

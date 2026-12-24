@@ -27,7 +27,7 @@ import numpy as np
 
 import mesh
 from core import (FRAME_KEYS, META_KEYS, MIN_PTS, OBST_H, VERSION, _abs, bev_overlap, box_R, ground, in_box, load_ds,
-                  occlude, read_pts, recount, rng_m, save_ds, sha256, wrap, wrong_way)
+                  occlude, read_pts, recount, rng_m, save_ds, vis_level, sha256, wrap, wrong_way)
 
 MIN_VIS = 4      # kho vật: chỉ lấy vật nguồn lộ 80–100% (visibility của nuScenes). Mảnh xe bị che dời ra chỗ trống thì
                  # detector pretrained không còn nhận ra (detcheck.py: ô tô lộ dưới 40% từ 84% xuống 26%)
@@ -76,14 +76,13 @@ def build_bank(ds: dict, min_pts: int = MIN_PTS, every: int = 1, min_vis: int = 
         pts = read_pts(ds, fr)
         g = ground(ds, fr, pts, fr["boxes"], use_map=False)  # kho vật chỉ cần độ cao mặt đất
         for k, b in enumerate(fr["boxes"]):
-            # ponytail: bộ không có trường vis (VF, KITTI, zip CVAT) thì không lọc được; khi cần: so số điểm với số tia đi qua hộp
-            if b.get("vis", 4) < min_vis:
-                continue
             m = in_box(pts, b)
+            if m.sum() < min_pts or vis_level(pts, b) < min_vis:
+                continue
             gz = g.z(b["x"], b["y"])
             gap = b["z"] - b["height"] / 2 - gz
             # kho phải sạch: nhãn nguồn lơ lửng/chìm thì vật chèn cũng lơ lửng/chìm theo
-            if m.sum() >= min_pts and -0.15 <= gap <= 0.3:
+            if -0.15 <= gap <= 0.3:
                 bank.append({"id": f"{fid}#{k}", "group": fr.get("group"), "box": b, "pts": pts[m], "gz": gz})
     return bank
 
