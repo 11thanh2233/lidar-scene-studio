@@ -1,0 +1,39 @@
+{
+ "name": "Dòng xe máy trong mưa rào",
+ "prompt": "Tạo cảnh nhiều xe máy đi trong mưa rào nhiệt đới",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "motorcycle",
+   "count": [
+    4,
+    8
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     6,
+     28
+    ]
+   },
+   "heading": "along",
+   "group": {
+    "spacing": [
+     1.2,
+     3
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "rain",
+  "rate": 50,
+  "wet": 1.0,
+  "spray": 0.5
+ },
+ "seed": 42
+}

@@ -276,7 +276,8 @@ def candidates(spec, ds) -> list[list[str]]:
             key = fr.get("seq", fr.get("group"))
             groups.setdefault(fid if key is None else key, []).append(fid)
     rng, per = np.random.default_rng([int(spec.get("seed", 42)), 7]), []
-    for key in sorted(groups, key=str):
+    used = ds.get("_used", {})   # collection.py: cảnh nền đã dùng bao nhiêu lần, để các tình huống không dồn vào cùng vài cảnh nền
+    for key in sorted(groups, key=lambda k: (used.get(k, 0), str(k))):
         seq = sorted(groups[key], key=lambda k: (ds["frames"][k].get("ts", 0), ds["frames"][k]["bin"]))
         ok, chunks, i = [_passes(ds["frames"][k], w) for k in seq], [], 0
         while i + L <= len(seq):
@@ -789,7 +790,7 @@ def place_scene(ctx, seq, rng, why):
 
 # ---------------------------------------------------------------- biên dịch
 def compile_spec(spec, ds, bank=None, tick=None, gate=None, existing=None) -> dict:
-    """Bản mô tả -> {"manual": {id frame: [vị trí đặt tay]}, "weather": tham số, "report": yêu cầu so với thực tế}.
+    """Bản mô tả -> {"manual": {id frame: [vị trí đặt tay]}, "clips": [các id frame của từng cảnh], "weather": tham số, "report": yêu cầu so với thực tế}.
 
     manual đúng dạng app.start_run nhận ở trường `manual`. Cảnh không đạt số vật tối thiểu thì bỏ và lấy cảnh ứng viên
     kế tiếp, tới khi đủ frames.scenes hoặc hết ứng viên. tick(): gọi sau mỗi cảnh đã thử. gate, existing: xem Ctx.
@@ -804,7 +805,7 @@ def compile_spec(spec, ds, bank=None, tick=None, gate=None, existing=None) -> di
     need_bank = any(o["label"] not in mesh.names() for o in objects)   # vật từ mô hình 3D không cần kho vật nguồn
     ctx = Ctx(spec, ds, insert.build_bank(ds) if bank is None and need_bank else bank or [], gate, existing)
     cand = candidates(spec, ds)
-    manual, dropped, why, scenes, small, fails = {}, [], Counter(), 0, 0, 0
+    manual, clips, dropped, why, scenes, small, fails = {}, [], [], Counter(), 0, 0, 0
     with _memo_ground(ctx):
         for seq in cand:
             if scenes == want:
@@ -822,6 +823,7 @@ def compile_spec(spec, ds, bank=None, tick=None, gate=None, existing=None) -> di
                     break
                 continue
             manual.update(got)
+            clips.append(list(got))
             scenes, fails = scenes + 1, 0
     placed = Counter(p["label"] for v in manual.values() for p in v)
     tracks = len({p["track"] for v in manual.values() for p in v if "track" in p})
@@ -840,7 +842,7 @@ def compile_spec(spec, ds, bank=None, tick=None, gate=None, existing=None) -> di
               "candidates": len(cand), "objects_placed": dict(placed), "tracks": tracks,
               "per_scene": {k: round(v / max(1, scenes), 2) for k, v in things.items()},
               "rejects": dict(why), "dropped": dropped[:50], "notes": notes}
-    return {"manual": manual, "weather": weather_of(spec), "report": report}
+    return {"manual": manual, "clips": clips, "weather": weather_of(spec), "report": report}
 
 
 def preview(spec, ds, bank=None, n: int = 3, gate=None, existing=None) -> dict:
@@ -854,7 +856,7 @@ def run(spec, ds, out: Path, bank=None, tick=None) -> dict:
     bank = insert.build_bank(ds) if bank is None else bank
     res = compile_spec(spec, ds, bank, tick)
     if not res["manual"]:
-        return {"report": res["report"], "summary": None}
+        return {"report": res["report"], "summary": None, "clips": []}
     seed, wx = int(spec.get("seed", 42)), dict(res["weather"])
     stats = insert.run(ds, out / "ins", "p1", 0, seed, targets=list(res["manual"]), picks=res["manual"], bank=bank)
     final = out / "ins" / "dataset.json"
@@ -866,7 +868,7 @@ def run(spec, ds, out: Path, bank=None, tick=None) -> dict:
     validate.write_rows(rows, out / "checks.csv")
     (out / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=1))
     return {"report": res["report"], "inserted": stats["inserted"], "summary": validate.summarize(rows, scenes, allow_empty=True),
-            "dataset": str(final)}
+            "dataset": str(final), "clips": res["clips"]}
 
 
 # ---------------------------------------------------------------- tự kiểm

@@ -1,0 +1,71 @@
+{
+ "name": "Tình huống giao thông Việt Nam",
+ "location": [
+  "boston"
+ ],
+ "location_why": "Việt Nam đi bên phải: nền Boston cùng chiều; Singapore đi bên trái nên bỏ",
+ "seed": 42,
+ "val_share": 0.2,
+ "situations": [
+  {
+   "spec": "xe-may-day-dac",
+   "weight": 3
+  },
+  {
+   "spec": "vn-mua-rao-xe-may",
+   "weight": 2
+  },
+  {
+   "spec": "vn-qua-duong-giua-xe-may",
+   "weight": 2
+  },
+  {
+   "spec": "vn-xe-may-nguoc-chieu",
+   "weight": 2
+  },
+  {
+   "spec": "hang-rong-va-xe-cho-hang",
+   "weight": 2
+  },
+  {
+   "spec": "vn-xe-may-cho-ong-dai",
+   "weight": 1
+  },
+  {
+   "spec": "vn-ba-gac-xich-lo",
+   "weight": 2
+  },
+  {
+   "spec": "vn-quan-via-he",
+   "weight": 2
+  },
+  {
+   "spec": "vn-rap-cuoi",
+   "weight": 1
+  },
+  {
+   "spec": "vn-dong-cat",
+   "weight": 1
+  },
+  {
+   "spec": "gia-suc-qua-duong",
+   "weight": 1
+  },
+  {
+   "spec": "vn-cho-chay-ngang",
+   "weight": 1
+  },
+  {
+   "spec": "tre-em-sau-xe-do",
+   "weight": 1
+  },
+  {
+   "spec": "vat-roi-tren-lan",
+   "weight": 1
+  },
+  {
+   "spec": "xe-quay-dau",
+   "weight": 1
+  }
+ ]
+}

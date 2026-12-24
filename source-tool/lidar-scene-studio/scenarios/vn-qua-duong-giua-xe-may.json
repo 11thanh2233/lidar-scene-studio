@@ -1,0 +1,57 @@
+{
+ "name": "Người đi bộ băng qua dòng xe máy",
+ "prompt": "Tạo cảnh người đi bộ băng qua đường giữa dòng xe máy",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "pedestrian",
+   "count": [
+    1,
+    2
+   ],
+   "where": {
+    "zone": "crossing",
+    "range": [
+     8,
+     22
+    ]
+   },
+   "heading": "across",
+   "group": {
+    "spacing": [
+     0.7,
+     2
+    ]
+   }
+  },
+  {
+   "label": "motorcycle",
+   "count": [
+    3,
+    6
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     7,
+     30
+    ]
+   },
+   "heading": "along",
+   "group": {
+    "spacing": [
+     1.5,
+     4
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

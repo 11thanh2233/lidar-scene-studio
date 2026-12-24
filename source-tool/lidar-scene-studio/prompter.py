@@ -67,6 +67,9 @@ LABELS = [
     (r"xe máy chở hàng|xe ba gác|cargo motorbikes?", "motorcycle_cargo"), (r"xe tải|trucks?", "truck"),
     (r"xe buýt|xe bus|xe khách|buses|bus", "bus"), (r"xe đạp|bicycles?|bikes?", "bicycle"),
     (r"xe máy|xe gắn máy|motorbikes?|motorcycles?|scooters?", "motorcycle"), (r"xe đẩy|hàng rong|xe bán hàng|vendor carts?", "vendor_cart"),
+    (r"ba gác|xe ba bánh chở hàng|cargo tricycles?", "tricycle_cargo"), (r"xích lô|xích-lô|cyclos?|pedicabs?", "cyclo"),
+    (r"quán cóc|quán vỉa hè|street stalls?", "street_stall"), (r"rạp cưới|rạp đám cưới|wedding tents?", "wedding_tent"),
+    (r"đống cát|đống vật liệu|sand piles?", "sand_pile"),
     (r"thùng hàng|cargo box(?:es)?", "cargo_box"), (r"lốp xe|lốp|tires?|tyres?", "tire"),
     (r"cành cây|cây gãy|cây đổ|branch(?:es)?", "branch"), (r"rào chắn|barriers?", "barrier"),
     (r"cọc tiêu|nón giao thông|traffic cones?|cones?", "traffic_cone"), (r"rơ moóc|trailers?", "trailer"),
@@ -87,7 +90,7 @@ SPEED_RX = re.compile(rf"(?<![\w.,]){_NUM}(?:\s*(?:-|–|đến|tới|to)\s*{_NU
 SLOW, FAST = r"chậm|chầm chậm|từ từ|thong thả|slow|slowly", r"nhanh|tốc độ cao|fast|quickly|speeding"
 SPEEDS = {   # m/giây (chậm, nhanh) theo lớp, cùng con số với phần hướng dẫn của scenespec; lớp không ghi ở đây: (1, 3)
     "pedestrian": (1, 1.6), "pedestrian_child": (1, 2), "bicycle": (3, 5), "motorcycle": (6, 10), "motorcycle_cargo": (6, 10), "car": (6, 12),
-    "bus": (5, 9), "truck": (5, 9), "trailer": (5, 9), "construction_vehicle": (2, 4), "vendor_cart": (0.8, 1.5),
+    "bus": (5, 9), "truck": (5, 9), "trailer": (5, 9), "construction_vehicle": (2, 4), "vendor_cart": (0.8, 1.5), "tricycle_cargo": (4, 8), "cyclo": (2, 4),
     **{a: (0.8, 1.5) for a in ("buffalo", "cow", "dog", "goat", "deer")},
 }
 

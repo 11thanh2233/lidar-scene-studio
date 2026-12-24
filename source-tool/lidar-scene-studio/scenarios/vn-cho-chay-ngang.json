@@ -1,0 +1,40 @@
+{
+ "name": "Chó chạy ngang đường",
+ "prompt": "Tạo cảnh chó chạy băng ngang trước đầu xe",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 5
+ },
+ "objects": [
+  {
+   "label": "dog",
+   "count": [
+    1,
+    2
+   ],
+   "where": {
+    "zone": "crossing",
+    "range": [
+     7,
+     20
+    ]
+   },
+   "heading": "across",
+   "group": {
+    "spacing": [
+     1,
+     4
+    ]
+   },
+   "motion": {
+    "type": "cross",
+    "speed": 2.0
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

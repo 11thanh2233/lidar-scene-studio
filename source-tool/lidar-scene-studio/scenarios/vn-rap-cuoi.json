@@ -1,0 +1,47 @@
+{
+ "name": "Rạp cưới dựng lấn đường",
+ "prompt": "Tạo cảnh rạp cưới dựng lấn một phần lòng đường, có khách đi bộ",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "wedding_tent",
+   "count": 1,
+   "where": {
+    "zone": "road",
+    "range": [
+     9,
+     25
+    ]
+   },
+   "heading": "along"
+  },
+  {
+   "label": "pedestrian",
+   "count": [
+    1,
+    4
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     6,
+     28
+    ]
+   },
+   "group": {
+    "spacing": [
+     0.8,
+     4
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

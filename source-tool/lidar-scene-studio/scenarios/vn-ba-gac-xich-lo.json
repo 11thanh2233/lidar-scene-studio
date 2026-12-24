@@ -1,0 +1,42 @@
+{
+ "name": "Xe ba gác và xích lô đi chậm trên đường",
+ "prompt": "Tạo cảnh xe ba gác chở hàng và xích lô đi chậm phía trước",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "tricycle_cargo",
+   "count": 1,
+   "where": {
+    "zone": "road",
+    "range": [
+     8,
+     28
+    ]
+   },
+   "heading": "along"
+  },
+  {
+   "label": "cyclo",
+   "count": [
+    1,
+    2
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     8,
+     28
+    ]
+   },
+   "heading": "along"
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

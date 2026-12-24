@@ -24,7 +24,8 @@ BUILTIN = {"cow": (2.3, 0.75, 1.45, False), "buffalo": (2.6, 0.95, 1.55, True), 
            "dog": (0.9, 0.3, 0.6, False), "goat": (1.2, 0.4, 0.85, False), "deer": (1.8, 0.5, 1.4, False)}
 # ponytail: mọi con dùng chung một khung bốn chân, chỉ khác kích thước; cần dáng riêng (chân hươu dài) thì đặt file .obj
 # Mô hình là một biến thể của lớp có sẵn: hộp nhãn mang tên lớp đó (Thư viện gộp chúng thành một mục).
-CLASS = {"baby_standing": "pedestrian_child", "zombie_dog": "dog", "goat_warrior": "goat", "motorcycle_cargo": "motorcycle"}
+CLASS = {"baby_standing": "pedestrian_child", "zombie_dog": "dog", "goat_warrior": "goat", "motorcycle_cargo": "motorcycle",
+         "motorcycle_long": "motorcycle"}
 MAX_OBJ = 5 * 1024 * 1024   # file .obj người dùng nhập: tối đa 5 MB, 200 nghìn đỉnh, 400 nghìn mặt
 NOISE_M = 0.015   # nhiễu khoảng cách dọc tia
 MAX_RAYS = 20000  # ponytail: vật sát cảm biến chiếm góc rất rộng; cắt số tia để phép giao tia–tam giác không phình bộ nhớ
@@ -95,6 +96,16 @@ def quadruped(length: float, width: float, height: float, horns: bool = False):
     return V / np.ptp(V, axis=0) * [length, width, height], F
 
 
+def _rider(x, dz=0.0, y=0.0):
+    """Thân và đầu một người ngồi; dz: ngồi cao/thấp hơn yên xe máy."""
+    return [_ellipsoid((x, y, 1.15 + dz), (0.22, 0.2, 0.4), 6), _ellipsoid((x + 0.05, y, 1.65 + dz), (0.12, 0.11, 0.13), 6)]
+
+
+def _moto():
+    """Xe máy có người lái: hai bánh, thân xe, người."""
+    return [_box((0.55, -0.05, 0), (1.05, 0.05, 0.6)), _box((-0.85, -0.05, 0), (-0.35, 0.05, 0.6)), _box((-0.45, -0.18, 0.35), (0.7, 0.18, 0.75)), *_rider(0.05)]
+
+
 # Vật rơi trên đường và xe đặc trưng giao thông Việt Nam: hình học thô, kích thước theo vật thật thường gặp (m).
 # ponytail: chưa khớp với điểm quét thật của các vật này (không bộ LiDAR công khai nào có nhãn riêng cho chúng).
 SHAPES = {
@@ -111,6 +122,23 @@ SHAPES = {
                                        _box((-0.45, -0.18, 0.35), (0.7, 0.18, 0.75)),                                          # thân xe
                                        _ellipsoid((0.05, 0, 1.15), (0.22, 0.2, 0.4), 6), _ellipsoid((0.1, 0, 1.65), (0.12, 0.11, 0.13), 6),  # người lái
                                        _box((-1.0, -0.7, 0.75), (-0.15, 0.7, 1.85))]),                                         # kiện hàng rộng hơn xe
+    "motorcycle_long": lambda: _join([*_moto(), _box((-2.6, 0.22, 0.85), (2.4, 0.42, 1.0))]),   # xe máy chở bó ống dài 5 m bên hông
+    "tricycle_cargo": lambda: _join([_box((0.95, -0.05, 0), (1.5, 0.05, 0.55)), _box((-0.1, -0.18, 0.35), (1.2, 0.18, 0.75)),     # xe ba gác: đầu xe máy
+                                     *_rider(0.35), _box((-1.6, -0.6, 0.5), (-0.1, 0.6, 0.6)),                                   # sàn thùng
+                                     *[_box((-1.6, y - 0.02, 0.6), (-0.1, y + 0.02, 0.95)) for y in (-0.58, 0.58)],              # hai thành thùng
+                                     *[_box((-1.15, y - 0.05, 0), (-0.6, y + 0.05, 0.55)) for y in (-0.55, 0.55)]]),              # hai bánh sau
+    "cyclo": lambda: _join([_box((-1.15, -0.04, 0), (-0.55, 0.04, 0.6)), *_rider(-0.6, 0.35), _box((-0.6, -0.04, 0.4), (0.1, 0.04, 0.5)),   # xích lô: người đạp phía sau
+                            *[_box((0.2, y - 0.03, 0), (0.8, y + 0.03, 0.6)) for y in (-0.45, 0.45)],                             # hai bánh trước
+                            _box((0.1, -0.4, 0.4), (0.8, 0.4, 0.6)), _box((0.05, -0.4, 0.6), (0.12, 0.4, 1.5)),                   # ghế khách
+                            _box((0.05, -0.42, 1.5), (0.75, 0.42, 1.55))]),                                                       # mui
+    "street_stall": lambda: _join([_prism(_circle(1.2), 2.2, 2.26), _box((-0.03, -0.03, 0), (0.03, 0.03, 2.2)),                   # quán cóc vỉa hè: ô
+                                   _box((-0.9, -0.3, 0.35), (-0.3, 0.3, 0.42)), _box((0.3, -0.3, 0.35), (0.9, 0.3, 0.42)),        # hai bàn thấp
+                                   *[_box((x - 0.14, y - 0.14, 0), (x + 0.14, y + 0.14, 0.28)) for x in (-0.6, 0.6) for y in (-0.6, 0.6)],   # ghế nhựa
+                                   *_rider(-0.6, -0.45, 0.6), *_rider(0.6, -0.45, -0.6)]),                                        # hai người ngồi
+    "wedding_tent": lambda: _join([*[_box((x - 0.04, y - 0.04, 0), (x + 0.04, y + 0.04, 2.6)) for x in (-2.4, 0, 2.4) for y in (-1.5, 1.5)],   # rạp cưới: cột
+                                   _box((-2.5, -1.6, 2.6), (2.5, 1.6, 2.7)), _box((-2.4, 1.46, 0.3), (2.4, 1.5, 2.6)),            # mái và phông một bên
+                                   *[_prism(_circle(0.5) + [x, 0], 0.0, 0.75) for x in (-1.4, 0, 1.4)]]),                         # ba bàn tròn
+    "sand_pile": lambda: _join([_prism(_circle(r, 14), z, z + 0.15) for r, z in ((1.3, 0), (1.12, 0.15), (0.92, 0.3), (0.7, 0.45), (0.45, 0.6), (0.2, 0.75))]),   # đống cát xây dựng
 }
 
 
@@ -302,6 +330,11 @@ def demo():
     size = {k: np.ptp(get(k)[0], axis=0).round(2).tolist() for k in SHAPES}
     assert size["tire"][2] == 0.22 and size["cargo_box"] == [0.6, 0.5, 0.45] and size["branch"][0] == 3.0
     assert size["vendor_cart"] == [2.1, 1.1, 1.9] and size["motorcycle_cargo"] == [2.05, 1.4, 1.85]
+    assert size["motorcycle_long"][0] == 5.0 and size["wedding_tent"] == [5.0, 3.2, 2.7] and size["sand_pile"] == [2.6, 2.53, 0.9], size
+    assert all(1.7 < size[k][2] < 2.3 for k in ("tricycle_cargo", "cyclo", "street_stall")), size
+    for k in ("motorcycle_long", "tricycle_cargo", "cyclo", "street_stall", "wedding_tent", "sand_pile"):
+        d = donor(k, scene, 12.0, 0.0, 0.7, -1.8, rng)
+        assert len(d["pts"]) > 20 and d["box"]["label"] == CLASS.get(k, k), k
     for k in SHAPES:
         V, F = get(k)
         assert abs(V[:, 2].min()) < 1e-9 and np.allclose(V[:, :2].min(0), -V[:, :2].max(0)) and F.max() < len(V)

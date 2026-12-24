@@ -14,6 +14,7 @@ Không cần dataset: các bài thử dựng dữ liệu giả ngay trong code.
 | `python test_projects.py` | Lưu và mở dự án trong trình soạn (giữ nguyên thời tiết, vật, cờ) | `projects ok` |
 | `python mesh.py` | Bắn tia vào mô hình 3D, điểm nằm trong hộp | `OK` |
 | `python scenespec.py` | Bản mô tả cảnh → vị trí đặt | `ok` |
+| `python test_collection.py` | Tạo trọn một bộ nhiều tình huống trên dữ liệu giả: train/val không chung cảnh nền và vật quét, không mã E, file gộp đọc được | `collection ok` |
 | `python assistant.py` | Vòng lặp công cụ của AI Prompter, không gọi mạng | `ok` |
 | `node web/rays.check.mjs` | Lớp vẽ tia LiDAR của bản web | `ok` |
 

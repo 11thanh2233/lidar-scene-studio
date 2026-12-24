@@ -1,0 +1,30 @@
+{
+ "name": "Xe máy chở ống dài",
+ "prompt": "Tạo cảnh xe máy chở bó ống dài 5 mét thò ra trước sau",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "motorcycle_long",
+   "count": [
+    1,
+    2
+   ],
+   "where": {
+    "zone": "road",
+    "range": [
+     8,
+     25
+    ]
+   },
+   "heading": "along"
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

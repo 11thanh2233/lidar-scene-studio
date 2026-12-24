@@ -356,7 +356,7 @@ META_KEYS = ("map_root", "forward")   # trường cấp dataset phải đi theo 
 FRAME_KEYS = ("pose", "location", "ts")  # trường cấp frame phải đi theo mọi frame dẫn xuất
 
 
-VEHICLES = {"car", "truck", "bus", "trailer", "construction_vehicle", "motorcycle", "bicycle"}
+VEHICLES = {"car", "truck", "bus", "trailer", "construction_vehicle", "motorcycle", "bicycle", "tricycle_cargo", "cyclo"}
 WRONG_WAY = math.radians(126)  # lệch hướng làn quá mức này thì coi là ngược chiều
 
 

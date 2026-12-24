@@ -1,0 +1,36 @@
+{
+ "name": "Xe máy đi ngược chiều",
+ "prompt": "Tạo cảnh một tới ba xe máy đi ngược chiều ngay trên làn xe mình",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "motorcycle",
+   "count": [
+    1,
+    3
+   ],
+   "where": {
+    "zone": "ego_lane",
+    "range": [
+     8,
+     30
+    ]
+   },
+   "heading": "against",
+   "group": {
+    "spacing": [
+     1.5,
+     5
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}

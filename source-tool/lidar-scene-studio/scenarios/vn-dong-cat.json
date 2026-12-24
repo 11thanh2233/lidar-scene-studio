@@ -1,0 +1,29 @@
+{
+ "name": "Đống vật liệu xây dựng đổ dưới lòng đường",
+ "prompt": "Tạo cảnh đống cát xây dựng đổ sát mép đường",
+ "frames": {
+  "where": {},
+  "scenes": 20,
+  "length": 1
+ },
+ "objects": [
+  {
+   "label": "sand_pile",
+   "count": [
+    1,
+    2
+   ],
+   "where": {
+    "zone": "roadside",
+    "range": [
+     6,
+     20
+    ]
+   }
+  }
+ ],
+ "weather": {
+  "model": "none"
+ },
+ "seed": 42
+}
