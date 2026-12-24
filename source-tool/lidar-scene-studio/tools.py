@@ -2,6 +2,7 @@
 
   balance  phân bố lớp × khoảng cách trước và sau khi chèn (dataset đã đa dạng hơn chưa?)
   cvat     xuất scene tổng hợp thành task CVAT 3D có sẵn cuboid (duyệt, luyện annotator, bẫy QC)
+  train    xuất thành bộ train detector theo định dạng OpenPCDet (trainset.py)
   review   trang HTML duyệt mù cho người: ảnh BEV + mặt cắt, bấm giờ, xuất CSV
   score    ghép CSV người duyệt với checker và đáp án bẫy -> scene hợp lệ / giờ công người
   report   bảng baseline -> pilot từ các summary.json
@@ -9,6 +10,7 @@
 
   python tools.py balance --real data/vf.json --syn out/p1/dataset.json --out out/balance
   python tools.py cvat    --ds out/p1/dataset.json --out out/cvat_p1
+  python tools.py train   --ds out/p1/dataset.json --checks out/p1/checks.csv --out out/train_p1
   python tools.py review  --ds out/traps/dataset.json --out out/review
   python tools.py score   --csv review.csv --checks out/traps/checks.csv --answer out/traps/MANIFEST.csv
   python tools.py report  --runs b0=out/b0 p1=out/p1 --out out/REPORT.md
@@ -421,7 +423,7 @@ def report(runs: dict[str, Path], out: Path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["balance", "cvat", "review", "score", "report", "survival", "offroad"])
+    ap.add_argument("cmd", choices=["balance", "cvat", "train", "review", "score", "report", "survival", "offroad"])
     ap.add_argument("--synthetic-only", action="store_true", help="offroad: chỉ tính vật chèn")
     ap.add_argument("--bake", action="store_true", help="cvat: vẽ sẵn hình chiếu cuboid lên ảnh camera (cho CVAT trước 2.84)")
     ap.add_argument("--ds", type=Path)
@@ -439,6 +441,9 @@ if __name__ == "__main__":
         print((a.out / "balance.csv").read_text() + f"lệch lớp {before:.0f}× -> {after:.0f}×")
     elif a.cmd == "cvat":
         print("%d frame, %d cuboid -> %s" % (*cvat(load_ds(a.ds), a.out, a.limit, bake=a.bake), a.out))
+    elif a.cmd == "train":
+        import trainset
+        print(json.dumps(trainset.export(load_ds(a.ds), a.out, a.checks), ensure_ascii=False))
     elif a.cmd == "review":
         print(f"{review(load_ds(a.ds), a.out, limit=a.limit)} scene -> {a.out / 'index.html'}")
     elif a.cmd == "score":

@@ -49,6 +49,7 @@ import assistant
 import prompter
 import support
 import tools
+import trainset
 import validate
 import weather
 from core import OBST_H, _abs, ground, in_box, load_ds, read_pts, recount, rng_m
@@ -70,7 +71,7 @@ QUICK_FILES = ("task.zip", "annotations.zip")
 MEM: dict = {}   # point cloud vừa tính, cho cvatio đọc qua đường dẫn "mem:<id frame>" mà không phải ghi ra đĩa
 core.READERS["mem"] = lambda key, fr: MEM[key]
 RUN_ID = re.compile(r"^[0-9]{4}-[0-9]{6}-(b0|p1)$")
-FILES = {"cvat/task.zip", "cvat/annotations.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png", "dataset_card.md"}
+FILES = {"train.zip", "cvat/task.zip", "cvat/annotations.zip", "REPORT.md", "checks.csv", "reviews.csv", "balance/balance.png", "dataset_card.md"}
 SCENARIOS = ROOT / "scenarios"   # các bản mô tả cảnh mẫu (scenespec.py)
 MCP_LOG = RUNS / "mcp_calls.jsonl"   # mcp_server.py ghi, màn Nhật ký MCP đọc
 REVIEW_FIELDS = ["reviewer", "scene", "verdict", "reasons", "seconds", "note"]
@@ -1437,6 +1438,18 @@ def export(rid: str, kind: str, cookie: str | None = None) -> dict:
         n_img = sum(len(v) for v in images.values())
         return {"message": L(f"Đã xuất {n} scene, {m} cuboid, {n_img} ảnh camera.", f"Exported {n} scenes, {m} cuboids, {n_img} camera images."),
                 "files": ["cvat/task.zip", "cvat/annotations.zip"]}
+    if kind == "train":
+        tmp = d / "train"
+        shutil.rmtree(tmp, ignore_errors=True)   # lần xuất trước dừng giữa chừng
+        try:
+            r = trainset.export(load_ds(d / meta["final"]), tmp, d / "checks.csv")
+            shutil.make_archive(str(d / "train"), "zip", tmp)
+        except ValueError as e:
+            raise Oops(str(e), "No labelled frame is left to export.")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return {"message": L(f"Đã xuất {r['train']} frame train, {r['val']} frame val, {r['boxes']} nhãn.",
+                             f"Exported {r['train']} train frames, {r['val']} val frames, {r['boxes']} labels."), "files": ["train.zip"]}
     if kind != "report":
         raise ValueError("kind")
     s, p, ins = meta["summary"], meta["params"], meta["insert"]

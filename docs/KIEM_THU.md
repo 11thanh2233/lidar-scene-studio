@@ -15,6 +15,7 @@ Không cần dataset: các bài thử dựng dữ liệu giả ngay trong code.
 | `python mesh.py` | Bắn tia vào mô hình 3D, điểm nằm trong hộp | `OK` |
 | `python scenespec.py` | Bản mô tả cảnh → vị trí đặt | `ok` |
 | `python test_collection.py` | Tạo trọn một bộ nhiều tình huống trên dữ liệu giả: train/val không chung cảnh nền và vật quét, không mã E, file gộp đọc được | `collection ok` |
+| `python test_trainset.py` | Xuất bộ train OpenPCDet rồi đọc lại: điểm và hộp còn khớp sau khi xoay trục (3 hướng tiến), bỏ frame lỗi và frame trống, không xé cảnh ra hai tập | `trainset ok` |
 | `python assistant.py` | Vòng lặp công cụ của AI Prompter, không gọi mạng | `ok` |
 | `node web/rays.check.mjs` | Lớp vẽ tia LiDAR của bản web | `ok` |
 

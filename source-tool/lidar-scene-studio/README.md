@@ -167,6 +167,7 @@ python -I collection.py --ds data/nusc_plus.json --recipe collections/viet-nam.j
 
 - **Tình huống** (`collections/viet-nam.json`, sửa được tỉ trọng): xe máy dày đặc, xe máy trong mưa rào, người băng qua dòng xe máy, xe máy ngược chiều, hàng rong, xe máy chở hàng cồng kềnh và chở ống dài, ba gác và xích lô, quán cóc lấn đường, rạp cưới, đống cát, trâu qua đường, chó chạy ngang, trẻ em sau xe đỗ, vật rơi, ô tô quay đầu. Danh sách và tỉ trọng do nhóm chọn, chưa dựa trên thống kê giao thông.
 - **Ra** `dataset.json` (mỗi frame có `situation`, `split`, `clip`), `index.csv`, `dataset_card.md` (từng tình huống xin bao nhiêu, được bao nhiêu, hụt vì sao).
+- **Đem đi train**: `python -I tools.py train --ds out_vn/dataset.json --out out_vn_train` (giữ nguyên cách chia).
 - **Chia train/val theo cảnh nền**; mỗi tập chỉ lấy vật quét thật trong cảnh nền của chính nó. Cảnh có frame dính mã E bị bỏ cả cảnh.
 - **Nền chỉ lấy ở Boston** vì đi bên phải như Việt Nam. Muốn bộ khác thì viết công thức khác, không phải sửa code.
 
@@ -332,6 +333,7 @@ Mọi tool đọc và ghi cùng một định dạng `dataset.json` (đường d
 | `weather.py stress` | Bảng "nhãn sống sót" theo khoảng cách cho 13 mức thời tiết | `python3 weather.py stress --ds data/vf.json --out out/stress` |
 | `tools.py balance` | Phân bố lớp × khoảng cách trước và sau khi chèn | xem `run_all.sh` |
 | `tools.py cvat` | Xuất task CVAT 3D (`task.zip`) + nhãn Datumaro 3D (`annotations.zip`) | `python3 tools.py cvat --ds out/p1/dataset.json --out out/cvat_p1` |
+| `tools.py train` | Xuất thành bộ train detector theo định dạng custom dataset của OpenPCDet (`trainset.py`): điểm, nhãn, train/val, cấu hình đã điền lớp, hướng dẫn. Bỏ frame dính mã E, nhãn không có điểm và frame không còn nhãn; xoay để trục x là hướng xe tiến. Trong app: màn Bộ dữ liệu, nút **Xuất bộ train**. Đã đọc lại được theo mô tả định dạng của họ, chưa train thử bằng OpenPCDet | `python -I tools.py train --ds out_vn/dataset.json --out out_vn_train` |
 | `tools.py review` | Trang duyệt mù cho người: ảnh, kết luận, lý do, bấm giờ, xuất CSV | mở `out/review/index.html` qua một web server |
 | `tools.py score` | Ghép CSV người duyệt với checker và đáp án bẫy | `python3 tools.py score --csv review.csv --checks out/traps/checks.csv --answer out/traps/MANIFEST.csv` |
 | `tools.py report` | Bảng baseline → pilot | xem `run_all.sh` |
