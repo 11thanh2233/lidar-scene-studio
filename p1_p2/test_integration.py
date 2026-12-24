@@ -95,7 +95,7 @@ def main():
             from http.server import ThreadingHTTPServer
             srv=ThreadingHTTPServer(('127.0.0.1',0),handler(app,b));app.PORT=srv.server_address[1];th=threading.Thread(target=srv.serve_forever,daemon=True);th.start();url=f'http://127.0.0.1:{app.PORT}'
             try:
-                with urllib.request.urlopen(url) as rr:html=rr.read().decode();assert 'p1p2-panel' in html and 'id="p-p2"' not in html
+                with urllib.request.urlopen(url+'/classic') as rr:html=rr.read().decode();assert 'p1p2-panel' in html and 'id="p-p2"' not in html
                 cn=next(n for n,c in rm['cameras'].items() if c['changed']);
                 with urllib.request.urlopen(url+f'/api/p1p2/rgb?token={tm}&camera={cn}&kind=after') as rr:assert hashlib.sha256(rr.read()).hexdigest()==rm['cameras'][cn]['sha256']
                 with urllib.request.urlopen(url+f'/api/p1p2/rgb?token={tm}&camera={cn}&kind=overlay') as rr:assert hashlib.sha256(rr.read()).hexdigest()==rm['cameras'][cn]['overlay_sha256']
