@@ -762,7 +762,8 @@ Ra `qc.csv`, `qc.md` và `qc.html` (frame xếp theo số cờ). Cờ: E3 lơ l�
 ## Chạy song song và bộ Argoverse 2
 
 - `insert.py --jobs N`: chạy N tiến trình. Mỗi frame có seed riêng nên kết quả giống hệt `--jobs 1` (đã so từng byte trên 200 frame). Trên laptop 4 luồng: 200 frame 45 s → 23 s; 40 frame không nhanh hơn vì mỗi tiến trình phải nhận lại kho vật. Dựng kho vật vẫn chạy một luồng. `weather.py apply` chưa có `--jobs`.
-- `adapters.py av2 --root <split> --out data/av2.json --bins data/av2_bins`: đọc Argoverse 2 sensor (cần `pip install pyarrow`), đổi lớp về tên chung với nuScenes, ghi `forward = "x"`. **Mới thử trên log giả cùng định dạng** (dựng từ frame nuScenes), chưa thử trên log AV2 thật. Phải có từ 2 log trở lên thì mới có vật nguồn, vì vật nguồn không lấy từ cùng log với scene đích.
+- `insert.py --spread`: mỗi vật bốc ngẫu nhiên một dải khoảng cách 10 m trước rồi mới bốc vật nguồn trong dải đó, để vật chèn bớt dồn về gần (mặc định tắt; tắt thì kết quả giống hệt bản trước). Chỉ có tác dụng xa khi bộ dữ liệu có bản đồ: không bản đồ thì ngoài khoảng 30 m LiDAR 32 tia không đủ điểm để biết đâu là mặt đường, luật `off_road` loại gần hết. **Mới thử trên máy quét giả trong `test_selfcheck.py`** (vật chèn ngoài 20 m: 33% → 57%), chưa đo trên nuScenes.
+- `adapters.py av2 --root <split> --out data/av2.json --bins data/av2_bins`: đọc Argoverse 2 sensor (cần `pip install pyarrow`), đổi lớp về tên chung với nuScenes, ghi `forward = "x"`, dời gốc toạ độ từ mặt đất dưới cầu sau lên LiDAR trên (cần `calibration/` của log; bản đầu quên bước này nên độ cao mặt đất và che khuất tính sai). **Mới thử trên log giả cùng định dạng** (dựng từ frame nuScenes), chưa thử trên log AV2 thật. Phải có từ 2 log trở lên thì mới có vật nguồn, vì vật nguồn không lấy từ cùng log với scene đích.
 - Vật từ mô hình 3D (`mesh.py`) có cường độ theo góc tới kiểu Lambert thay vì ngẫu nhiên đều. Hệ số chưa khớp với dữ liệu thật.
 
 ## Vật chèn có trông như thật không (`realism.py`)
@@ -805,7 +806,7 @@ Trên nuScenes mini (60 frame, 2,5 phút, 4 tiến trình): B0 hợp lệ 0/60, 
 - **Bộ lọc mức lộ của kho vật (thêm ngày 2026-12-03) làm kho của bản mini nhỏ đi 30%** (bộ `nusc_plus.json`: 6.978 → 4.902 vật; ô tô 3.066 → 1.901, xe máy 184 → 94). Lớp `debris` mất vật nguồn duy nhất nên không chèn được nữa trên bản mini. Mục 3 đã chạy lại với kho đã lọc; ví dụ ở mục "Tình huống hiếm" (scene-0757) chưa chạy lại.
 - **Bộ không có mức lộ (VF, KITTI, zip CVAT) vẫn có thể lấy vật nguồn bị che một phần.**
 - **Ô tô chèn ở 20–50 m**: tỉ lệ tìm ra so với vật nguồn 0,81 (83% → 68%, 10 seed), dưới KPI 0,9. Nguyên nhân là bối cảnh của scene đích, không phải khâu xử lý điểm (E7, mục 3 `detcheck.py`); chưa có cách sửa.
-- **Vật chèn vẫn dồn về gần** (96% trong 30 m) dù bản đồ đã cho phép đặt xa.
+- **Vật chèn vẫn dồn về gần** (96% trong 30 m) dù bản đồ đã cho phép đặt xa. `insert.py --spread` rải đều theo khoảng cách, chưa đo lại trên nuScenes.
 - **Hướng làn tính thô**: từ điểm đầu tới điểm cuối đường tâm làn, nên làn cong bị lệch; ngưỡng 126° chỉ bắt ca ngược chiều rõ ràng.
 - **Trên VF không có bản đồ**: vùng lái được là ước lượng hình học, không phân biệt lòng đường với vỉa hè thông với đường. Đo trên nuScenes ở cùng điều kiện (`verify.py`, chế độ geom): checker bắt 65% xe bị dời lên vỉa hè/bãi/cỏ, và P1 hợp lệ thật tối đa 95% dù checker báo 99% (404 frame × 3 seed). Bộ VF cũng chỉ có 24 scene và 11 bẫy.
 - Dữ liệu nuScenes và mọi thứ dẫn xuất từ nó theo giấy phép CC BY-NC-SA 4.0 (phi thương mại, ghi công, chia sẻ tương tự).
@@ -815,4 +816,4 @@ Trên nuScenes mini (60 frame, 2,5 phút, 4 tiến trình): B0 hợp lệ 0/60, 
 1. Một lượt duyệt có bấm giờ trên `out_nusc/review/` (chạy `python3 -m http.server --directory out_nusc/review` rồi mở trang), nộp CSV, chạy `tools.py score` để có scene hợp lệ trên giờ công người.
 2. Sương: làm mất điểm trên vật trong 20 m cho khớp sương thật (tiêu chí K4 còn trượt). Đối chiếu mưa với dữ liệu có đo lượng mưa (buồng mưa DENSE, RADIATE).
 3. Tách yếu tố bối cảnh làm detector kém tự tin với ô tô chèn ở 20–50 m (E7 đã loại khâu xử lý điểm và góc xoay): ví dụ chỉ chèn vào chỗ có xe đỗ cạnh, hoặc so với chèn vào chỗ trống trong chính scene gốc.
-4. Xử lý vật chèn dồn về gần: lấy mẫu vật nguồn theo khoảng cách, hoặc cải thiện độ cao mặt đất ở xa.
+4. Vật chèn dồn về gần: chạy `insert.py --spread` trên nuScenes, so tỉ lệ ngoài 30 m, tỉ lệ hợp lệ và `realism.py` với mặc định; nếu chưa đủ thì cải thiện độ cao mặt đất ở xa.

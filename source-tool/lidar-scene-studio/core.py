@@ -24,7 +24,7 @@ VERSION = "0.1"
 MIN_PTS = 5          # số điểm tối thiểu của một vật (OpenPCDet filter_by_min_points)
 OBST_H = (0.3, 2.5)  # điểm cao hơn mặt đất trong dải này (m) được coi là vật cản
 CURB_M = 0.08       # không bản đồ, không lidarseg: bậc mặt đất lớn hơn mức này giữa hai ô 0,5 m liền nhau = bờ vỉa hè
-# Xe thu dữ liệu: cả VF lẫn nuScenes đều có trục dọc xe là y.
+# Xe thu dữ liệu: cả VF lẫn nuScenes đều có trục dọc xe là y. Bộ tiến theo x thì ground() xoay lại (Ground.ego).
 EGO = dict(x=0.0, y=0.0, z=-1.0, length=5.0, width=2.2, height=2.0, yaw=math.pi / 2, label="ego")
 
 
@@ -165,6 +165,8 @@ class Ground:
       - có lidarseg (nuScenes): ô chứa điểm nhãn 24 flat.driveable_surface;
       - không có: xem ghi chú ponytail bên dưới.
     """
+
+    ego = EGO   # hộp xe mang cảm biến; ground() đổi hướng theo "forward" của bộ dữ liệu
 
     def __init__(self, pts, boxes=(), seg=None, r=60.0, drop_box_points=False, close=5, masks=None):
         xyz = pts[:, :3].astype(np.float64)
@@ -322,7 +324,7 @@ class Ground:
         return bool(self._lookup(self.walk if b["label"].lower().startswith("ped") else self.road, samples).all())
 
 
-META_KEYS = ("map_root",)   # trường cấp dataset phải đi theo mọi dataset dẫn xuất
+META_KEYS = ("map_root", "forward")   # trường cấp dataset phải đi theo mọi dataset dẫn xuất
 FRAME_KEYS = ("pose", "location", "ts")  # trường cấp frame phải đi theo mọi frame dẫn xuất
 
 
@@ -341,6 +343,8 @@ def ground(ds, fr, pts, boxes, parent=False, use_map=True, **kw) -> "Ground":
         root = str(_abs(ds, ds["map_root"]))
         masks = maps.masks(root, fr["location"], fr["pose"])
     g = Ground(pts, boxes, read_seg(ds, fr, "parent_seg" if parent else "seg"), masks=masks, **kw)
+    if ds.get("forward") in ("x", "-x"):
+        g.ego = dict(EGO, yaw=0.0)
     if has_map:
         g.lane = lambda x, y: maps.lane_yaw(root, fr["location"], fr["pose"], x, y)
         g.exact = lambda xy, ped: maps.contains(root, fr["location"], fr["pose"], xy, ped)

@@ -608,7 +608,7 @@ class Bridge:
             if policy is not None:  # the corrected fit keeps its strict limits; loose is the manual retry of insert.insert_one
                 return policy.corrected_fit(d,p,b,scene,boxes,g,obst,why,info,self.original_fit,free,max_dz,contra=contra)
             return self.original_fit(d,p,b,scene,boxes,g,obst,why,info,free=free,max_dz=max_dz,contra=contra,loose=loose)
-        def insert_one(ds,fid,bank,freq,mode,k,seed,balance=False,why=None,labels=None,picks=None,log=None):
+        def insert_one(ds,fid,bank,freq,mode,k,seed,balance=False,why=None,labels=None,picks=None,log=None,spread=False):
             policy=getattr(self.local,'policy',None)
             if policy is not None and mode=='p1' and picks is None:
                 if policy.repair is not None:
@@ -617,7 +617,7 @@ class Bridge:
                 if policy.repair is not None:
                     return self.fill_original_positions(policy, result, why)
                 return result
-            return self.original_insert(ds,fid,bank,freq,mode,k,seed,balance,why,labels,picks,log)
+            return self.original_insert(ds,fid,bank,freq,mode,k,seed,balance,why,labels,picks,log,spread)
         app.get_bank=get_bank;app.insert.fit=fit;app.insert.insert_one=insert_one
         def capture(*a,**kw):
             compute=getattr(self.local,'mesh_compute',None) or self.original_compute

@@ -23,6 +23,133 @@ def flat_scene(n=40000):
     return np.column_stack([xy, np.full(n, -1.8), rng.uniform(0, 1, n)]).astype(np.float32)
 
 
+def scan(boxes, seed=0):
+    """Máy quét giả 32 tia ở gốc toạ độ: mặt đường phẳng z = -1,8 và các hộp đặc. Trả (x, y, z, intensity, ring)."""
+    r = np.random.default_rng(seed)
+    el, az = np.radians(np.linspace(-30, 10, 32)), np.radians(np.arange(0, 360, 0.33))
+    E, A = np.meshgrid(el, az, indexing="ij")
+    d = np.stack([np.cos(E) * np.cos(A), np.cos(E) * np.sin(A), np.sin(E)], -1).reshape(-1, 3)
+    t = np.where(d[:, 2] < 0, -1.8 / np.minimum(d[:, 2], -1e-9), np.inf)
+    for b in boxes:
+        c, s = math.cos(b["yaw"]), math.sin(b["yaw"])
+        R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        o, v = -np.array([b["x"], b["y"], b["z"]]) @ R, d @ R
+        half = np.array([b["length"], b["width"], b["height"]]) / 2 - 0.02
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t1, t2 = (-half - o) / v, (half - o) / v
+        lo, hi = np.minimum(t1, t2).max(1), np.maximum(t1, t2).min(1)
+        t = np.where((lo > 0) & (lo <= hi), np.minimum(t, lo), t)
+    ok = t < 80
+    return np.column_stack([d[ok] * t[ok, None], r.uniform(5, 30, ok.sum()), np.repeat(np.arange(32), len(az))[ok]]).astype(np.float32)
+
+
+def check_expand():
+    """Rải khoảng cách, hướng tiến của xe, kiểm nhãn (qc.py), AUC (realism.py), tuyết, Argoverse 2: trên máy quét giả."""
+    import tempfile
+
+    import insert
+    import qc
+    import realism
+    import validate
+    from core import GROUND_READERS, READERS, Ground, ground, rng_m
+    from weather import SNOW_RMAX
+
+    r = np.random.default_rng(7)
+    car = lambda x, y, yaw=0.0, **k: dict(dict(x=x, y=y, z=-1.0, length=4.4, width=1.8, height=1.6, yaw=yaw, label="car", vis=4), **k)
+    clouds, frames = {}, {}
+    for s in range(8):   # 8 cảnh, mỗi cảnh 2 frame; xe dồn về gần như dữ liệu thật
+        cars = [car(d * math.cos(a), d * math.sin(a), r.uniform(0, 6.28), inst=f"s{s}c{i}")
+                for i, (d, a) in enumerate(zip((8, 10, 12, 14, 17, 27, 38), r.permutation(7) * 0.9 + r.uniform(0, 0.3)))]
+        for f in range(2):
+            fid = f"s{s}f{f}"
+            clouds[fid] = scan(cars, s)
+            frames[fid] = {"bin": f"selfcheck:{fid}", "dim": 5, "group": f"s{s}", "source": "real", "ts": float(f), "boxes": [dict(b) for b in cars]}
+    READERS["selfcheck"] = lambda key, fr: clouds[key]
+    ds = {"name": "selfcheck", "_root": Path("."), "frames": frames}
+
+    # --spread: vật chèn ra xa hơn, scene vẫn hợp lệ. Bản đồ giả coi mọi chỗ là đường: không bản đồ thì ngoài ~30 m hai vòng quét
+    # cách nhau quá xa để biết đâu là mặt đường, vật nào cũng bị loại off_road. Vật gần chèn sau có thể che kín vật xa chèn trước (mất nhãn)
+    GROUND_READERS["selfcheck"] = lambda fr, pts, boxes, parent=False, **kw: Ground(pts, boxes, masks=(np.ones((120, 120), bool),) * 2, **kw)
+    mapped = dict(ds, adapter="selfcheck")
+    bank = insert.build_bank(ds)
+    freq = {"car": len(bank)}
+    dist, clean = {}, True
+    for spread in (False, True):
+        dist[spread] = []
+        for fid in list(frames)[::2]:
+            pts, boxes, _ = insert.insert_one(mapped, fid, bank, freq, "p1", 3, 1, spread=spread)
+            g = ground(mapped, frames[fid], clouds[fid], frames[fid]["boxes"])
+            for i, b in enumerate(boxes):
+                if b.get("synthetic"):
+                    dist[spread].append(rng_m(b))
+                    codes, _ = validate.check_box(b, boxes[:i] + boxes[i + 1:], g, None, pts, {})
+                    clean &= not any(c.startswith("E") for c in codes)
+    far = {k: np.mean(np.array(v) > 20) for k, v in dist.items()}
+    assert clean and len(dist[True]) >= 22 and far[True] > far[False] + 0.2, (clean, {k: len(v) for k, v in dist.items()}, far)
+
+    # hướng tiến: bộ ghi forward = "x" thì hộp xe mang cảm biến dài theo x, nên xe cách 2,5 m bên hông không bị coi là đè lên nó
+    side = car(0.0, 2.5)
+    hit = lambda ds: "E1_overlap" in validate.check_box(side, [], ground(ds, frames["s0f0"], clouds["s0f0"], []), None, clouds["s0f0"], {})[0]
+    assert hit(ds) and not hit(dict(ds, forward="x"))
+
+    # qc.py: cài 7 lỗi mỗi loại vào frame sau của từng cảnh (nhãn sai, điểm giữ nguyên) thì bắt đủ; nhãn sạch không bị cờ nào
+    assert not [q for q in qc.run(ds) if q["codes"]]
+    broken = {"Q1_size": lambda b: b.update(length=b["length"] * 3), "Q3_flip": lambda b: b.update(yaw=b["yaw"] + math.pi),
+              "E3_float": lambda b: b.update(z=b["z"] + 1.0), "E3_sink": lambda b: b.update(z=b["z"] - 0.6), "Q4_resize": lambda b: b.update(width=b["width"] * 1.3)}
+    for code, spoil in broken.items():
+        bad = dict(ds, frames={k: dict(f, boxes=[dict(b) for b in f["boxes"]]) for k, f in frames.items()})
+        for s in range(7):
+            spoil(bad["frames"][f"s{s}f1"]["boxes"][0])   # xe gần nhất, 8 m
+        got = {q["scene"] for q in qc.run(bad) if code in q["codes"].split() and q["idx"] == 0}
+        assert got == {f"s{s}f1" for s in range(7)}, (code, got)
+    dup = dict(ds, frames={"a": dict(frames["s0f0"], boxes=[car(10, 0), car(10.2, 0)])})
+    assert dict(qc.dup_flags(dup)) == {("a", 1): ["Q2_dup"]}
+    # vật vắng một frame rồi hiện lại: không phải hai frame liền nhau nên không so hướng
+    seq = lambda *bs: {"frames": {f"f{i}": {"group": "g", "ts": i, "boxes": b} for i, b in enumerate(bs)}}
+    a, b = car(9, 0, inst="t"), car(9, 0, math.pi, inst="t")
+    assert dict(qc.track_flags(seq([a], [b]))) == {("f1", 0): ["Q3_flip"]} and not qc.track_flags(seq([a], [], [b]))
+
+    # AUC: tách hẳn = 1, đảo dấu = 0, điểm số bằng nhau hết = 0,5
+    y = np.array([0, 0, 1, 1.0])
+    assert realism.auc(np.arange(4.0), y) == 1 and realism.auc(-np.arange(4.0), y) == 0 and realism.auc(np.zeros(4), y) == 0.5
+
+    # tuyết: mặt đường sáng lên, bông tuyết chỉ ở gần, tuyết to mất nhiều điểm xa hơn; tham số ghi rõ là chưa hiệu chỉnh
+    pts = clouds["s0f0"]
+    rr = lambda a: np.linalg.norm(a[:, :3], axis=1)
+    out, prm = simulate(pts, frames["s0f0"]["boxes"], "snow", np.random.default_rng(1), snow=5.0)
+    heavy, _ = simulate(pts, frames["s0f0"]["boxes"], "snow", np.random.default_rng(1), snow=20.0)
+    assert prm["calibrated"] is False and out.shape[1] == pts.shape[1]
+    assert (rr(heavy) > 30).sum() < (rr(out) > 30).sum() <= (rr(pts) > 30).sum()
+    assert (rr(out) < 3.5).sum() > 30 and (rr(pts) < 3.5).sum() == 0 and SNOW_RMAX == 10   # mặt đường gần nhất cách 3,6 m
+
+    # Argoverse 2: gốc toạ độ của log là mặt đất dưới cầu sau; đọc xong phải về cảm biến, mặt đường ở -1,8 m, điểm vẫn nằm trong hộp
+    try:
+        import pyarrow as pa
+        import pyarrow.feather as feather
+    except ImportError:
+        return   # pyarrow chỉ cần cho bộ này
+    from adapters import av2
+    org, box0 = np.array([1.3, 0.0, 1.8]), frames["s0f0"]["boxes"][0]
+    with tempfile.TemporaryDirectory() as d:
+        log = Path(d) / "split" / "log0"
+        save = lambda rel, **cols: ((log / rel).parent.mkdir(parents=True, exist_ok=True), feather.write_feather(pa.table(cols), log / rel))
+        q = dict(qw=[1.0], qx=[0.0], qy=[0.0], qz=[0.0])
+        save("calibration/egovehicle_SE3_sensor.feather", sensor_name=["ring_front_center", "up_lidar"], **{k: v * 2 for k, v in q.items()},
+             tx_m=[9.0, org[0]], ty_m=[9.0, org[1]], tz_m=[9.0, org[2]])
+        save("city_SE3_egovehicle.feather", timestamp_ns=[5], **q, tx_m=[100.0], ty_m=[0.0], tz_m=[0.0])
+        save("sensors/lidar/5.feather", **{k: (pts[:, i] + (org[i] if i < 3 else 0)).astype(np.float64) for i, k in enumerate(("x", "y", "z", "intensity"))},
+             laser_number=pts[:, 4].astype(np.int64))
+        save("annotations.feather", timestamp_ns=[5], track_uuid=["u"], category=["REGULAR_VEHICLE"], length_m=[4.4], width_m=[1.8], height_m=[1.6],
+             qw=[math.cos(box0["yaw"] / 2)], qx=[0.0], qy=[0.0], qz=[math.sin(box0["yaw"] / 2)],
+             tx_m=[box0["x"] + org[0]], ty_m=[box0["y"] + org[1]], tz_m=[box0["z"] + org[2]])
+        got = av2(Path(d) / "split", Path(d) / "bins")
+        fr = got["frames"]["log0_5"]
+        back = np.fromfile(fr["bin"], np.float32).reshape(-1, 5)
+        g = ground(got, fr, back, fr["boxes"])
+    assert np.allclose(back, pts, atol=1e-4) and abs(g.z(12.0, 3.0) + 1.8) < 0.05 and fr["pose"]["t"] == [101.3, 0.0, 1.8]
+    assert fr["boxes"][0]["label"] == "car" and in_box(back, fr["boxes"][0]).sum() == in_box(pts, box0).sum() > 50
+
+
 def demo():
     # hình học hộp
     assert bev_overlap(box, dict(box, x=13.0)) and not bev_overlap(box, dict(box, x=14.1))
@@ -166,6 +293,8 @@ def demo():
     assert na == nb and len(set(zip(la[m].tolist(), lb[m].tolist()))) == na  # cùng cách chia vùng, chỉ khác số nhãn
     q = rng.uniform(-3, 45, (2, 500))
     assert np.allclose(nd.map_coordinates(a, q, order=1, mode="nearest"), ndimage.map_coordinates(a, q, order=1, mode="nearest"))
+
+    check_expand()
 
     lo, hi = wilson(0, 30)
     assert lo == 0 and 0.10 < hi < 0.12  # 0 lỗi trên 30 mẫu: tỉ lệ thật vẫn có thể tới ~11%

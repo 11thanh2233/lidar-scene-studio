@@ -79,18 +79,18 @@ def track_flags(ds) -> dict:
     for fids in seqs.values():
         fids.sort(key=lambda f: (ds["frames"][f].get("ts", 0), f))
         last = {}
-        for fid in fids:
+        for n, fid in enumerate(fids):
             for i, b in enumerate(ds["frames"][fid]["boxes"]):
                 tid = b.get("track", b.get("inst"))
                 if tid is None:
                     continue
-                if tid in last:
-                    p = last[tid]
+                if tid in last and last[tid][0] == n - 1:   # vật vắng vài frame rồi hiện lại thì không so
+                    p = last[tid][1]
                     if abs((b["yaw"] - p["yaw"] + math.pi) % (2 * math.pi) - math.pi) > FLIP:
                         out[fid, i].append("Q3_flip")
                     if any(abs(b[d] - p[d]) > RESIZE * p[d] for d in DIMS):
                         out[fid, i].append("Q4_resize")
-                last[tid] = b
+                last[tid] = n, b
     return out
 
 

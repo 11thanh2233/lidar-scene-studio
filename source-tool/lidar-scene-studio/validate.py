@@ -33,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from core import (EGO, META_KEYS, MIN_PTS, OBST_H, Ground, bev_overlap, ground, in_box, load_ds, occlude, rate, read_pts,
+from core import (META_KEYS, MIN_PTS, OBST_H, Ground, bev_overlap, ground, in_box, load_ds, occlude, rate, read_pts,
                   rng_m, save_ds, wrong_way)
 
 FLOAT_M, SINK_M = 0.45, 0.25  # ngưỡng selfcheck Day 13 (bất đối xứng vì ước lượng mặt đất hơi thấp)
@@ -57,7 +57,7 @@ def check_box(b, others, g, obst, scene, ref, skip=()):
     codes = []
     if b.get("free"):  # người dùng cố ý bỏ luật đặt vật; ghi I_free để kết quả vẫn cho thấy có bao nhiêu vật được miễn
         skip = (*skip, *FREE_SKIP)
-    if any(bev_overlap(b, o) for o in others + [EGO]):
+    if any(bev_overlap(b, o) for o in others + [g.ego]):
         codes.append("E1_overlap")
     if not g.on_road(b):
         codes.append("E2_off_road")
@@ -123,7 +123,7 @@ def check(ds, real=False, tick=None):
 def road_probe(ds) -> tuple[int, int]:
     """Độ nhạy của phép kiểm on_road trên chỗ CHẮC CHẮN là đường: làn xe ego đang chạy.
 
-    Đặt hộp cỡ ô tô tại (0, ±d) dọc trục xe; bỏ chỗ đang có vật thật hoặc vật cản. Trả (số đạt, số thử).
+    Đặt hộp cỡ ô tô cách cảm biến ±d dọc trục xe; bỏ chỗ đang có vật thật hoặc vật cản. Trả (số đạt, số thử).
     """
     ok = n = 0
     for fr in ds["frames"].values():
@@ -132,7 +132,8 @@ def road_probe(ds) -> tuple[int, int]:
         obst = pts[g.h > OBST_H[0]]
         for d in (8, 12, 16, 20, 25, 30):
             for s in (-1, 1):
-                b = dict(EGO, y=s * d, length=4.5, width=1.8, z=g.z(0, s * d) + 0.8, height=1.6, label="car")
+                x, y = s * d * math.cos(g.ego["yaw"]), s * d * math.sin(g.ego["yaw"])
+                b = dict(g.ego, x=x, y=y, length=4.5, width=1.8, z=g.z(x, y) + 0.8, height=1.6, label="car")
                 if any(bev_overlap(b, o, 0.5) for o in fr["boxes"]) or in_box(obst, b, 0.2).sum() > 3:
                     continue
                 n += 1

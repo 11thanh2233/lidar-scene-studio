@@ -51,6 +51,8 @@ def kitti(root: Path) -> dict:
         if not (root / "lidar" / f"{fid}.bin").exists():  # gói có meta thừa, không có point cloud
             continue
         R, t = Tr[:, :3], Tr[:, 3]  # p_cam = R p_velo + t
+        ax = R.T @ [0, 0, 1]   # trục nhìn của camera trước, trong hệ LiDAR = hướng tiến của xe
+        fwd = ("-" if ax[np.abs(ax[:2]).argmax()] < 0 else "") + "xy"[np.abs(ax[:2]).argmax()]
         boxes = []
         for o in m["objects"]:
             if o["class"].lower() in ("ignore", "dontcare"):
@@ -69,7 +71,7 @@ def kitti(root: Path) -> dict:
             fr["cams"] = {"CAM_FRONT": {"path": str(img.resolve()), "K": np.array(m["P2"])[:, :3].tolist(),
                                         "R": (R0 @ R).tolist(), "t": (R0 @ t).tolist()}}
         frames[fid] = fr
-    return {"name": f"kitti-{root.parent.name}", "frames": frames}
+    return {"name": f"kitti-{root.parent.name}", **({"forward": fwd} if frames else {}), "frames": frames}
 
 
 # nuScenes: 23 lớp gốc -> 10 lớp detection
@@ -196,7 +198,8 @@ AV2_CLASS = {"REGULAR_VEHICLE": "car", "LARGE_VEHICLE": "truck", "BOX_TRUCK": "t
 def av2(root: Path, bins: Path, limit: int | None = None) -> dict:
     """Argoverse 2 sensor: <log>/sensors/lidar/<ns>.feather (x, y, z, intensity, laser_number) và <log>/annotations.feather.
 
-    Điểm và hộp đều ở hệ xe (x tiến, gốc ở mặt đất dưới cầu sau) nên ghi forward = "x". Mỗi sweep có nhãn đổi sang .bin
+    Điểm và hộp gốc ở hệ xe (x tiến, gốc ở mặt đất dưới cầu sau). Cả tool coi gốc toạ độ là cảm biến (độ cao mặt đất, góc
+    nhìn, che khuất), nên dời gốc về up_lidar theo calibration; trục giữ nguyên nên ghi forward = "x". Mỗi sweep có nhãn đổi sang .bin
     float32 (x, y, z, intensity, ring) trong `bins`, vì core.read_pts đọc .bin. limit: số log đầu (thử nhanh).
     ponytail: viết theo tài liệu định dạng của AV2, mới thử trên dữ liệu giả cùng định dạng, chưa thử trên log thật.
     """
@@ -211,18 +214,22 @@ def av2(root: Path, bins: Path, limit: int | None = None) -> dict:
         pose_f = log / "city_SE3_egovehicle.feather"
         poses = feather.read_table(pose_f).to_pydict() if pose_f.exists() else None
         pose_at = {t: i for i, t in enumerate(poses["timestamp_ns"])} if poses else {}
+        cal = feather.read_table(log / "calibration" / "egovehicle_SE3_sensor.feather").to_pydict()
+        i = cal["sensor_name"].index("up_lidar")
+        org = np.array([cal[k][i] for k in ("tx_m", "ty_m", "tz_m")])   # ponytail: hai LiDAR chồng nhau, coi chung một gốc
         for ts, rows in sorted(by_ts.items()):
             sweep = log / "sensors" / "lidar" / f"{ts}.feather"
             if not sweep.exists():
                 continue
             c = feather.read_table(sweep).to_pydict()
-            pts = np.column_stack([c["x"], c["y"], c["z"], c["intensity"], c["laser_number"]]).astype(np.float32)
+            pts = np.column_stack([c["x"], c["y"], c["z"], c["intensity"], c["laser_number"]]).astype(np.float64)
+            pts[:, :3] -= org
             fid = f"{log.name}_{ts}"
-            pts.tofile(bins / f"{fid}.bin")
+            pts.astype(np.float32).tofile(bins / f"{fid}.bin")
             boxes = []
             for i in rows:
                 w, x, y, z = (ann[k][i] for k in ("qw", "qx", "qy", "qz"))
-                boxes.append({"x": ann["tx_m"][i], "y": ann["ty_m"][i], "z": ann["tz_m"][i], "length": ann["length_m"][i],
+                boxes.append({"x": ann["tx_m"][i] - org[0], "y": ann["ty_m"][i] - org[1], "z": ann["tz_m"][i] - org[2], "length": ann["length_m"][i],
                               "width": ann["width_m"][i], "height": ann["height_m"][i],
                               "yaw": wrap(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))),
                               "label": AV2_CLASS.get(ann["category"][i], ann["category"][i].lower()),
@@ -231,8 +238,8 @@ def av2(root: Path, bins: Path, limit: int | None = None) -> dict:
                   "ts": ts / 1e9, "boxes": boxes}
             if ts in pose_at:
                 j = pose_at[ts]
-                fr["pose"] = {"R": quat_R([poses[k][j] for k in ("qw", "qx", "qy", "qz")]).tolist(),
-                              "t": [poses[k][j] for k in ("tx_m", "ty_m", "tz_m")]}
+                R = quat_R([poses[k][j] for k in ("qw", "qx", "qy", "qz")])
+                fr["pose"] = {"R": R.tolist(), "t": (R @ org + [poses[k][j] for k in ("tx_m", "ty_m", "tz_m")]).tolist()}
             frames[fid] = fr
     return {"name": f"av2-{root.name}", "forward": "x", "frames": frames}
 

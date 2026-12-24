@@ -26,8 +26,8 @@ from pathlib import Path
 import numpy as np
 
 import mesh
-from core import (EGO, FRAME_KEYS, META_KEYS, MIN_PTS, OBST_H, VERSION, _abs, bev_overlap, box_R, ground, in_box, load_ds,
-                  occlude, read_pts, recount, save_ds, sha256, wrap, wrong_way)
+from core import (FRAME_KEYS, META_KEYS, MIN_PTS, OBST_H, VERSION, _abs, bev_overlap, box_R, ground, in_box, load_ds,
+                  occlude, read_pts, recount, rng_m, save_ds, sha256, wrap, wrong_way)
 
 MIN_VIS = 4      # kho vật: chỉ lấy vật nguồn lộ 80–100% (visibility của nuScenes). Mảnh xe bị che dời ra chỗ trống thì
                  # detector pretrained không còn nhận ra (detcheck.py: ô tô lộ dưới 40% từ 84% xuống 26%)
@@ -36,6 +36,7 @@ GAP = 0.3        # khe hở BEV tối thiểu tới hộp khác (m)
 FREE_K = 3       # số điểm vật cản tối đa của scene đích nằm trong hộp (đã nới 0,2 m)
 KEEP_FRAC = 0.25 # CA-aug: loại nếu che khuất làm mất > 75% số điểm
 TRIES = 20       # số góc thử cho mỗi vật (đặt tay: số vật nguồn thử cho mỗi điểm)
+SPREAD_M = 10.0  # --spread: bề rộng một dải khoảng cách (m)
 MAX_SPIN = math.radians(15)  # đặt tay có chọn hướng: xoay vật quanh tâm hộp tối đa 15° (mặt nhìn thấy lệch ít)
 MAX_DR = 0.1     # đặt tay: dịch dọc tia tối đa 10% khoảng cách (ít nhất 1 m), mật độ điểm lệch không quá ~20%
 # Vòng nới của đặt tay: chỉ chạy khi các ngưỡng chặt ở trên không đặt được, nên lượt đặt nào trước đây thành công thì vẫn
@@ -96,7 +97,7 @@ def rotate(pts: np.ndarray, b: dict, dth: float):
 
 
 def place_b0(d, scene, boxes, g, rng, why):
-    if any(bev_overlap(d["box"], o) for o in boxes + [EGO]):
+    if any(bev_overlap(d["box"], o) for o in boxes + [g.ego]):
         why["overlap"] += 1
         return None
     return scene[~in_box(scene, d["box"])], d["pts"], dict(d["box"]), {"dth": 0.0, "dz": 0.0}
@@ -119,7 +120,7 @@ def fit(d, p, b, scene, boxes, g, obst, why, info, free=False, max_dz=MAX_DZ, co
     if not free and not g.on_road(b):
         why["off_road"] += 1
         return None
-    if any(bev_overlap(b, o, LOOSE_GAP if loose else GAP) for o in ([EGO] if free else boxes + [EGO])):
+    if any(bev_overlap(b, o, LOOSE_GAP if loose else GAP) for o in ([g.ego] if free else boxes + [g.ego])):
         why["overlap"] += 1
         return None
     if not free and not contra and wrong_way(g, b):
@@ -313,12 +314,14 @@ def _columns(bank):
     return hit[1:]
 
 
-def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labels=None, picks=None, log=None):
+def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labels=None, picks=None, log=None, spread=False):
     """Chèn k vật vào một scene, hoàn toàn trong bộ nhớ. Trả (points, boxes, dropped).
 
     labels: chỉ lấy vật nguồn thuộc các lớp này. picks: [{x, y, label, yaw, free, pose, size, track, contra}] thì đặt tay
     đúng các điểm đó theo luật P1 (free = bỏ luật vị trí cho cảnh tai nạn; pose = side | roof cho vật lật; size ép kích
     thước hộp; track = mã quỹ đạo; contra = cố ý đi ngược chiều làn), thay cho chèn ngẫu nhiên; kết quả từng điểm ghi vào log.
+    spread: mỗi vật bốc ngẫu nhiên một dải khoảng cách SPREAD_M trước rồi mới bốc vật nguồn trong dải đó. Bốc thẳng trong cả
+    kho thì vật chèn dồn về gần, vì vật nguồn gần vừa nhiều hơn vừa dễ đặt hơn.
     """
     why = Counter() if why is None else why
     place = place_p1 if mode == "p1" else place_b0
@@ -417,13 +420,21 @@ def insert_one(ds, fid, bank, freq, mode, k, seed, balance=False, why=None, labe
     if labels:
         cand = [d for d in cand if d["box"]["label"] in labels]
     w = np.array([1 / freq[d["box"]["label"]] if balance else 1.0 for d in cand])
-    order = rng.choice(len(cand), size=min(len(cand), k * 10), replace=False, p=w / w.sum()) if cand else []
-    placed = 0
+    order = rng.choice(len(cand), size=len(cand) if spread else min(len(cand), k * 10), replace=False, p=w / w.sum()) if cand else []
+    bands: dict = {}   # dải khoảng cách -> vật nguồn chờ thử; không spread thì mọi vật chung một dải
     for j in order:
-        if placed == k:
-            break
-        res = place(cand[j], scene, boxes, g, rng, why)
+        band = bands.setdefault(int(rng_m(cand[j]["box"]) // SPREAD_M) if spread else 0, [])
+        if len(band) < k * 10:
+            band.append(j)
+    placed = 0
+    while placed < k and bands:
+        key = sorted(bands)[rng.integers(len(bands))] if spread else 0   # không spread: không đụng rng, kết quả y như cũ
+        res = None
+        while bands[key] and res is None:
+            j = bands[key].pop(0)
+            res = place(cand[j], scene, boxes, g, rng, why)
         if res is None:
+            del bands[key]
             continue
         scene, obj, b, info = res
         scene = np.vstack([scene, obj])
@@ -440,16 +451,16 @@ def _init(*args):
 
 
 def _job(fid):
-    ds, bank, freq, mode, k, seed, balance, labels, picks, out = _W["args"]
+    ds, bank, freq, mode, k, seed, balance, labels, picks, out, spread = _W["args"]
     why = Counter()
     scene, boxes, dropped = insert_one(ds, fid, bank, freq, mode, k, seed, balance, why, labels,
-                                       picks.get(fid) if picks else None)
+                                       picks.get(fid) if picks else None, spread=spread)
     scene.astype(np.float32).tofile(out / f"points/{fid}__{mode}.bin")
     return boxes, dropped, why
 
 
 def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False, tick=None,
-        labels=None, picks=None, bank=None, jobs: int = 1) -> dict:
+        labels=None, picks=None, bank=None, jobs: int = 1, spread=False) -> dict:
     """targets: N scene đầu, hoặc danh sách id scene. picks: {id scene: [{x, y, label}]} cho đặt tay.
     jobs > 1: chạy song song nhiều tiến trình; kết quả giống hệt jobs = 1 vì mỗi frame có seed riêng."""
     t0 = time.perf_counter()
@@ -462,7 +473,7 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
     ids = [f for f in sorted(ds["frames"]) if ds["frames"][f].get("source", "real") == "real"]
     ids = [f for f in targets if f in ids] if isinstance(targets, list) else ids[:targets]
     t1 = time.perf_counter()
-    args = (ds, bank, freq, mode, k, seed, balance, labels, picks, out)
+    args = (ds, bank, freq, mode, k, seed, balance, labels, picks, out, spread)
     ex = None
     if jobs > 1:
         from concurrent.futures import ProcessPoolExecutor  # nhập muộn: Pyodide (bản web) không có tiến trình con
@@ -481,7 +492,7 @@ def run(ds, out: Path, mode: str, k: int, seed: int, targets=None, balance=False
                           "parent": fid, "parent_bin": str(parent), "parent_dim": fr.get("dim", 4),
                           "boxes": boxes, "dropped": dropped, **{k: fr[k] for k in FRAME_KEYS if k in fr},
                           "provenance": {"generator": "lidar-scene-studio/insert.py", "version": VERSION, "mode": mode,
-                                         "seed": seed, "k": k, "balance": balance,
+                                         "seed": seed, "k": k, "balance": balance, "spread": spread,
                                          "labels": sorted(labels) if labels else None, "manual": bool(picks),
                                          "parent_sha256": sha256(parent)}}
         if fr.get("seg"):
@@ -512,7 +523,8 @@ if __name__ == "__main__":
     ap.add_argument("--targets", type=int, help="chỉ lấy N scene đầu")
     ap.add_argument("--balance", action="store_true", help="ưu tiên lớp hiếm (xác suất ∝ 1/tần suất lớp)")
     ap.add_argument("--labels", nargs="*", help="chỉ chèn các lớp này (mặc định: mọi lớp)")
+    ap.add_argument("--spread", action="store_true", help="rải đều vật chèn theo khoảng cách (mặc định dồn về gần)")
     ap.add_argument("--jobs", type=int, default=1, help="số tiến trình chạy song song (chỉ bản máy bàn)")
     a = ap.parse_args()
-    print(json.dumps(run(load_ds(a.ds), a.out, a.mode, a.k, a.seed, a.targets, a.balance, labels=a.labels, jobs=a.jobs),
+    print(json.dumps(run(load_ds(a.ds), a.out, a.mode, a.k, a.seed, a.targets, a.balance, labels=a.labels, jobs=a.jobs, spread=a.spread),
                      ensure_ascii=False))

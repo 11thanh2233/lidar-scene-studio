@@ -95,7 +95,8 @@ def fit(X: np.ndarray, y: np.ndarray, l2: float = 1e-2, steps: int = 3000, lr: f
 
 def auc(score: np.ndarray, y: np.ndarray) -> float:
     """Xác suất một vật chèn bất kỳ có điểm cao hơn một vật thật bất kỳ (Mann–Whitney)."""
-    rank = np.argsort(np.argsort(score)) + 1.0
+    _, inv, cnt = np.unique(score, return_inverse=True, return_counts=True)
+    rank = (np.cumsum(cnt) - (cnt - 1) / 2)[inv]   # điểm bằng nhau nhận hạng trung bình, không theo thứ tự hàng
     n1 = int(y.sum())
     return float((rank[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * (len(y) - n1)))
 
