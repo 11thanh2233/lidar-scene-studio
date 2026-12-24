@@ -1,0 +1,3 @@
+# Mọi file văn bản lưu LF trong repo, kể cả khi commit từ Windows: tránh diff đổi nguyên cả file.
+* text=auto
+*.sh text eol=lf
